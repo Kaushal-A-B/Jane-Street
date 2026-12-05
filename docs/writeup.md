@@ -1,0 +1,159 @@
+# Pinwheel: a protocol processor where software chooses what and hardware chooses when
+
+Entry for the Jane Street protocol emulator ASIC competition.
+Kaushal Aditya Bhooshan and Divyaansh Dhingra, IIT Dharwad.
+
+## Summary
+
+Pinwheel is a four-thread processor for emulating serial protocols on its pins.
+It is built around one rule: software decides what a pin does, hardware decides
+when. A thread queues a pin value and the value appears on the next tick of that
+thread's own bit clock, to the clock, no matter how long the surrounding
+instructions took or what the other threads are doing. Inputs are sampled on the
+same ticks. A pin edge can reload the bit clock, so a receiver follows the
+sender's clock.
+
+On top of that sits a per-thread serial unit (NRZI, bit stuffing, Manchester,
+differential pin pairs, end-of-packet detection) and a shared CRC unit, for the
+protocols that are too fast or too fiddly to bit-bang. Ten pieces of firmware
+run on the same silicon: UART (send and receive), SPI master, I2C master with
+clock stretching, USB low-speed packets (send and receive, CRC-5 and CRC-16),
+10BASE-T frame transmit, WS2812 LEDs, a JTAG master and a PS/2 receiver. The
+last three are 56, 71 and 41 words of code.
+
+## What is new and what is not
+
+None of the individual ideas is new, and we want to say so plainly.
+
+- Barrel threading, where threads take strict turns in one pipeline, is how the
+  XMOS xCORE and the Parallax Propeller get predictable timing.
+- Hardware-timed pin writes are XMOS timed ports.
+- Small programmable engines next to the pins are the Raspberry Pi RP2040's
+  programmable I/O (PIO) and the TI PRU. PIO is the closest relative, and the
+  demo board's host microcontroller has it.
+
+What we think is worth looking at is the combination and the details:
+
+- Each thread's bit clock is a 24-bit phase accumulator, so the tick period can
+  be any ratio of the system clock, to a few parts per million. A tick every
+  433.33 clocks is as natural as one every 64.
+- A pin edge hard-resyncs that clock. Receiving a UART needs one `sync`
+  instruction to land in the middle of the start bit, and the same mechanism, on
+  every edge, is the clock recovery for USB.
+- A sticky missed-deadline flag per thread, so a program that cannot keep up
+  with its protocol says so instead of silently corrupting the stream.
+- The serial unit hands the hardware a chunk of bits at a time with a queue slot
+  that makes streaming gapless, and the end-of-packet pattern can be queued for
+  the very next tick because "busy" clears exactly at the last bit.
+- A CRC unit whose width follows the polynomial, shared by all threads, that
+  serves CRC-5, CRC-16 and CRC-32 with one datapath.
+- It is still a small general processor with a 16-bit instruction set, not a
+  fixed-function block, which is why a new protocol is a short program.
+
+## Architecture
+
+- Four threads share one four-stage pipeline (fetch, register read, execute,
+  commit) in strict rotation. Each thread issues one instruction every four
+  clocks and has one instruction in flight, so there are no hazards and no
+  interlocks.
+- 16-bit instructions, 256 words of program memory shared by all threads, eight
+  16-bit registers and one condition flag per thread. 32 opcodes. The full
+  reference is `docs/isa.md`.
+- Timing unit per thread: phase accumulator, step, reload value, and the tick
+  flag. `TOUT` and `TOE` queue pin values and output enables for the next tick,
+  `SMP` holds the pins as they were at the last tick, `sync` waits for a tick.
+- Serial unit per thread: a transmitter with a one-chunk queue and a receiver
+  that assembles 16-bit words. Modes are plain, NRZI and Manchester, with
+  optional bit stuffing and a complementary pin.
+- CRC unit: reflected, up to 32 bits wide, feed up to 16 bits per instruction.
+- Pins: 5 inputs, 7 outputs and 8 bidirectional pins for the threads. Three
+  inputs and one output are the host link. A per-pin table says which thread
+  owns each pin.
+- Host link: an SPI slave, used to load the program, start the threads, and move
+  data through per-thread mailboxes. The demo board's microcontroller is the
+  natural host.
+
+## Protocols demonstrated
+
+All numbers are from the simulation tests. "Words" is the program size.
+
+| Protocol | Words | What the test checks |
+|---|---|---|
+| UART transmit | 27 | every edge on the bit grid to the clock, including a 433.33-clock bit |
+| UART receive | 34 | +-3% baud error, glitch rejection, bad stop bit dropped |
+| SPI master, mode 0 | 38 | against a behavioural slave, SCK period exact |
+| I2C master | 136 | repeated START, NACK from a missing device, clock stretching, SCL period exact |
+| USB low-speed transmit | 99 | SETUP token and DATA0 with stuffing decoded by an independent model, CRC-5 and CRC-16 match, SE0 lasts two bit times |
+| USB low-speed receive | 139 | token, data, short and empty data, handshake, +-1.5% bit time, corrupt CRC and bad PID rejected |
+| 10BASE-T frame transmit | 82 | preamble, SFD, 60-byte frame and FCS decoded from the Manchester waveform, FCS equals zlib's CRC-32 |
+| WS2812 LEDs | 56 | pulse widths 0.4 us and 0.8 us, bit period exact, reset gap |
+| JTAG master, IDCODE | 71 | against an IEEE 1149.1 state machine model, from an unknown TAP state |
+| PS/2 receive | 41 | bytes, parity error and missing stop bit flagged |
+
+UART transmit, UART receive, SPI and I2C run together in one test, one per thread, and the UART edges
+stay on the grid.
+
+## Timing guarantees and their limits
+
+- A queued pin value appears exactly on the tick. With an integer tick period
+  every edge is an exact multiple of it. With a fractional period every edge is
+  within one clock of the ideal, with no drift.
+- Thread independence is tested: the UART edge times are identical, cycle for
+  cycle, with and without three other threads running busy loops.
+- Software has one tick to produce the next value. The six-instruction UART
+  transmit loop keeps up with a tick every 24 clocks and reports a missed
+  deadline at 20. Faster protocols use the serial unit, which needs no
+  instructions per bit.
+- Ticks are exact to the system clock. At 60 MHz one clock is 16.7 ns, so a
+  fractional period has up to that much jitter on a single edge.
+
+## Verification
+
+- 20 cocotb tests run on RTL in about two and a half minutes.
+- A lockstep test runs 24 random programs, six on each of the four threads
+  at once, and compares every register, the flag and the PC with a Python model
+  of the instruction set.
+- Every protocol is checked against a model of the other end written
+  independently of the firmware: bit-level encoders and decoders for USB and
+  Ethernet, device models for UART, SPI, I2C, PS/2, and a JTAG state machine.
+  The CRC unit is checked against the published CRC-32 and CRC-16/USB check
+  values.
+- Negative tests: a program that is too slow must set the late flag; bad CRC,
+  bad PID, bad parity and framing errors must be rejected.
+- Gate-level simulation: a short subset runs in the Tiny Tapeout flow.
+  Result: TODO, fill in from the build.
+- Formal checks: not done yet.
+- FPGA prototype: not done yet.
+
+## Area and timing
+
+Mapped to the IHP sg13cmos5l cells with Yosys, the design is about 0.59 mm² and
+26.7 thousand cells, 6440 of them flip-flops, against about 1.0 mm² for 8x4
+tiles. The program memory is the largest single block.
+Place-and-route result, achieved clock and precheck: TODO, fill in from the
+build.
+
+## Limits
+
+- No data RAM. Protocol data comes from the program or through the mailbox, so
+  a long frame at line rate has to be generated by the firmware.
+- I2C runs in standard mode (100 kHz). Fast mode needs tighter firmware.
+- Ethernet is transmit only, without link pulses or idle pulses, and with no
+  analog front end. The pins are logic level.
+- USB is packet send and receive. There is no device state machine that
+  enumerates.
+- The host link needs SCK slower than the system clock divided by ten.
+
+## Use of AI tools
+
+TODO: the competition rules ask for a description of how AI tools were used.
+Write it here before submitting.
+
+## Reproduce
+
+```
+cd test && make                  # all tests
+python tools/pwasm.py programs/uart_tx.pws -DSTEP_LO=... -DSTEP_HI=... -o uart_tx.hex
+```
+
+The bit-clock step for a tick every N system clocks is `round(2^24 / N)`.
