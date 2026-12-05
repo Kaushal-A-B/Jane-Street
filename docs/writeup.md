@@ -127,11 +127,18 @@ stay on the grid.
 
 ## Area and timing
 
-Mapped to the IHP sg13cmos5l cells with Yosys, the design is about 0.59 mm² and
-26.7 thousand cells, 6440 of them flip-flops, against about 1.0 mm² for 8x4
-tiles. The program memory is the largest single block.
-Place-and-route result, achieved clock and precheck: TODO, fill in from the
-build.
+Mapped to the IHP sg13cmos5l cells with Yosys, the design is about 0.47 mm² and
+22.6 thousand cells, 4904 of them flip-flops, against a core of 1.21 mm² for
+8x4 tiles. Program memory (160 words of 16 bits, held in flip-flops) is the
+largest single block.
+
+What the real flow showed. A first build with 256 words of program memory came
+out of synthesis 63% full, grew to about 73% after clock tree synthesis and
+6480 hold-fix delay cells, and then failed detailed placement on two
+overlapping cells. Cutting the program memory to 160 words, which still holds
+every firmware program (the largest is 139 words), removed about a fifth of the
+area. Place-and-route result, achieved clock and precheck of the 160-word
+design: TODO, fill in from the build.
 
 ## Limits
 
