@@ -42,7 +42,10 @@ module pw_core (
   localparam [4:0] CSR_STEPL = 5'd0,  CSR_STEPH = 5'd1,  CSR_INIT = 5'd2,  CSR_TCFG = 5'd3,
                    CSR_TSTAT = 5'd4,  CSR_TID   = 5'd5,  CSR_MBXI = 5'd6,  CSR_MBXO = 5'd7,
                    CSR_MBXS  = 5'd8,  CSR_PINS  = 5'd9,  CSR_SMP  = 5'd10, CSR_POUT = 5'd11,
-                   CSR_POE   = 5'd12, CSR_TOUT  = 5'd13, CSR_TOE  = 5'd14;
+                   CSR_POE   = 5'd12, CSR_TOUT  = 5'd13, CSR_TOE  = 5'd14,
+                   CSR_TXD   = 5'd15, CSR_TXN   = 5'd16, CSR_TXCFG = 5'd17, CSR_RXCFG = 5'd18,
+                   CSR_RXD   = 5'd19, CSR_SUS   = 5'd20, CSR_CRCPL = 5'd21, CSR_CRCPH = 5'd22,
+                   CSR_CRCSL = 5'd23, CSR_CRCSH = 5'd24, CSR_CRCN  = 5'd25, CSR_CRCIN = 5'd26;
 
   localparam [7:0] H_WRI = 8'h01, H_RUN = 8'h03, H_PCRST = 8'h04, H_PINOWN = 8'h05,
                    H_MBXW = 8'h06, H_MBXR = 8'h07, H_STAT = 8'h08, H_RDREG = 8'h09,
@@ -87,6 +90,24 @@ module pw_core (
   reg [3:0]  mbi_v;
   reg [3:0]  mbo_v;
   reg [15:0] own_lo, own_hi;
+
+  // serial unit (one transmitter and one receiver per thread) and CRC
+  reg [15:0] txd    [0:3];
+  reg [15:0] txdn   [0:3];
+  reg [4:0]  txc    [0:3];
+  reg [4:0]  txcn   [0:3];
+  reg [15:0] txcfg  [0:3];
+  reg [2:0]  txones [0:3];
+  reg [3:0]  tx_act, nxt_v, tx_lvl, tx_half;
+  wire [3:0] tx_busy;
+  reg [15:0] rxd    [0:3];
+  reg [4:0]  rxc    [0:3];
+  reg [15:0] rxcfg  [0:3];
+  reg [2:0]  rxones [0:3];
+  reg [3:0]  rx_prev, rx_full, rx_eop, rx_err;
+  reg [31:0] crcs   [0:3];
+  reg [31:0] crcp   [0:3];
+  reg [4:0]  crcn   [0:3];
 
   // simulation only: start from a known state
   // synthesis translate_off
@@ -160,17 +181,29 @@ module pw_core (
       CSR_POE:   csr_q = poe[t2];
       CSR_TOUT:  csr_q = sout[t2];
       CSR_TOE:   csr_q = soe[t2];
+      CSR_TXD:   csr_q = txdn[t2];
+      CSR_TXN:   csr_q = {11'h0, txcn[t2]};
+      CSR_TXCFG: csr_q = txcfg[t2];
+      CSR_RXCFG: csr_q = rxcfg[t2];
+      CSR_RXD:   csr_q = rxd[t2];
+      CSR_SUS:   csr_q = {3'h0, rxc[t2], 3'h0, rx_err[t2], rx_eop[t2], rx_full[t2],
+                          nxt_v[t2], tx_busy[t2]};
+      CSR_CRCPL: csr_q = crcp[t2][15:0];
+      CSR_CRCPH: csr_q = crcp[t2][31:16];
+      CSR_CRCSL: csr_q = crcs[t2][15:0];
+      CSR_CRCSH: csr_q = crcs[t2][31:16];
+      CSR_CRCN:  csr_q = {11'h0, crcn[t2]};
       default:   csr_q = 16'h0;
     endcase
   end
 
   reg [15:0] res;
   reg        we, setf, fval, setlr, halt, csrw;
-  reg        tick_cons, mbi_cons;
+  reg        tick_cons, mbi_cons, rxd_cons;
   reg [7:0]  npc;
   always @* begin
     res = 16'h0; we = 1'b0; setf = 1'b0; fval = 1'b0; setlr = 1'b0;
-    halt = 1'b0; csrw = 1'b0; tick_cons = 1'b0; mbi_cons = 1'b0;
+    halt = 1'b0; csrw = 1'b0; tick_cons = 1'b0; mbi_cons = 1'b0; rxd_cons = 1'b0;
     npc = pc2n;
     case (op)
       OP_HALT: halt = 1'b1;
@@ -211,6 +244,7 @@ module pw_core (
       OP_CSRR: begin
         res = csr_q; we = 1'b1;
         if (csr == CSR_MBXI) mbi_cons = 1'b1;
+        if (csr == CSR_RXD)  rxd_cons = 1'b1;
       end
       OP_CSRW: begin res = opd; csrw = 1'b1; end
       default: ;
@@ -229,6 +263,17 @@ module pw_core (
     we3 <= we; setf3 <= setf; fval3 <= fval; setlr3 <= setlr;
     halt3 <= halt; csrw3 <= csrw;
     rd3 <= fd; csr3 <= csr; res3 <= res; npc3 <= npc;
+  end
+
+  // CRC step, shared by the threads: reflected (LSB first), width set by the
+  // polynomial, crcn bits of the written value are fed in
+  reg [31:0] crc_next;
+  integer j;
+  always @* begin
+    crc_next = crcs[t3];
+    for (j = 0; j < 16; j = j + 1)
+      if (j < {27'h0, crcn[t3]})
+        crc_next = (crc_next >> 1) ^ ((crc_next[0] ^ res3[j]) ? crcp[t3] : 32'h0);
   end
 
   // --------------------------------------------- S3: architectural commit
@@ -309,6 +354,50 @@ module pw_core (
       wire        h_mbxr  = cmd_pulse & (cmd == H_MBXR) & (cmd_addr[1:0] == g);
       wire        h_rst   = h_pcrst & cmd_wdata[g];
       wire        h_late  = cmd_pulse & (cmd == H_CLRLATE) & cmd_wdata[g];
+      wire        rcons   = v2 & rxd_cons & (t2 == g);
+
+      // transmitter
+      wire [1:0]  t_mode  = txcfg[g][1:0];
+      wire        t_stuff = txcfg[g][2];
+      wire        t_diff  = txcfg[g][3];
+      wire [3:0]  t_pa    = txcfg[g][7:4];
+      wire [3:0]  t_pb    = txcfg[g][11:8];
+      wire        t_init  = txcfg[g][12];
+      wire        t_minv  = txcfg[g][13];
+      wire        t_oe    = txcfg[g][14];
+      wire        man     = (t_mode == 2'd2);
+      wire        have_cur  = (txc[g] != 5'd0);
+      wire        start_new = ~have_cur & nxt_v[g];
+      wire        have_data = have_cur | nxt_v[g];
+      wire [15:0] d_src   = have_cur ? txd[g] : txdn[g];
+      wire [4:0]  c_src   = have_cur ? txc[g] : txcn[g];
+      wire [2:0]  ones_e  = tx_act[g] ? txones[g] : 3'd0;
+      wire        lvl_e   = tx_act[g] ? tx_lvl[g] : t_init;
+      wire        stuff_now = t_stuff & tx_act[g] & ~man & (ones_e == 3'd6);
+      wire        t_go    = stuff_now | have_data;
+      wire        t_bit   = stuff_now ? 1'b0 : d_src[0];
+      wire        t_consume = t_go & (~man | tx_half[g]);
+      reg         lvl_n;
+      always @* begin
+        case (t_mode)
+          2'd0:    lvl_n = t_bit;
+          2'd1:    lvl_n = t_bit ? lvl_e : ~lvl_e;
+          default: lvl_n = t_bit ^ t_minv ^ tx_half[g] ^ 1'b1;
+        endcase
+      end
+      assign tx_busy[g] = have_data | (t_stuff & tx_act[g] & ~man & (txones[g] == 3'd6));
+
+      // receiver
+      wire        r_en    = rxcfg[g][0];
+      wire        r_nrzi  = rxcfg[g][1];
+      wire        r_dest  = rxcfg[g][2];
+      wire        r_diff  = rxcfg[g][3];
+      wire [3:0]  r_pa    = rxcfg[g][7:4];
+      wire [3:0]  r_pb    = rxcfg[g][11:8];
+      wire        rl      = pins_s[r_pa];
+      wire        se0     = r_diff & ~pins_s[r_pa] & ~pins_s[r_pb];
+      wire        rbit    = r_nrzi ? (rl == rx_prev[g]) : rl;
+      wire        stuffed = r_dest & (rxones[g] == 3'd6);
 
       always @(posedge clk) begin
         if (!rst_n) begin
@@ -328,7 +417,15 @@ module pw_core (
           mbo[g]    <= 16'h0;
           mbi_v[g]  <= 1'b0;
           mbo_v[g]  <= 1'b0;
+          txd[g] <= 16'h0; txdn[g] <= 16'h0; txc[g] <= 5'd0; txcn[g] <= 5'd0;
+          txcfg[g] <= 16'h0; txones[g] <= 3'd0;
+          tx_act[g] <= 1'b0; nxt_v[g] <= 1'b0; tx_lvl[g] <= 1'b0; tx_half[g] <= 1'b0;
+          rxd[g] <= 16'h0; rxc[g] <= 5'd0; rxcfg[g] <= 16'h0; rxones[g] <= 3'd0;
+          rx_prev[g] <= 1'b0; rx_full[g] <= 1'b0; rx_eop[g] <= 1'b0; rx_err[g] <= 1'b0;
+          crcs[g] <= 32'h0; crcp[g] <= 32'h0; crcn[g] <= 5'd8;
         end else begin
+          if (rcons) rx_full[g] <= 1'b0;
+
           // free-running phase accumulator
           if (edge_ev) begin
             phase[g] <= {init_r[g], 8'h00};
@@ -345,8 +442,64 @@ module pw_core (
               poe[g]  <= soe[g];
               pend[g] <= 1'b0;
             end
-            if (tickp[g] && !cons) late[g] <= 1'b1;
+            if (tickp[g] && !cons && !(tx_act[g] | nxt_v[g] | r_en)) late[g] <= 1'b1;
             tickp[g] <= 1'b1;
+
+            // serial transmitter
+            if (t_go) begin
+              tx_act[g] <= 1'b1;
+              tx_lvl[g] <= lvl_n;
+              pout[g][t_pa] <= lvl_n;
+              sout[g][t_pa] <= lvl_n;
+              if (t_diff) begin
+                pout[g][t_pb] <= ~lvl_n;
+                sout[g][t_pb] <= ~lvl_n;
+              end
+              if (t_oe) begin
+                poe[g][t_pa] <= 1'b1;
+                soe[g][t_pa] <= 1'b1;
+                if (t_diff) begin
+                  poe[g][t_pb] <= 1'b1;
+                  soe[g][t_pb] <= 1'b1;
+                end
+              end
+              if (man) tx_half[g] <= ~tx_half[g];
+              if (t_consume) begin
+                if (stuff_now) begin
+                  txones[g] <= 3'd0;
+                end else begin
+                  txd[g] <= d_src >> 1;
+                  txc[g] <= c_src - 5'd1;
+                  if (start_new) nxt_v[g] <= 1'b0;
+                  txones[g] <= (t_stuff & t_bit) ? ((ones_e == 3'd6) ? 3'd6 : ones_e + 3'd1) : 3'd0;
+                end
+              end
+            end else if (tx_act[g]) begin
+              tx_act[g] <= 1'b0;
+            end
+
+            // serial receiver
+            if (r_en & ~rx_eop[g]) begin
+              if (se0) begin
+                rx_eop[g] <= 1'b1;
+              end else begin
+                rx_prev[g] <= rl;
+                if (stuffed) begin
+                  rxones[g] <= 3'd0;
+                  if (rbit) rx_err[g] <= 1'b1;
+                end else begin
+                  rxd[g] <= {rbit, rxd[g][15:1]};
+                  rxones[g] <= (r_dest & rbit) ? rxones[g] + 3'd1 : 3'd0;
+                  if (rxc[g] == 5'd15) begin
+                    rxc[g] <= 5'd0;
+                    rx_full[g] <= 1'b1;
+                    if (rx_full[g]) rx_err[g] <= 1'b1;
+                  end else begin
+                    rxc[g] <= rxc[g] + 5'd1;
+                  end
+                end
+              end
+            end
           end else if (cons && !edge_ev) begin
             tickp[g] <= 1'b0;
           end
@@ -383,6 +536,32 @@ module pw_core (
               CSR_POE:  begin poe[g]  <= res3; soe[g]  <= res3; end
               CSR_TOUT: begin sout[g] <= res3; pend[g] <= 1'b1; end
               CSR_TOE:  begin soe[g]  <= res3; pend[g] <= 1'b1; end
+              CSR_TXD:  txdn[g] <= res3;
+              CSR_TXN: begin
+                txcn[g] <= res3[4:0];
+                if (res3[4:0] != 5'd0) nxt_v[g] <= 1'b1;
+              end
+              CSR_TXCFG: txcfg[g] <= res3;
+              CSR_RXCFG: begin
+                rxcfg[g]   <= res3;
+                rx_prev[g] <= res3[12];
+                rxones[g]  <= 3'd0;
+                rxc[g]     <= 5'd0;
+                rx_full[g] <= 1'b0;
+                rx_eop[g]  <= 1'b0;
+                rx_err[g]  <= 1'b0;
+              end
+              CSR_SUS: begin
+                if (res3[2]) rx_full[g] <= 1'b0;
+                if (res3[3]) rx_eop[g]  <= 1'b0;
+                if (res3[4]) rx_err[g]  <= 1'b0;
+              end
+              CSR_CRCPL: crcp[g] <= {crcp[g][31:16], res3};
+              CSR_CRCPH: crcp[g] <= {res3, crcp[g][15:0]};
+              CSR_CRCSL: crcs[g] <= {crcs[g][31:16], res3};
+              CSR_CRCSH: crcs[g] <= {res3, crcs[g][15:0]};
+              CSR_CRCN:  crcn[g] <= res3[4:0];
+              CSR_CRCIN: crcs[g] <= crc_next;
               default: ;
             endcase
           end
@@ -393,6 +572,10 @@ module pw_core (
             tickp[g] <= 1'b0;
             late[g]  <= 1'b0;
             pend[g]  <= 1'b0;
+            txc[g] <= 5'd0; txcn[g] <= 5'd0; txcfg[g] <= 16'h0;
+            tx_act[g] <= 1'b0; nxt_v[g] <= 1'b0; tx_half[g] <= 1'b0;
+            rxcfg[g] <= 16'h0; rxc[g] <= 5'd0;
+            rx_full[g] <= 1'b0; rx_eop[g] <= 1'b0; rx_err[g] <= 1'b0;
           end
         end
       end

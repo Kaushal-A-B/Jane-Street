@@ -73,13 +73,25 @@ with encodings is in `docs/isa.md`. Branch targets are absolute 8-bit addresses.
 | Tests (set the flag) | `tz tbit teq tltu teqi tpin` |
 | Control | `jmp bt bf call ret djnz halt` |
 | Waiting | `sync` (wait for the thread's tick), `wpin` (wait for a pin level) |
-| System registers | `csrr csrw`: timer, mailbox, pins, timed outputs |
+| System registers | `csrr csrw`: timer, mailbox, pins, timed outputs, serial unit, CRC |
+
+### Serial unit and CRC
+
+For protocols that are too fast to bit-bang, every thread also has a transmitter
+and a receiver that run on the thread's ticks without instructions: NRZI,
+bit stuffing, Manchester coding, differential pin pairs, and end-of-packet
+detection. A shared CRC unit handles any reflected CRC up to 32 bits. This is
+what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
+`docs/isa.md`.
 
 ### Included programs
 
-`programs/` holds firmware for UART transmit and receive, an SPI master, and an
-I2C master with clock stretching. All four run at the same time, one per thread,
-and the UART output stays on its bit grid to the clock while the others run.
+`programs/` holds firmware for UART transmit and receive, an SPI master, an
+I2C master with clock stretching, a USB low-speed packet transmitter and
+receiver with CRC5 and CRC16, and a 10BASE-T frame transmitter with Manchester
+coding and the CRC-32 frame check sequence. The first four run at the same
+time, one per thread, and the UART output stays on its bit grid to the clock
+while the others run.
 
 ## How to test
 
@@ -92,7 +104,10 @@ make
 
 They cover a lockstep comparison with a Python model on random programs, the
 four protocols against behavioural device models, exact bit timing, independence
-of the threads, and the missed-deadline flag. Gate-level runs a short subset.
+of the threads, the missed-deadline flag, the CRC unit against published check
+values, USB low-speed packets in both directions against an independent Python
+model of the wire format, and a decoded 10BASE-T frame whose FCS is checked with
+zlib. Gate-level runs a short subset.
 
 To use the chip, a host microcontroller:
 
