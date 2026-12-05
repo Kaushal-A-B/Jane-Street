@@ -1,0 +1,50 @@
+; PS/2 receiver for a keyboard or mouse. CLK = input P1, DATA = input P2.
+; No bit clock is needed: the device generates the clock and the program just
+; follows it. Frame: start 0, eight data bits LSB first, odd parity, stop 1;
+; data is valid while CLK is low.
+; Mailbox out: bit 8 = frame ok, bits 7:0 = the byte.
+
+main:
+        wpin 1, 1               ; clock idle
+        wpin 1, 0               ; start bit
+        csrr r0, PINS
+        shri r0, 2
+        andi r0, 1
+        tz   r0
+        bf   main               ; start bit was not 0
+        wpin 1, 1
+        ldi  r5, 8
+        ldi  r3, 0
+        ldi  r4, 0              ; number of 1s seen, data and parity
+dbit:
+        wpin 1, 0
+        csrr r0, PINS
+        shri r0, 2
+        andi r0, 1
+        add  r4, r0
+        shri r3, 1
+        shli r0, 7
+        or   r3, r0
+        wpin 1, 1
+        djnz r5, dbit
+        wpin 1, 0               ; parity
+        csrr r0, PINS
+        shri r0, 2
+        andi r0, 1
+        add  r4, r0
+        wpin 1, 1
+        wpin 1, 0               ; stop
+        csrr r1, PINS
+        shri r1, 2
+        andi r1, 1
+        wpin 1, 1
+        andi r4, 1              ; odd number of ones is correct
+        and  r4, r1             ; and the stop bit must be 1
+        shli r4, 8
+        or   r4, r3
+send:
+        csrr r0, MBXS
+        tbit r0, 1
+        bt   send
+        csrw r4, MBXO
+        jmp  main

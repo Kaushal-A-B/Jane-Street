@@ -1,0 +1,71 @@
+; WS2812 LED strip driver, 800 kHz.
+; Each LED bit is three line bits sent by the serial unit: 100 for a 0 and
+; 110 for a 1, so one tick is a third of a bit time (0.4 us). The program only
+; hands over three-bit chunks; the waveform comes from hardware.
+; On every mailbox word it sends three LEDs (9 bytes, green red blue, MSB
+; first) and then holds the line low for the reset time.
+; Defs: STEP_LO, STEP_HI (tick = 0.4 us, 24 clocks at 60 MHz)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, TXCFG          ; plain levels on pin 0
+        ldi  r2, 3              ; line bits per LED bit
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r0, MBXI
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+
+        ldi  r4, 0x80           ; LED 0: green, red, blue
+        call byte
+        ldi  r4, 0x01
+        call byte
+        ldi  r4, 0xA5
+        call byte
+        ldi  r4, 0x00           ; LED 1
+        call byte
+        ldi  r4, 0xFF
+        call byte
+        ldi  r4, 0x5A
+        call byte
+        ldi  r4, 0x3C           ; LED 2
+        call byte
+        ldi  r4, 0xC3
+        call byte
+        ldi  r4, 0x00
+        call byte
+drain:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   drain
+        ldi  r5, 130            ; at least 50 us low: 130 ticks of 0.4 us
+reset:
+        sync
+        djnz r5, reset
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+byte:
+        ldi  r5, 8
+bit:
+        tbit r4, 7
+        ldi  r1, 1              ; 100 for a 0
+        bf   room
+        ldi  r1, 3              ; 110 for a 1
+room:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   room
+        csrw r1, TXD
+        csrw r2, TXN
+        shli r4, 1
+        djnz r5, bit
+        ret

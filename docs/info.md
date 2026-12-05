@@ -89,9 +89,11 @@ what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
 `programs/` holds firmware for UART transmit and receive, an SPI master, an
 I2C master with clock stretching, a USB low-speed packet transmitter and
 receiver with CRC5 and CRC16, and a 10BASE-T frame transmitter with Manchester
-coding and the CRC-32 frame check sequence. The first four run at the same
-time, one per thread, and the UART output stays on its bit grid to the clock
-while the others run.
+coding and the CRC-32 frame check sequence. Three more show how little a new
+protocol takes: a WS2812 LED strip driver (56 words), a JTAG master that reads
+an IDCODE (71 words) and a PS/2 receiver (41 words). The first four run at the
+same time, one per thread, and the UART output stays on its bit grid to the
+clock while the others run.
 
 ## How to test
 
@@ -107,7 +109,8 @@ four protocols against behavioural device models, exact bit timing, independence
 of the threads, the missed-deadline flag, the CRC unit against published check
 values, USB low-speed packets in both directions against an independent Python
 model of the wire format, and a decoded 10BASE-T frame whose FCS is checked with
-zlib. Gate-level runs a short subset.
+zlib, and the WS2812, JTAG and PS/2 firmware against behavioural models of the
+other end. Gate-level runs a short subset.
 
 To use the chip, a host microcontroller:
 
