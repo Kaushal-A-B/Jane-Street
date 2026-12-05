@@ -9,6 +9,7 @@ jobs:
     timeout-minutes: 120
     permissions:
       statuses: write
+      contents: read
     steps:
       - name: checkout repo
         uses: actions/checkout@v7
