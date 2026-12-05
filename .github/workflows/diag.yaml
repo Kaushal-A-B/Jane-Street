@@ -1,0 +1,57 @@
+name: diag
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Checkout tt-support-tools repo
+        uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -r tt/requirements.txt
+          pip install librelane==3.1.0.dev8
+
+      - name: Create user config
+        run: ./tt/tt_tool.py --create-user-config --pdk ihp-sg13cmos5l
+
+      - name: Harden with progress lines
+        run: |
+          (
+            while true; do
+              sleep 45
+              d=$(ls -td runs/wokwi/*/ 2>/dev/null | head -1)
+              echo "PROGRESS $(date -u +%T) ${d:-none} :: $(tail -qn1 ${d}*.log 2>/dev/null | cut -c1-110)"
+            done
+          ) &
+          ./tt/tt_tool.py --harden --pdk ihp-sg13cmos5l
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag_runs
+          path: |
+            runs/wokwi/*/*.log
+            runs/wokwi/*/*.rpt
+            runs/wokwi/*/*.json
+            runs/wokwi/*/*.nl.v
+          retention-days: 3
