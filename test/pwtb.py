@@ -1,0 +1,195 @@
+"""Test bench helpers for the Pinwheel chip: host link driver, pin monitor,
+program loading, and small behavioural models of UART/SPI/I2C devices."""
+
+import os
+import sys
+
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import ClockCycles, RisingEdge
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+import pwasm  # noqa: E402
+
+PROG_DIR = os.path.join(HERE, "..", "programs")
+
+SCK, MOSI, CSN = 5, 6, 7
+HALF = 6  # clocks per half SCK period on the host link (chip needs at least 5)
+
+# host commands
+WRI, RUN, PCRST, PINOWN, MBXW, MBXR, STAT, RDREG, RDPC, CLRLATE, SETPC = (
+    0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C)
+
+
+def step_for(period_clocks):
+    """Bit-clock step for a tick every period_clocks system clocks."""
+    return round((1 << 24) / period_clocks)
+
+
+def step_defs(period_clocks):
+    s = step_for(period_clocks)
+    return {"STEP_LO": s & 0xFFFF, "STEP_HI": s >> 16}
+
+
+def load_source(name):
+    with open(os.path.join(PROG_DIR, name)) as f:
+        return f.read()
+
+
+class Pw:
+    def __init__(self, dut):
+        self.dut = dut
+        self.ui = 1 << CSN
+        self.uio = 0
+        self.cycle = 0
+        self.log = []  # (cycle, uo_out, uio_out, uio_oe) on every change
+
+    async def start(self):
+        dut = self.dut
+        self.tasks = [cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())]
+        dut.ena.value = 1
+        dut.ui_in.value = self.ui
+        dut.uio_in.value = self.uio
+        dut.rst_n.value = 0
+        await ClockCycles(dut.clk, 10)
+        dut.rst_n.value = 1
+        await ClockCycles(dut.clk, 5)
+        self.tasks.append(cocotb.start_soon(self._monitor()))
+
+    def stop(self):
+        for t in self.tasks:
+            t.cancel()
+
+    async def _monitor(self):
+        last = None
+        while True:
+            await RisingEdge(self.dut.clk)
+            self.cycle += 1
+            cur = (int(self.dut.uo_out.value), int(self.dut.uio_out.value),
+                   int(self.dut.uio_oe.value))
+            if cur != last:
+                self.log.append((self.cycle,) + cur)
+                last = cur
+
+    # ------------------------------------------------------------ raw pins
+    def set_ui(self, bit, val):
+        self.ui = (self.ui & ~(1 << bit)) | (val << bit)
+        self.dut.ui_in.value = self.ui
+
+    def set_uio(self, bit, val):
+        self.uio = (self.uio & ~(1 << bit)) | (val << bit)
+        self.dut.uio_in.value = self.uio
+
+    def miso(self):
+        return (int(self.dut.uo_out.value) >> 7) & 1
+
+    # ----------------------------------------------------------- host link
+    async def frame(self, cmd, addr=0, wdata=0):
+        word = (cmd << 24) | (addr << 16) | (wdata & 0xFFFF)
+        clk = self.dut.clk
+        self.set_ui(CSN, 0)
+        await ClockCycles(clk, 4)
+        rx = 0
+        for i in range(32):
+            self.set_ui(MOSI, (word >> (31 - i)) & 1)
+            self.set_ui(SCK, 0)
+            await ClockCycles(clk, HALF)
+            rx = (rx << 1) | self.miso()
+            self.set_ui(SCK, 1)
+            await ClockCycles(clk, HALF)
+        self.set_ui(SCK, 0)
+        await ClockCycles(clk, 4)
+        self.set_ui(CSN, 1)
+        await ClockCycles(clk, 8)
+        return rx
+
+    async def read(self, cmd, addr=0):
+        await self.frame(cmd, addr)
+        rx = await self.frame(0x00)
+        return rx >> 16
+
+    async def write_prog(self, words, base=0):
+        for i, w in enumerate(words):
+            await self.frame(WRI, base + i, w)
+
+    async def run(self, mask):
+        await self.frame(RUN, 0, mask)
+
+    async def stat(self):
+        return await self.read(STAT)
+
+    async def wait_halt(self, mask, limit=200):
+        for _ in range(limit):
+            if (await self.stat()) & mask == 0:
+                return
+        raise AssertionError("threads did not halt")
+
+    async def reg(self, thr, r):
+        return await self.read(RDREG, (thr << 3) | r)
+
+    async def pc(self, thr):
+        return await self.read(RDPC, thr)
+
+    async def mbx_send(self, thr, value):
+        await self.frame(MBXW, thr, value)
+
+    async def mbx_recv(self, thr, limit=400):
+        for _ in range(limit):
+            if (await self.stat()) & (0x1000 << thr):
+                return await self.read(MBXR, thr)
+        raise AssertionError("no mailbox data")
+
+    async def own_pins(self, owners):
+        """owners: dict pin -> thread; unlisted pins stay with thread 0."""
+        lo = hi = 0
+        for pin, t in owners.items():
+            if pin < 8:
+                lo |= t << (2 * pin)
+            else:
+                hi |= t << (2 * (pin - 8))
+        await self.frame(PINOWN, 0, lo)
+        await self.frame(PINOWN, 1, hi)
+
+    async def load_asm(self, thr, src, defs=None, base=0, start=True):
+        words, syms = pwasm.assemble(src, defs, base)
+        await self.write_prog(words[:], base)
+        await self.frame(SETPC, thr, base)
+        return syms
+
+    # --------------------------------------------------------- pin analysis
+    def edges(self, bit, which="uo"):
+        """Cycle numbers at which output bit changes, with new value."""
+        idx = {"uo": 1, "uio": 2, "oe": 3}[which]
+        out, prev = [], None
+        for rec in self.log:
+            v = (rec[idx] >> bit) & 1
+            if prev is not None and v != prev:
+                out.append((rec[0], v))
+            prev = v
+        return out
+
+
+def uart_decode(edges, period, nbits=8):
+    """Decode 8N1 frames from edges [(cycle, level)] at a fixed bit period.
+    Returns a list of (byte, start_cycle)."""
+    frames = []
+    i = 0
+    while i < len(edges):
+        c, lvl = edges[i]
+        if lvl == 0:
+            val = 0
+            for b in range(nbits):
+                t = c + period * (b + 1) + period / 2
+                level = 1
+                for cc, ll in edges:
+                    if cc <= t:
+                        level = ll
+                val |= level << b
+            frames.append((val, c))
+            end = c + period * (nbits + 1)
+            while i < len(edges) and edges[i][0] < end:
+                i += 1
+        else:
+            i += 1
+    return frames

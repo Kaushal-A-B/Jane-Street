@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024 Your Name
+ * Copyright (c) 2026 Kaushal Aditya Bhooshan, Divyaansh Dhingra
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -16,12 +16,35 @@ module tt_um_protocol_emulator (
     input  wire       rst_n     // reset_n - low to reset
 );
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+  // Host link on ui_in[7:5] and uo_out[7]. Everything else is pin I/O
+  // owned by the threads: inputs P0..P4 = ui_in[4:0], outputs P0..P6 =
+  // uo_out[6:0], bidirectional P8..P15 = uio[7:0].
+  wire [15:0] pin_out, pin_oe;
+  wire        miso;
+  wire        cmd_pulse;
+  wire [7:0]  cmd, cmd_addr;
+  wire [15:0] cmd_wdata, cmd_rdata;
+  wire        cmd_rd;
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+  pw_host host (
+      .clk(clk), .rst_n(rst_n),
+      .sck_i(ui_in[5]), .mosi_i(ui_in[6]), .csn_i(ui_in[7]), .miso_o(miso),
+      .cmd_pulse(cmd_pulse), .cmd(cmd), .cmd_addr(cmd_addr), .cmd_wdata(cmd_wdata),
+      .rdata(cmd_rdata), .rd_valid(cmd_rd)
+  );
+
+  pw_core core (
+      .clk(clk), .rst_n(rst_n),
+      .pins_raw({uio_in, ui_in}),
+      .pin_out(pin_out), .pin_oe(pin_oe),
+      .cmd_pulse(cmd_pulse), .cmd(cmd), .cmd_addr(cmd_addr), .cmd_wdata(cmd_wdata),
+      .cmd_rdata(cmd_rdata), .cmd_rd(cmd_rd)
+  );
+
+  assign uo_out  = {miso, pin_out[6:0]};
+  assign uio_out = pin_out[15:8];
+  assign uio_oe  = pin_oe[15:8];
+
+  wire _unused = &{ena, pin_out[7], pin_oe[7:0], 1'b0};
 
 endmodule

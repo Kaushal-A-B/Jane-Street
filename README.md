@@ -1,8 +1,17 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
 
-# Tiny Tapeout Verilog Project Template
+# Pinwheel: protocol emulator ASIC
 
-- [Read the documentation for project](docs/info.md)
+A four-thread barrel processor whose pin I/O is timed by hardware. Software picks
+what a pin does, the per-thread bit clock picks when. UART, SPI and I2C run as
+firmware, all at once, one per thread.
+
+- [Datasheet](docs/info.md)
+- [Instruction set](docs/isa.md)
+- `src/` RTL, `test/` cocotb tests (`cd test && make`)
+- `tools/pwasm.py` assembler, `programs/` example firmware
+
+# Tiny Tapeout Verilog Project Template
 
 ## What is Tiny Tapeout?
 

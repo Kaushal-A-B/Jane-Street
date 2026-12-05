@@ -1,20 +1,110 @@
 <!---
-
-This file is used to generate your project datasheet. Please fill in the information below and delete any unused
-sections.
-
-You can also include images in this folder and reference them in the markdown. Each image must be less than
-512 kb in size, and the combined size of all images must be less than 1 MB.
+This file is used to generate the project datasheet.
 -->
 
 ## How it works
 
-Explain how your project works
+Pinwheel is a small processor built to emulate serial protocols on its pins. It
+has four hardware threads that share one pipeline in strict rotation, so every
+thread runs one instruction every four clocks no matter what the other three
+are doing. A thread's timing never depends on its neighbours.
+
+The idea that makes protocols easy is that software decides **what** a pin does
+and hardware decides **when**. Each thread has its own bit clock, a 24-bit phase
+accumulator whose carry is the thread's tick. Three things are tied to the tick
+instead of to instruction timing:
+
+- **Timed writes.** `csrw rN, TOUT` queues a pin value. It appears on the pins
+  exactly on the next tick. The program only has to finish before that tick.
+- **Timed samples.** On every tick the input pins are latched into `SMP`. The
+  program reads the value after `sync`, and it is the value at the tick edge.
+- **Hard resync.** A chosen pin edge can reload the phase, so a receiver aligns
+  its bit clock to the incoming data. A UART receiver needs one `sync` to land in
+  the middle of the start bit.
+
+Because the accumulator is 24 bits wide, bit rates are set to a few parts per
+million of any ratio of the system clock. A tick every 433.33 clocks works as
+well as one every 64. When a program is too slow for its tick rate, the thread
+sets a `late` flag that the host can read.
+
+Four threads can run four different protocols at the same time. Pins are
+assigned to threads through a per-pin ownership table, set by the host.
+
+### Pins
+
+| Pins | Use |
+|---|---|
+| `ui[4:0]` | input pins P0 to P4 |
+| `ui[5]`, `ui[6]`, `ui[7]` | host link: SCK, MOSI, CS_N |
+| `uo[6:0]` | output pins P0 to P6 |
+| `uo[7]` | host link MISO |
+| `uio[7:0]` | bidirectional pins P8 to P15, output enable is per pin, so open drain works |
+
+### Host link
+
+An SPI slave, mode 0, MSB first, 32-bit frames: `cmd[31:24] addr[23:16] wdata[15:0]`.
+The command runs when CS_N rises after exactly 32 clocks. The first 16 bits shifted
+out on MISO during a frame are the result of the previous read command.
+SCK must be slower than the system clock divided by 10.
+
+| Command | Meaning |
+|---|---|
+| `01` WRI | write program word: addr = address, wdata = instruction |
+| `03` RUN | wdata[3:0] = which threads run |
+| `04` PCRST | wdata[3:0] = reset these threads' PC, flag and timing state |
+| `05` PINOWN | addr 0: pins 0 to 7, addr 1: pins 8 to 15. Two bits per pin pick the owning thread |
+| `06` MBXW | write a 16-bit word to thread addr[1:0]'s mailbox input |
+| `07` MBXR | read thread addr[1:0]'s mailbox output (result in the next frame) |
+| `08` STAT | read `{mailbox out valid[3:0], in valid[3:0], late[3:0], running[3:0]}` |
+| `09` RDREG | read register: addr = thread * 8 + register |
+| `0A` RDPC | read `{flag, pc}` of thread addr[1:0] |
+| `0B` CLRLATE | wdata[3:0] = clear the late flags of these threads |
+| `0C` SETPC | set the PC of thread addr[1:0] to wdata[7:0] |
+
+### Instruction set
+
+16-bit instructions, 256 words of program memory shared by all threads, eight
+16-bit registers per thread, one condition flag per thread. The full reference
+with encodings is in `docs/isa.md`. Branch targets are absolute 8-bit addresses.
+
+| Group | Instructions |
+|---|---|
+| Moves, ALU | `ldi ldh li mov add sub and or xor addi andi ori xori shli shri` |
+| Tests (set the flag) | `tz tbit teq tltu teqi tpin` |
+| Control | `jmp bt bf call ret djnz halt` |
+| Waiting | `sync` (wait for the thread's tick), `wpin` (wait for a pin level) |
+| System registers | `csrr csrw`: timer, mailbox, pins, timed outputs |
+
+### Included programs
+
+`programs/` holds firmware for UART transmit and receive, an SPI master, and an
+I2C master with clock stretching. All four run at the same time, one per thread,
+and the UART output stays on its bit grid to the clock while the others run.
 
 ## How to test
 
-Explain how to use your project
+The simulation tests need Icarus Verilog and cocotb:
+
+```
+cd test
+make
+```
+
+They cover a lockstep comparison with a Python model on random programs, the
+four protocols against behavioural device models, exact bit timing, independence
+of the threads, and the missed-deadline flag. Gate-level runs a short subset.
+
+To use the chip, a host microcontroller:
+
+1. assembles a program with `tools/pwasm.py program.pws -DSTEP_LO=... -DSTEP_HI=... -o program.hex`
+2. writes every word with `WRI`
+3. assigns pins with `PINOWN` and a start address with `SETPC`
+4. starts it with `RUN`, then sends and receives data through the mailbox
+
+The bit-clock step for a tick every N system clocks is `round(2^24 / N)`.
 
 ## External hardware
 
-List external hardware used in your project (e.g. PMOD, LED display, etc), if any
+A host microcontroller (the Tiny Tapeout demo board's RP2040 works) for the SPI
+link. Protocol pins need whatever the protocol needs: a level shifter or
+transceiver on a Pmod, and pull-up resistors on the I2C lines.
