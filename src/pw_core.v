@@ -66,7 +66,7 @@ module pw_core (
   end
 
   // ------------------------------------------------------------------ state
-  localparam IMEM_WORDS = 160;
+  localparam IMEM_WORDS = 176;
   reg [15:0] imem [0:IMEM_WORDS-1];
   reg [15:0] regs [0:31];
   reg [7:0]  pc   [0:3];
