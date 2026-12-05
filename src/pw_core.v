@@ -312,9 +312,14 @@ module pw_core (
   end
 
   // ------------------------------------------------------- host commands
-  always @(posedge clk) begin
-    if (cmd_pulse && cmd == H_WRI && cmd_addr < IMEM_WORDS) imem[cmd_addr] <= cmd_wdata;
-  end
+  // one equality decode per word, so an address past the end matches nothing
+  wire h_wri = cmd_pulse && cmd == H_WRI;
+  genvar w;
+  generate
+    for (w = 0; w < IMEM_WORDS; w = w + 1) begin : g_imem
+      always @(posedge clk) if (h_wri && cmd_addr == w[7:0]) imem[w] <= cmd_wdata;
+    end
+  endgenerate
 
   always @(posedge clk) begin
     if (!rst_n) begin
