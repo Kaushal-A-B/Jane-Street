@@ -67,7 +67,7 @@ module pw_core (
 
   // ------------------------------------------------------------------ state
   localparam IMEM_WORDS = 160;
-  reg [15:0] imem [0:IMEM_WORDS-1];
+  wire [IMEM_WORDS*16-1:0] imem_flat;  // program memory, one latch word per instruction
   reg [15:0] regs [0:31];
   reg [7:0]  pc   [0:3];
   reg [7:0]  lr   [0:3];
@@ -114,7 +114,6 @@ module pw_core (
   // synthesis translate_off
   integer k;
   initial begin
-    for (k = 0; k < IMEM_WORDS; k = k + 1) imem[k] = 16'h0;
     for (k = 0; k < 32; k = k + 1) regs[k] = 16'h0;
   end
   // synthesis translate_on
@@ -134,7 +133,7 @@ module pw_core (
   reg [15:0] ir1;
   reg        v1;
   always @(posedge clk) begin
-    ir1 <= imem[pc[t0]];
+    ir1 <= imem_flat[{pc[t0], 4'b0000} +: 16];
     if (!rst_n) v1 <= 1'b0;
     else v1 <= run[t0];
   end
@@ -312,12 +311,31 @@ module pw_core (
   end
 
   // ------------------------------------------------------- host commands
-  // one equality decode per word, so an address past the end matches nothing
+  // Program memory is latches, written one word per WRI. The strobes are
+  // registered, one row and one column, so a latch enable is the AND of two
+  // flop outputs that are high for a single clock and never glitch. The write
+  // data is the command register, which holds still long after the strobe.
+  localparam IMEM_ROWS = (IMEM_WORDS + 15) / 16;
   wire h_wri = cmd_pulse && cmd == H_WRI;
+  reg [IMEM_ROWS-1:0] we_row;
+  reg [15:0]          we_col;
   genvar w;
   generate
+    for (w = 0; w < IMEM_ROWS; w = w + 1) begin : g_row
+      always @(posedge clk) we_row[w] <= rst_n && h_wri && cmd_addr[7:4] == w[3:0];
+    end
+    for (w = 0; w < 16; w = w + 1) begin : g_col
+      always @(posedge clk) we_col[w] <= rst_n && h_wri && cmd_addr[3:0] == w[3:0];
+    end
     for (w = 0; w < IMEM_WORDS; w = w + 1) begin : g_imem
-      always @(posedge clk) if (h_wri && cmd_addr == w[7:0]) imem[w] <= cmd_wdata;
+      reg [15:0] word;
+      /* verilator lint_off LATCH */
+      always @* if (we_row[w / 16] && we_col[w % 16]) word = cmd_wdata;
+      /* verilator lint_on LATCH */
+      assign imem_flat[w*16 +: 16] = word;
+      // synthesis translate_off
+      initial word = 16'h0;
+      // synthesis translate_on
     end
   endgenerate
 
