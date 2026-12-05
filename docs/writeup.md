@@ -127,18 +127,34 @@ stay on the grid.
 
 ## Area and timing
 
-Mapped to the IHP sg13cmos5l cells with Yosys, the design is about 0.47 mm² and
-22.6 thousand cells, 4904 of them flip-flops, against a core of 1.21 mm² for
-8x4 tiles. Program memory (160 words of 16 bits, held in flip-flops) is the
-largest single block.
+Program memory is 160 words of 16 bits, 2560 bits, held in latches and not
+flip-flops. A word is written by the host with one registered row strobe and one
+registered column strobe, so a latch enable is the AND of two flip-flop outputs
+that are high for a single clock and cannot glitch. The write data is the
+command register, which does not change for hundreds of clocks after the
+strobe. This takes the memory from about 74 um2 per bit (flip-flop, enable
+mux, tie cell) to 31 um2 per bit, and the design from 4904 flip-flops to about
+1900.
 
-What the real flow showed. A first build with 256 words of program memory came
-out of synthesis 63% full, grew to about 73% after clock tree synthesis and
-6480 hold-fix delay cells, and then failed detailed placement on two
-overlapping cells. Cutting the program memory to 160 words, which still holds
-every firmware program (the largest is 139 words), removed about a fifth of the
-area. Place-and-route result, achieved clock and precheck of the 160-word
-design: TODO, fill in from the build.
+How we got here, because the first versions did not build. A first build with
+256 words in flip-flops came out of synthesis 63% full, grew to about 73% after
+clock tree synthesis and 6480 hold-fix delay cells, and failed detailed
+placement on two overlapping cells. Cutting to 160 words fixed the area but the
+flow then had three more problems, none of them about size: a synthesis hang on
+that netlist, I/O pad cells that the Yosys buffering step used as buffers and
+that cannot be placed in the core (fixed by excluding them in
+`src/config.json`), and global routing congestion (Metal3 91% used) that ended
+in a detailed routing failure. The latch memory removes most of the congestion.
+
+With the latch memory the full flow got through routing with no violations and
+passed the antenna, layout-versus-schematic (Netgen) and design-rule (Magic)
+checks. It then failed one check: setup timing in the slowest corner (1.08 V,
+125 C) at a 20 ns clock, by 5.2 ns on 34 endpoints. The failing path is the
+instruction fetch, where the program counter selects one of 160 words through a
+long buffer chain. The clock period is therefore set to 28 ns (about 36 MHz),
+and the typical corner has more than 4 ns of slack at 20 ns. Everything in this
+document stated in system clocks is independent of that choice.
+Result of the build at 28 ns, and the precheck: TODO, fill in from the build.
 
 ## Limits
 
