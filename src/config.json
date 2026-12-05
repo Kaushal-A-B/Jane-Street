@@ -15,9 +15,8 @@
   "//": "Users have reported that values up to 80 worked well for them.",
   "PL_TARGET_DENSITY_PCT": 60,
 
-  "//": "Synthesis picks a few I/O pad cells as buffers for high-fanout nets and they cannot be placed in the core. Excluding them hangs Yosys on this netlist, so the resizer removes synthesis buffers instead.",
-  "DESIGN_REPAIR_REMOVE_BUFFERS": true,
-  "PL_ROUTABILITY_DRIVEN": false,
+  "//": "The default delay strategy buffers high-fanout nets with I/O pad cells, which cannot be placed in the core. Excluding them hangs Yosys on this netlist, so use the area strategy.",
+  "SYNTH_STRATEGY": "AREA 0",
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
