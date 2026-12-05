@@ -16,7 +16,7 @@
   "PL_TARGET_DENSITY_PCT": 60,
 
   "//": "The default delay strategy buffers high-fanout nets with I/O pad cells, which cannot be placed in the core. Excluding them hangs Yosys on this netlist, so use the area strategy.",
-  "SYNTH_STRATEGY": "AREA 0",
+  "EXTRA_EXCLUDED_CELLS": ["sg13cmos5l_IOPad*"],
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
