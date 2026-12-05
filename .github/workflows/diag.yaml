@@ -7,6 +7,8 @@ jobs:
   diag:
     runs-on: ubuntu-26.04
     timeout-minutes: 120
+    permissions:
+      statuses: write
     steps:
       - name: checkout repo
         uses: actions/checkout@v7
@@ -34,12 +36,17 @@ jobs:
         run: ./tt/tt_tool.py --create-user-config --pdk ihp-sg13cmos5l
 
       - name: Harden with progress lines
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           (
             while true; do
-              sleep 45
+              sleep 40
               d=$(ls -td runs/wokwi/*/ 2>/dev/null | head -1)
-              echo "PROGRESS $(date -u +%T) ${d:-none} :: $(tail -qn1 ${d}*.log 2>/dev/null | cut -c1-110)"
+              m=$(free -m | awk "/Mem:/ {print \$7}")
+              msg="$(date -u +%T) ${d##runs/wokwi/} avail=${m}MB $(tail -qn1 ${d}*.log 2>/dev/null | cut -c1-60)"
+              echo "PROGRESS $msg"
+              gh api -X POST repos/${{ github.repository }}/statuses/${{ github.sha }} -f state=pending -f context=diag-progress -f description="${msg:0:135}" >/dev/null 2>&1 || true
             done
           ) &
           ./tt/tt_tool.py --harden --pdk ihp-sg13cmos5l
