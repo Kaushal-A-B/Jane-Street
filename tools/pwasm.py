@@ -42,6 +42,9 @@ BRANCH = {"jmp", "bt", "bf", "call"}
 NOARG = {"nop", "halt", "ret", "sync"}
 
 
+MEM_WORDS = 160
+
+
 class AsmError(Exception):
     pass
 
@@ -97,8 +100,8 @@ def assemble(src, defs=None, base=0):
         size = 2 if mn == "li" else 1
         items.append((n, addr, mn, args))
         addr += size
-    if addr > 256:
-        raise AsmError(f"program ends at word {addr}, memory holds 256")
+    if addr > MEM_WORDS:
+        raise AsmError(f"program ends at word {addr}, memory holds {MEM_WORDS}")
 
     # pass 2: encode
     words = []

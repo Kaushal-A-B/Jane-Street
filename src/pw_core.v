@@ -66,7 +66,8 @@ module pw_core (
   end
 
   // ------------------------------------------------------------------ state
-  reg [15:0] imem [0:255];
+  localparam IMEM_WORDS = 160;
+  reg [15:0] imem [0:IMEM_WORDS-1];
   reg [15:0] regs [0:31];
   reg [7:0]  pc   [0:3];
   reg [7:0]  lr   [0:3];
@@ -113,7 +114,7 @@ module pw_core (
   // synthesis translate_off
   integer k;
   initial begin
-    for (k = 0; k < 256; k = k + 1) imem[k] = 16'h0;
+    for (k = 0; k < IMEM_WORDS; k = k + 1) imem[k] = 16'h0;
     for (k = 0; k < 32; k = k + 1) regs[k] = 16'h0;
   end
   // synthesis translate_on
@@ -312,7 +313,7 @@ module pw_core (
 
   // ------------------------------------------------------- host commands
   always @(posedge clk) begin
-    if (cmd_pulse && cmd == H_WRI) imem[cmd_addr] <= cmd_wdata;
+    if (cmd_pulse && cmd == H_WRI && cmd_addr < IMEM_WORDS) imem[cmd_addr] <= cmd_wdata;
   end
 
   always @(posedge clk) begin

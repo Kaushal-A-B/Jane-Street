@@ -80,8 +80,10 @@ def gen_program(rng, prefix):
         return f"{k} r{a}, r{b}"
 
     for r in range(8):
-        lines.append(f"li r{r}, {rng.randrange(65536)}")
-    for _ in range(rng.randrange(10, 18)):
+        lines.append(f"ldi r{r}, {rng.randrange(256)}")
+        if r < 4:
+            lines.append(f"ldh r{r}, {rng.randrange(256)}")
+    for _ in range(rng.randrange(6, 11)):
         c = rng.random()
         if c < 0.5:
             lines.append(alu())
@@ -114,29 +116,29 @@ async def test_random_lockstep(dut):
     pw = await reset_and_start(dut)
     rng = random.Random(1234)
     for it in range(1 if GL else 6):
-        progs, imem = {}, [0] * 256
+        progs, imem = {}, [0] * 160
         for t in range(4):
             while True:
                 src = gen_program(rng, f"t{t}_")
                 try:
-                    words, _ = pwasm.assemble(src, base=64 * t)
+                    words, _ = pwasm.assemble(src, base=40 * t)
                 except pwasm.AsmError:
                     continue
-                if len(words) <= 64:
+                if len(words) <= 40:
                     break
             progs[t] = words
             for i, w in enumerate(words):
-                imem[64 * t + i] = w
+                imem[40 * t + i] = w
         await pw.frame(0x03, 0, 0)  # RUN none
         await pw.frame(0x04, 0, 0xF)  # PCRST all
         for t in range(4):
-            await pw.write_prog(progs[t], 64 * t)
-            await pw.frame(0x0C, t, 64 * t)
+            await pw.write_prog(progs[t], 40 * t)
+            await pw.frame(0x0C, t, 40 * t)
         await pw.run(0xF)
         await pw.wait_halt(0xF)
         for t in range(4):
             m = Thread(t, imem)
-            m.pc = 64 * t
+            m.pc = 40 * t
             assert m.run(), "model did not halt"
             for r in range(8):
                 got = await pw.reg(t, r)
@@ -330,7 +332,7 @@ async def uart_run(dut, others_busy):
     mask = 0b0001
     if others_busy:
         for t in (1, 2, 3):
-            await pw.load_asm(t, BUSY, base=64 * t)
+            await pw.load_asm(t, BUSY, base=40 * t)
             mask |= 1 << t
     await pw.run(mask)
     for b in (0x55, 0xA5):
@@ -562,18 +564,18 @@ async def test_four_protocols_at_once(dut):
     pw = await reset_and_start(dut)
     pw.set_ui(0, 1)
     period = 64
-    await pw.own_pins({1: 2, 2: 2, 3: 2, 8: 3, 9: 3})
+    await pw.own_pins({1: 2, 2: 2, 3: 2, 4: 3})
     rx = step_defs(period)
     rx["RXPIN"] = 0
     spi = step_defs(80)
     spi["MISOPIN"] = 1
+    ws = step_defs(24)
+    ws["WSPIN"] = 4
     await pw.load_asm(0, load_source("uart_tx.pws"), step_defs(period), base=0)
-    await pw.load_asm(1, load_source("uart_rx.pws"), rx, base=32)
-    await pw.load_asm(2, load_source("spi_master.pws"), spi, base=72)
-    await pw.load_asm(3, load_source("i2c_master.pws"), step_defs(125), base=112)
-    slave = I2CSlave()
+    await pw.load_asm(1, load_source("uart_rx.pws"), rx, base=27)
+    await pw.load_asm(2, load_source("spi_master.pws"), spi, base=61)
+    await pw.load_asm(3, load_source("ws2812.pws"), ws, base=99)
     captured = []
-    cocotb.start_soon(i2c_bus(pw, slave))
     await pw.run(0b1111)
     await settle(pw, 300)
     cocotb.start_soon(spi_slave(pw, [0x6D], captured))
@@ -584,18 +586,13 @@ async def test_four_protocols_at_once(dut):
             await ClockCycles(dut.clk, period)
         pw.set_ui(0, 1)
 
-    # start UART TX, UART RX, SPI and an I2C write at the same moment
+    # start UART TX, UART RX, SPI and the LED strip at the same moment
     await pw.mbx_send(0, 0x5A)
     cocotb.start_soon(feed_rx(0xC3))
     await pw.mbx_send(2, 0x9C)
-    await i2c_cmd(pw, 1)
-    a1 = await i2c_cmd(pw, 2, 0x42)
-    a2 = await i2c_cmd(pw, 2, 0x03)
-    a3 = await i2c_cmd(pw, 2, 0x7E)
-    await i2c_cmd(pw, 5)
+    await pw.mbx_send(3, 1)
+    await settle(pw, 72 * 72 + 130 * 24 + 1500)
 
-    assert (a1, a2, a3) == (0, 0, 0)
-    assert slave.mem[3] == 0x7E
     assert await pw.mbx_recv(1) == 0xC3, "UART RX byte wrong"
     assert await pw.mbx_recv(2) == 0x6D, "SPI reply wrong"
     assert captured == [0x9C], f"SPI slave saw {captured}"
@@ -606,4 +603,10 @@ async def test_four_protocols_at_once(dut):
     for c, _ in edges:
         if start <= c < start + period * 10:
             assert (c - start) % period == 0, "UART TX edge moved under load"
+    led = pw.edges(4)
+    rises = [c for c, v in led if v == 1]
+    falls = [c for c, v in led if v == 0]
+    assert len(rises) == 72, f"LED strip sent {len(rises)} bits"
+    assert all(b - a == 72 for a, b in zip(rises, rises[1:])), "LED bit period moved under load"
+    assert all(f - r in (24, 48) for r, f in zip(rises, falls)), "LED pulse width moved under load"
     assert (await pw.stat()) & 0xF0 == 0, "a thread missed a deadline"

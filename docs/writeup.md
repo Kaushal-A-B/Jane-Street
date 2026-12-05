@@ -56,7 +56,7 @@ What we think is worth looking at is the combination and the details:
   commit) in strict rotation. Each thread issues one instruction every four
   clocks and has one instruction in flight, so there are no hazards and no
   interlocks.
-- 16-bit instructions, 256 words of program memory shared by all threads, eight
+- 16-bit instructions, 160 words of program memory shared by all threads, eight
   16-bit registers and one condition flag per thread. 32 opcodes. The full
   reference is `docs/isa.md`.
 - Timing unit per thread: phase accumulator, step, reload value, and the tick

@@ -4,14 +4,14 @@
 ; hands over three-bit chunks; the waveform comes from hardware.
 ; On every mailbox word it sends three LEDs (9 bytes, green red blue, MSB
 ; first) and then holds the line low for the reset time.
-; Defs: STEP_LO, STEP_HI (tick = 0.4 us, 24 clocks at 60 MHz)
+; Defs: STEP_LO, STEP_HI (tick = 0.4 us, 24 clocks at 60 MHz), WSPIN (output pin)
 
         li   r0, STEP_LO
         csrw r0, STEPL
         ldi  r0, STEP_HI
         csrw r0, STEPH
-        ldi  r0, 0
-        csrw r0, TXCFG          ; plain levels on pin 0
+        ldi  r0, WSPIN << 4
+        csrw r0, TXCFG          ; plain levels on pin WSPIN
         ldi  r2, 3              ; line bits per LED bit
 main:
         csrr r0, MBXS

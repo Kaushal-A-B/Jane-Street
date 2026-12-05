@@ -63,7 +63,7 @@ SCK must be slower than the system clock divided by 10.
 
 ### Instruction set
 
-16-bit instructions, 256 words of program memory shared by all threads, eight
+16-bit instructions, 160 words of program memory shared by all threads, eight
 16-bit registers per thread, one condition flag per thread. The full reference
 with encodings is in `docs/isa.md`. Branch targets are absolute 8-bit addresses.
 

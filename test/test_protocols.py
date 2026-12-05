@@ -27,7 +27,9 @@ async def settle(pw, cycles):
 async def test_ws2812_strip(dut):
     pw = await start(dut)
     tick = 24  # 0.4 us at 60 MHz
-    await pw.load_asm(0, load_source("ws2812.pws"), step_defs(tick))
+    ws = step_defs(tick)
+    ws["WSPIN"] = 0
+    await pw.load_asm(0, load_source("ws2812.pws"), ws)
     await pw.run(0b0001)
     await settle(pw, 300)
     await pw.mbx_send(0, 1)
