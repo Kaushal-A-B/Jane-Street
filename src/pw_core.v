@@ -129,10 +129,25 @@ module pw_core (
     if (!rst_n) ph <= 2'd0;
     else ph <= ph + 2'd1;
   end
+  // The thread of each pipeline stage is its own counter, started at the right offset,
+  // rather than ph minus a constant: a single ph net would otherwise drive every
+  // thread-indexed multiplexer in the design through one long chain of buffers.
+  reg [1:0] c1, c2, c3;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      c1 <= 2'd3;
+      c2 <= 2'd2;
+      c3 <= 2'd1;
+    end else begin
+      c1 <= c1 + 2'd1;
+      c2 <= c2 + 2'd1;
+      c3 <= c3 + 2'd1;
+    end
+  end
   wire [1:0] t0 = ph;
-  wire [1:0] t1 = ph - 2'd1;
-  wire [1:0] t2 = ph - 2'd2;
-  wire [1:0] t3 = ph - 2'd3;
+  wire [1:0] t1 = c1;
+  wire [1:0] t2 = c2;
+  wire [1:0] t3 = c3;
 
   // ------------------------------------------------------------- S0: fetch
   reg [15:0] ir1;
