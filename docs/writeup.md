@@ -15,11 +15,15 @@ sender's clock.
 
 On top of that sits a per-thread serial unit (NRZI, bit stuffing, Manchester,
 differential pin pairs, end-of-packet detection) and a shared CRC unit, for the
-protocols that are too fast or too fiddly to bit-bang. Ten pieces of firmware
-run on the same silicon: UART (send and receive), SPI master, I2C master with
-clock stretching, USB low-speed packets (send and receive, CRC-5 and CRC-16),
-10BASE-T frame transmit, WS2812 LEDs, a JTAG master and a PS/2 receiver. The
-last three are 56, 71 and 41 words of code.
+protocols that are too fast or too fiddly to bit-bang. Sixteen pieces of firmware
+run on the same silicon. Some drive a bus: UART (send and receive), SPI master,
+I2C master with clock stretching, USB low-speed packets (send and receive, CRC-5
+and CRC-16), 10BASE-T frame transmit, WS2812 LEDs, a JTAG master, a PS/2
+receiver, Modbus RTU requests (CRC-16, even parity), DShot motor commands, a
+1-Wire master (Dallas CRC-8) and an RC5 infrared remote. Two run the other side
+and emulate a device that a host talks to: an SPI flash that answers its JEDEC
+ID and reads, and an I2C temperature sensor with a pointer register, a writable
+config register and a temperature that moves.
 
 ## What is new and what is not
 
@@ -89,6 +93,12 @@ All numbers are from the simulation tests. "Words" is the program size.
 | WS2812 LEDs | 56 | pulse widths 0.4 us and 0.8 us, bit period exact, reset gap |
 | JTAG master, IDCODE | 71 | against an IEEE 1149.1 state machine model, from an unknown TAP state |
 | PS/2 receive | 41 | bytes, parity error and missing stop bit flagged |
+| Modbus RTU request | 93 | the standard's own example frame (01 03 00 00 00 0A) with CRC C5 CD, 8E1 parity, characters back to back, 3.5 characters of silence |
+| DShot | 49 | three frames: pulse widths 3 and 6 ticks, bit period exact, 4-bit checksum |
+| 1-Wire master | 103 | against a device model: reset and presence, Read ROM, all 64 bits read, Dallas CRC-8 of the ROM code comes out 0, every slot time exact |
+| RC5 infrared remote | 33 | Manchester transition in the middle of all 14 bits of three frames |
+| SPI flash (device) | 77 | JEDEC ID, status, sequential read, unknown command ignored, command cut short by CS, MISO released while CS is high |
+| I2C temperature sensor (device) | 142 | pointer and registers, config write and read back, read-only registers, repeated START, wrong address not acknowledged, temperature moves after each read |
 
 UART transmit, UART receive, SPI and I2C run together in one test, one per thread, and the UART edges
 stay on the grid.
@@ -104,12 +114,12 @@ stay on the grid.
   transmit loop keeps up with a tick every 24 clocks and reports a missed
   deadline at 20. Faster protocols use the serial unit, which needs no
   instructions per bit.
-- Ticks are exact to the system clock. At 60 MHz one clock is 16.7 ns, so a
+- Ticks are exact to the system clock. At the 36 MHz clock one clock is 28 ns, so a
   fractional period has up to that much jitter on a single edge.
 
 ## Verification
 
-- 20 cocotb tests run on RTL in about two and a half minutes.
+- 27 cocotb tests run on RTL in about three and a half minutes.
 - A lockstep test runs 24 random programs, six on each of the four threads
   at once, and compares every register, the flag and the PC with a Python model
   of the instruction set.
@@ -128,7 +138,30 @@ stay on the grid.
   no longer pre-loads any memory.
   Result: the gate-level test passes in the Tiny Tapeout flow (6 tests on the
   final netlist), and the same 6 tests pass when run locally on that netlist.
-- Formal checks: not done yet.
+- Formal checks: `formal/` holds SymbiYosys properties for the core. They are proved
+  by k-induction (depth 3, Z3) in about a minute and a half, on a copy of
+  `src/pw_core.v` with the property block added at the end and the program memory
+  cut from 160 to 16 words. The contents of that memory are unconstrained, so the
+  result holds for every program, and the host commands are free inputs. Proved:
+  - the four pipeline stages always hold four different threads, in rotation;
+  - a thread's PC, link register, flag and registers change only when that thread
+    commits an instruction, or when the host sets them (isolation between threads);
+  - an output pin or output enable of a thread changes only on a tick of that
+    thread, or when that same thread writes `POUT` or `POE`. A timed write
+    (`TOUT`) cannot move a pin early, and no other thread and not the host can
+    move it;
+  - while the bit clock runs and no resync edge arrives, the phase moves by
+    exactly `STEP` every clock whatever the program does, and the tick is the
+    carry of that addition;
+  - the serial unit's counters stay in range, the missed-deadline flag is set
+    only at a tick with another tick already waiting, and every pin shows the
+    output of its owner thread.
+
+  Two cover points are reachable, so the properties are not vacuous, and
+  `formal/mutants.sh` puts three wrong connections into a copy of the RTL that
+  the bounded check must find (all three are caught). These are properties of the timing
+  and isolation machinery. They do not prove that a protocol is right, or the CRC
+  and serial unit arithmetic, which the simulation tests check.
 - FPGA prototype: not done yet.
 
 ## Area and timing

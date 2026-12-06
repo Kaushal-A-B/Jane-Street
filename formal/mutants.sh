@@ -26,5 +26,5 @@ PY
   cd "$here"
 }
 run_mutant host_setpc_hits_thread0 "if (h_setpc) pc[cmd_addr[1:0]] <= cmd_wdata[7:0];" "if (h_setpc) begin pc[cmd_addr[1:0]] <= cmd_wdata[7:0]; pc[0] <= cmd_wdata[7:0]; end"
-run_mutant host_pcrst_hits_flag "flag[i] <= 1'b0;" "flag[0] <= 1'b0;"
+run_mutant host_setpc_wrong_thread "if (h_setpc) pc[cmd_addr[1:0]] <= cmd_wdata[7:0];" "if (h_setpc) pc[cmd_addr[1:0] + 2'd1] <= cmd_wdata[7:0];"
 run_mutant barrel_counter_skips "c2 <= c2 + 2'd1;" "c2 <= c2 + 2'd2;"

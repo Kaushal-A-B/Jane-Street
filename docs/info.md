@@ -86,14 +86,23 @@ what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
 
 ### Included programs
 
-`programs/` holds firmware for UART transmit and receive, an SPI master, an
-I2C master with clock stretching, a USB low-speed packet transmitter and
-receiver with CRC5 and CRC16, and a 10BASE-T frame transmitter with Manchester
-coding and the CRC-32 frame check sequence. Three more show how little a new
-protocol takes: a WS2812 LED strip driver (56 words), a JTAG master that reads
-an IDCODE (71 words) and a PS/2 receiver (41 words). The first four run at the
-same time, one per thread, and the UART output stays on its bit grid to the
-clock while the others run.
+`programs/` holds sixteen pieces of firmware, none of them known to the hardware:
+
+- Buses: UART transmit and receive, an SPI master, an I2C master with clock
+  stretching, a USB low-speed packet transmitter and receiver with CRC5 and CRC16,
+  a 10BASE-T frame transmitter with Manchester coding and the CRC-32 frame check
+  sequence, a JTAG master that reads an IDCODE (71 words), a PS/2 receiver (41 words),
+  a WS2812 LED strip driver (56 words).
+- Industrial and hobby: Modbus RTU requests with CRC-16 and even parity (93 words),
+  DShot motor commands (49 words), a 1-Wire master with the Dallas CRC-8 (103 words),
+  an RC5 infrared remote (33 words).
+- Device emulation, where the chip is the slave: an SPI flash that answers its
+  JEDEC ID and sequential reads (77 words) and an I2C temperature sensor with a
+  pointer register, a writable config register and a temperature that changes
+  (142 words).
+
+UART, SPI and I2C and one more run at the same time, one per thread, and the UART
+output stays on its bit grid to the clock while the others run.
 
 ## How to test
 
@@ -109,8 +118,13 @@ four protocols against behavioural device models, exact bit timing, independence
 of the threads, the missed-deadline flag, the CRC unit against published check
 values, USB low-speed packets in both directions against an independent Python
 model of the wire format, and a decoded 10BASE-T frame whose FCS is checked with
-zlib, and the WS2812, JTAG and PS/2 firmware against behavioural models of the
-other end. Gate-level runs a short subset.
+zlib, and the WS2812, JTAG, PS/2, Modbus, DShot, 1-Wire, RC5, SPI flash and I2C
+sensor firmware against behavioural models of the other end. Gate-level runs a
+short subset. The formal properties are in `formal/`:
+
+```
+cd formal && SBY=sby ./run.sh prove       # needs SymbiYosys and Z3
+```
 
 To use the chip, a host microcontroller:
 
