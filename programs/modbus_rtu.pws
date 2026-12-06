@@ -1,0 +1,112 @@
+; Modbus RTU request frame, 8E1 (start, 8 data bits LSB first, even parity, stop).
+; TX is output pin P0. One frame is sent for every three mailbox words:
+;   word 0 = address << 8 | function code
+;   word 1 = register address
+;   word 2 = quantity or value
+; The frame is the six bytes of those words (high byte first) followed by the
+; CRC-16 (polynomial 0xA001, start value 0xFFFF) low byte first, then the line
+; stays idle for 3.5 characters, as the standard requires between frames.
+; The CRC unit computes the checksum while the bytes go out, and the serial
+; unit sends each 11-bit character without a gap.
+; Defs: STEP_LO, STEP_HI = bit period as a bit-clock step (2^24 / clocks per bit)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle high
+        ldi  r0, 0
+        csrw r0, TXCFG          ; plain levels on pin P0
+        li   r0, 0xA001
+        csrw r0, CRCPL          ; CRC-16 (Modbus); the high half stays 0
+        ldi  r0, 8
+        csrw r0, CRCN           ; one byte per CRCIN write
+main:
+        call getword
+        mov  r1, r3             ; address and function
+        call getword
+        mov  r2, r3             ; register
+        call getword            ; r3 = quantity or value
+        li   r0, 0xFFFF
+        csrw r0, CRCSL          ; CRC start value
+        ldi  r0, 0
+        csrw r0, CRCSH
+        ldi  r0, T_RUN
+        csrw r0, TCFG           ; start the bit clock
+        mov  r4, r1
+        shri r4, 8
+        call sendbyte
+        mov  r4, r1
+        andi r4, 255
+        call sendbyte
+        mov  r4, r2
+        shri r4, 8
+        call sendbyte
+        mov  r4, r2
+        andi r4, 255
+        call sendbyte
+        mov  r4, r3
+        shri r4, 8
+        call sendbyte
+        mov  r4, r3
+        andi r4, 255
+        call sendbyte
+        csrr r5, CRCSL          ; the checksum of everything sent so far
+        mov  r4, r5
+        andi r4, 255
+        call sendraw            ; low byte first, not part of the CRC
+        mov  r4, r5
+        shri r4, 8
+        call sendraw
+drain:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   drain
+        ldi  r5, 39             ; 3.5 characters of silence, 11 bits each
+quiet:
+        sync
+        djnz r5, quiet
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+getword:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   getword
+        csrr r3, MBXI
+        ret
+
+; r4 = byte. Feeds it to the CRC, then sends it.
+sendbyte:
+        csrw r4, CRCIN
+; r4 = byte. Builds the character 1 | parity << 9 | byte << 1 | 0 and queues it.
+sendraw:
+        mov  r6, r4
+        mov  r7, r4
+        shri r7, 4
+        xor  r6, r7
+        mov  r7, r6
+        shri r7, 2
+        xor  r6, r7
+        mov  r7, r6
+        shri r7, 1
+        xor  r6, r7
+        andi r6, 1              ; 1 when the byte has an odd number of ones
+        shli r6, 9              ; even parity bit
+        mov  r7, r4
+        shli r7, 1              ; data above the start bit
+        or   r7, r6
+        li   r6, 0x400          ; stop bit
+        or   r7, r6
+room:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   room               ; the holding slot is still full
+        csrw r7, TXD
+        ldi  r0, 11
+        csrw r0, TXN
+        ret
