@@ -598,3 +598,35 @@ async def test_i2c_sensor_emulation(dut):
     assert await sensor_read(host, reg=0) == [0x19, 0x20]
     assert not host.errors, host.errors
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+
+
+# ----------------------------------------------------------------- RC5 (IR)
+@cocotb.test(**skip_gl)
+async def test_rc5_manchester_frames(dut):
+    pw = await start(dut)
+    tick = 40                       # half a bit; 889 us on the real remote
+    await pw.load_asm(0, load_source("rc5_ir.pws"), step_defs(tick))
+    await pw.run(0b0001)
+    await settle(pw, 300)
+    frames = [0b11_0_00101_110101, 0b11_1_11111_000000, 0b10_0_01010_101010]
+    for fr in frames:
+        await pw.mbx_send(0, fr)
+        await settle(pw, 40 * tick)
+    edges = pw.edges(0)
+    # find each frame by its first rising edge (S1 = 1 starts low then goes high)
+    starts = []
+    for c, v in edges:
+        if v == 1 and (not starts or c > starts[-1] + 33 * tick):
+            starts.append(c - 0)
+    assert len(starts) == 3, starts
+    for fr, t0 in zip(frames, starts):
+        # the first half of S1 is low, so the frame begins one tick before its first rise
+        base = t0 - tick
+        word = 0
+        for i in range(14):
+            first = level_at(edges, base + (2 * i + 0.5) * tick)
+            second = level_at(edges, base + (2 * i + 1.5) * tick)
+            assert first != second, f"bit {i} has no transition in the middle"
+            word = (word << 1) | (1 if second == 1 else 0)
+        assert word == fr, f"{word:014b} != {fr:014b}"
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"
