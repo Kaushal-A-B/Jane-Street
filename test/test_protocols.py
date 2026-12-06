@@ -456,3 +456,145 @@ async def test_spi_flash_emulation(dut):
     seen, driven = await spi_master_xfer(pw, [0x9F], 3)
     assert seen[1:] == [0xEF, 0x40, 0x18], [hex(b) for b in seen]
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+
+
+# ------------------------------------------------ I2C temperature sensor device
+class I2CHost:
+    """A bus master written for the test. SCL and SDA are open drain: a line is low when
+    the host or the chip pulls it low, and the chip's pull is read from uio_oe/uio_out."""
+
+    def __init__(self, pw, q=100):
+        self.pw, self.q = pw, q
+        self.scl = self.sda = 1
+        self.chip_sda_low = False
+        self.errors = []
+        cocotb.start_soon(self._drive())
+
+    async def _drive(self):
+        dut = self.pw.dut
+        while True:
+            await RisingEdge(dut.clk)
+            oe = int(dut.uio_oe.value)
+            out = int(dut.uio_out.value)
+            self.chip_sda_low = bool((oe & ~out) >> 1 & 1)
+            if (oe & ~out) & 1:
+                self.errors.append("the chip pulled SCL low")
+            self.pw.set_uio(0, self.scl)
+            self.pw.set_uio(1, 0 if (not self.sda or self.chip_sda_low) else 1)
+
+    async def wait(self, n=1):
+        await ClockCycles(self.pw.dut.clk, self.q * n)
+
+    async def start(self):
+        self.sda = 1
+        self.scl = 1
+        await self.wait()
+        self.sda = 0
+        await self.wait()
+        self.scl = 0
+        await self.wait()
+
+    async def stop(self):
+        self.sda = 0
+        await self.wait()
+        self.scl = 1
+        await self.wait()
+        self.sda = 1
+        await self.wait(2)
+
+    async def write_byte(self, value):
+        for i in range(8):
+            self.sda = (value >> (7 - i)) & 1
+            await self.wait()
+            self.scl = 1
+            await self.wait(2)
+            self.scl = 0
+            await self.wait()
+        self.sda = 1                  # release for the acknowledge
+        await self.wait()
+        self.scl = 1
+        await self.wait()
+        ack = self.chip_sda_low       # an acknowledge is the chip pulling SDA low
+        await self.wait()
+        self.scl = 0
+        await self.wait()
+        return ack
+
+    async def read_byte(self, ack):
+        self.sda = 1
+        value = 0
+        for i in range(8):
+            await self.wait()
+            self.scl = 1
+            await self.wait()
+            value = (value << 1) | (0 if self.chip_sda_low else 1)
+            await self.wait()
+            self.scl = 0
+            await self.wait()
+        self.sda = 0 if ack else 1
+        await self.wait()
+        self.scl = 1
+        await self.wait(2)
+        self.scl = 0
+        await self.wait()
+        self.sda = 1
+        return value
+
+
+async def sensor_read(host, reg=None, n=2, addr=0x48, stop=True):
+    if reg is not None:
+        await host.start()
+        assert await host.write_byte(addr << 1), "address not acknowledged"
+        assert await host.write_byte(reg), "pointer not acknowledged"
+    await host.start()
+    assert await host.write_byte((addr << 1) | 1), "read address not acknowledged"
+    data = []
+    for i in range(n):
+        data.append(await host.read_byte(ack=(i != n - 1)))
+    if stop:
+        await host.stop()
+    return data
+
+
+@cocotb.test(**skip_gl)
+async def test_i2c_sensor_emulation(dut):
+    pw = await start(dut)
+    await pw.own_pins({8: 2, 9: 2})
+    await pw.load_asm(2, load_source("i2c_sensor_slave.pws"))
+    await pw.run(0b0100)
+    await settle(pw, 300)
+    host = I2CHost(pw)
+    await settle(pw, 100)
+
+    # temperature register: 25.0 C, and it moves by 1/16 degree after each complete read
+    assert await sensor_read(host, reg=0) == [0x19, 0x00]
+    assert await sensor_read(host, reg=0) == [0x19, 0x10]
+    # limits are fixed
+    assert await sensor_read(host, reg=2) == [0x4B, 0x00]
+    assert await sensor_read(host, reg=3) == [0x50, 0x00]
+    # config starts at 0x60A0 and can be written
+    assert await sensor_read(host, reg=1) == [0x60, 0xA0]
+    await host.start()
+    assert await host.write_byte(0x48 << 1)
+    assert await host.write_byte(0x01)
+    assert await host.write_byte(0x12)
+    assert await host.write_byte(0x34)
+    await host.stop()
+    assert await sensor_read(host, reg=1) == [0x12, 0x34]
+    # a write to a read-only register is acknowledged and changes nothing
+    await host.start()
+    assert await host.write_byte(0x48 << 1)
+    assert await host.write_byte(0x02)
+    assert await host.write_byte(0xFF)
+    assert await host.write_byte(0xFF)
+    await host.stop()
+    assert await sensor_read(host, reg=2) == [0x4B, 0x00]
+    # the pointer stays, so a plain read repeats the same register
+    assert await sensor_read(host, reg=None) == [0x4B, 0x00]
+    # a device with another address is not acknowledged and the chip stays off the bus
+    await host.start()
+    assert not await host.write_byte(0x49 << 1), "wrong address was acknowledged"
+    await host.stop()
+    assert await sensor_read(host, reg=0) == [0x19, 0x20]
+    assert not host.errors, host.errors
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"
