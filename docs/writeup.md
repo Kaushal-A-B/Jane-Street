@@ -126,7 +126,8 @@ stay on the grid.
   netlist it held unknown values and a host read returned them. The register
   file is now cleared by the flops' asynchronous reset and the RTL test bench
   no longer pre-loads any memory.
-  Result: TODO, fill in from the build.
+  Result: the gate-level test passes in the Tiny Tapeout flow (6 tests on the
+  final netlist), and the same 6 tests pass when run locally on that netlist.
 - Formal checks: not done yet.
 - FPGA prototype: not done yet.
 
@@ -159,7 +160,22 @@ instruction fetch, where the program counter selects one of 160 words through a
 long buffer chain. The clock period is therefore set to 28 ns (about 36 MHz),
 and the typical corner has more than 4 ns of slack at 20 ns. Everything in this
 document stated in system clocks is independent of that choice.
-Result of the build at 28 ns, and the precheck: TODO, fill in from the build.
+A later build at 28 ns, after the register file was given its reset, failed
+setup timing again, by 2.8 ns in the slowest corner. The path was the same fetch
+path, now made longer by the barrel phase counter, which fed the thread index of
+all four pipeline stages and so had a very large fanout. Each stage now has its
+own small thread counter, started at the right offset, which removes that
+fanout.
+
+Result of the final build at 28 ns (commit 3a002e4): the GDS job, the gate-level
+test and the precheck all pass. There are no setup or hold violations in any of
+the three corners; the worst setup slack is 5.1 ns in the slowest corner and the
+worst hold slack is 0.10 ns in the fastest. Routing finishes with 0 DRC errors,
+Magic DRC and Netgen LVS report no differences, and there are no antenna
+violations. The design has 31,625 standard cells, of which 4,933 are sequential
+(2,560 of them are the program-memory latches), and the standard cells fill
+41% of the core. A build at 32 ns also passes all three checks, so the clock
+has margin; 28 ns is kept because the build is known to pass there.
 
 ## Limits
 
