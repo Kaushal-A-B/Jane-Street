@@ -120,7 +120,12 @@ stay on the grid.
   values.
 - Negative tests: a program that is too slow must set the late flag; bad CRC,
   bad PID, bad parity and framing errors must be rejected.
-- Gate-level simulation: a short subset runs in the Tiny Tapeout flow.
+- Gate-level simulation: a short subset runs in the Tiny Tapeout flow. The
+  first run found a real problem that RTL simulation had hidden: the register
+  file had no reset and the RTL test bench started it at zero, so on the
+  netlist it held unknown values and a host read returned them. The register
+  file is now cleared by the flops' asynchronous reset and the RTL test bench
+  no longer pre-loads any memory.
   Result: TODO, fill in from the build.
 - Formal checks: not done yet.
 - FPGA prototype: not done yet.

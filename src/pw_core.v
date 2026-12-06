@@ -110,13 +110,18 @@ module pw_core (
   reg [31:0] crcp   [0:3];
   reg [4:0]  crcn   [0:3];
 
-  // simulation only: start from a known state
-  // synthesis translate_off
+  // Register file: cleared by the asynchronous reset pin of the flops, so every thread
+  // starts from zero and nothing depends on whatever the pipeline held before reset.
   integer k;
-  initial begin
-    for (k = 0; k < 32; k = k + 1) regs[k] = 16'h0;
+  /* verilator lint_off SYNCASYNCNET */
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      for (k = 0; k < 32; k = k + 1) regs[k] <= 16'h0;
+    end else if (v3 && we3) begin
+      regs[{t3, rd3}] <= res3;
+    end
   end
-  // synthesis translate_on
+  /* verilator lint_on SYNCASYNCNET */
 
   // ---------------------------------------------------------- barrel counter
   reg [1:0] ph;
@@ -293,7 +298,6 @@ module pw_core (
     end else begin
       if (v3) begin
         pc[t3] <= npc3;
-        if (we3)    regs[{t3, rd3}] <= res3;
         if (setf3)  flag[t3] <= fval3;
         if (setlr3) lr[t3] <= pc[t3] + 8'd1;
         if (halt3)  run[t3] <= 1'b0;
@@ -333,9 +337,6 @@ module pw_core (
       always @* if (we_row[w / 16] && we_col[w % 16]) word = cmd_wdata;
       /* verilator lint_on LATCH */
       assign imem_flat[w*16 +: 16] = word;
-      // synthesis translate_off
-      initial word = 16'h0;
-      // synthesis translate_on
     end
   endgenerate
 
