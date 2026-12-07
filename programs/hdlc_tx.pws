@@ -1,0 +1,102 @@
+; HDLC frame transmitter (the framing of PPP, X.25, SDLC and Bluetooth HCI over UART links).
+; A frame is the flag 0x7E, the payload bytes, the 16-bit frame check sequence and the flag
+; again. Bits go out least significant first. After five 1s in a row the serial unit
+; inserts a 0, so that the flag pattern (six 1s) never appears inside a frame; the flags
+; themselves are sent with the stuffing switched off. The FCS is CRC-16/X.25: polynomial
+; 0x8408 (reflected), start value 0xFFFF, the register is inverted and sent low byte first.
+; The CRC unit computes it while the bytes go out.
+; Output pin is P0, the line idles high (mark).
+; Mailbox: the number of payload bytes N (1 to 128). The bytes are taken from the data memory,
+; one byte per word from address 0, where the host has put them (RAMW).
+; Defs: STEP_LO, STEP_HI = bit time as a bit-clock step (2^24 / clocks per bit)
+; The bit time must be at least 24 clocks.
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle (mark)
+        ldi  r0, 1
+        csrw r0, SCFG           ; stuff after five 1s
+        li   r0, 0x8408
+        csrw r0, CRCPL
+        ldi  r0, 0
+        csrw r0, CRCPH
+        ldi  r0, 8
+        csrw r0, CRCN
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI           ; number of bytes
+        li   r0, 0xFFFF
+        csrw r0, CRCSL
+        ldi  r0, 0
+        csrw r0, CRCSH
+        csrw r0, DADDR
+        csrw r0, TXCFG          ; plain levels on P0, no stuffing for the flag
+        ldi  r4, 0x7E
+        csrw r4, TXD
+        ldi  r5, 8
+        csrw r5, TXN
+        csrr r4, DATA           ; the first byte is ready before the flag has gone out
+        csrw r4, CRCIN
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+flag1:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   flag1              ; the last bit of the flag has gone out
+        ldi  r0, 4
+        csrw r0, TXCFG          ; from here on, stuffing
+        csrw r4, TXD
+        ldi  r5, 8
+        csrw r5, TXN
+        djnz r1, bytes
+        jmp  fcs
+bytes:
+        csrr r4, DATA
+        csrw r4, CRCIN
+        call queue
+        djnz r1, bytes
+fcs:
+        csrr r4, CRCSL
+        li   r0, 0xFFFF
+        xor  r4, r0             ; the frame check sequence is the inverted register
+        ldi  r5, 16
+        call queue
+flag2:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   flag2              ; including a stuffed bit owed after the last FCS bit
+        ldi  r0, 0
+        csrw r0, TXCFG
+        ldi  r4, 0x7E
+        csrw r4, TXD
+        ldi  r5, 8
+        csrw r5, TXN
+flag3:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   flag3
+        ldi  r0, 1
+        csrw r0, TOUT           ; back to the mark level on the next tick
+        sync
+        csrw r0, POUT
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+; r4 = bits, r5 = how many. Waits for the holding slot, then fills it.
+queue:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   queue
+        csrw r4, TXD
+        csrw r5, TXN
+        ret

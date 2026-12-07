@@ -1,0 +1,120 @@
+; CAN 2.0A data and remote frame transmitter (classic CAN, 11-bit identifiers).
+; The serial unit does the bit stuffing (a bit of the opposite level after five equal bits,
+; configured with SCFG) and the CRC unit computes the 15-bit CRC (polynomial 0x4599, here in
+; the reflected form 0x4CD1, start value 0) while the bits go out. Everything from the start
+; of frame to the end of the CRC is stuffed. After the CRC the stuffing is switched off for
+; the fixed tail: CRC delimiter, the ACK slot (sent recessive, a receiver pulls it low),
+; ACK delimiter, 7 bits of end of frame and 3 bits of interframe space.
+; Output pin is P0, recessive = 1 and the line idles high.
+; Mailbox: word = identifier (bits 10:0) | data length (bits 14:11) | remote request (bit 15).
+; The data bytes of a data frame are taken from the data memory, one byte per word, from
+; address 0; the host puts them there (RAMW) before it sends the mailbox word.
+; Defs: STEP_LO, STEP_HI = bit time as a bit-clock step (2^24 / clocks per bit)
+; The bit time must be at least 48 clocks: eight bits have to be reversed in that time.
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle recessive
+        ldi  r0, 4
+        csrw r0, TXCFG          ; plain levels on P0, bit stuffing
+        ldi  r0, 3
+        csrw r0, SCFG           ; stuff after five equal bits, with the opposite level
+        li   r0, 0x4CD1
+        csrw r0, CRCPL
+        ldi  r0, 0
+        csrw r0, CRCPH
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        ldi  r0, 0
+        csrw r0, CRCSL          ; the CRC starts at 0
+        csrw r0, CRCSH
+        csrw r0, DADDR
+        mov  r2, r1
+        shri r2, 11
+        andi r2, 15             ; data length
+        mov  r3, r1
+        shri r3, 15             ; remote request
+        shli r1, 5
+        shri r1, 5              ; identifier
+        mov  r4, r1             ; start of frame (0) followed by the identifier, 12 bits
+        ldi  r5, 12
+        call prep
+        csrw r6, TXD            ; queued before the clock runs
+        csrw r5, TXN
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        mov  r4, r2             ; RTR, IDE, reserved bit, then the length code
+        tz   r3
+        bt   notrtr
+        ori  r4, 0x40
+notrtr:
+        ldi  r5, 7
+        call prep
+        call queue
+        tz   r3
+        bf   crc                ; a remote frame has no data
+        tz   r2
+        bt   crc
+bytes:
+        csrr r4, DATA
+        ldi  r5, 8
+        call prep
+        call queue
+        djnz r2, bytes
+crc:
+        csrr r6, CRCSL
+        ldi  r5, 15
+        call queue              ; the CRC is sent, but not fed back into itself
+drain:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   drain              ; the last stuffed bit has gone out
+        ldi  r0, 0
+        csrw r0, TXCFG          ; the tail is not stuffed
+        li   r6, 0x3FFF
+        ldi  r5, 14
+        csrw r6, TXD
+        csrw r5, TXN
+tail:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   tail
+        ldi  r0, 4
+        csrw r0, TXCFG
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+; r4 = value, r5 = number of bits. Returns r6 = the bits in the order the serial unit sends
+; them (most significant first on the wire) and feeds them to the CRC.
+prep:
+        ldi  r6, 0
+        mov  r7, r5
+prev:
+        shli r6, 1
+        mov  r0, r4
+        andi r0, 1
+        or   r6, r0
+        shri r4, 1
+        djnz r7, prev
+        csrw r5, CRCN
+        csrw r6, CRCIN
+        ret
+
+; r6 = bits, r5 = how many. Waits for the holding slot, then fills it.
+queue:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   queue
+        csrw r6, TXD
+        csrw r5, TXN
+        ret

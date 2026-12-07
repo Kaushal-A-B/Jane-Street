@@ -835,3 +835,163 @@ async def test_nec_ir_frames(dut):
     rep = rises[3 * per_frame:]
     assert rep[1] - rep[0] == 20 * tick, "repeat code spacing"
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+
+
+# ---------------------------------------------------------------------- CAN
+def can_crc15(bits):
+    """The CAN CRC as the standard writes it: 15-bit shift register, MSB first, x15+x14+x10+x8+x7+x4+x3+1."""
+    crc = 0
+    for b in bits:
+        top = ((crc >> 14) & 1) ^ b
+        crc = (crc << 1) & 0x7FFF
+        if top:
+            crc ^= 0x4599
+    return crc
+
+
+def can_frame_bits(ident, data, rtr=False, dlc=None):
+    """Stuffed region of a classic CAN frame, destuffed, as a bit list (SOF .. CRC)."""
+    dlc = len(data) if dlc is None else dlc
+    bits = [0] + [(ident >> i) & 1 for i in range(10, -1, -1)]
+    bits += [1 if rtr else 0, 0, 0] + [(dlc >> i) & 1 for i in range(3, -1, -1)]
+    if not rtr:
+        for byte in data:
+            bits += [(byte >> i) & 1 for i in range(7, -1, -1)]
+    crc = can_crc15(bits)
+    return bits + [(crc >> i) & 1 for i in range(14, -1, -1)]
+
+
+def can_destuff(raw, count):
+    """Remove stuff bits from the front of raw until count real bits are out.
+    Returns (bits, number of raw bits used, stuff errors)."""
+    out, run, last, i, errs = [], 0, None, 0, 0
+    while len(out) < count:
+        b = raw[i]
+        i += 1
+        if run == 5:
+            if b == last:
+                errs += 1
+            last, run = b, 1
+            continue
+        out.append(b)
+        run = run + 1 if b == last else 1
+        last = b
+    # a run of five at the very end of the stuffed region is still followed by a stuff bit
+    if run == 5:
+        if raw[i] == last:
+            errs += 1
+        i += 1
+    return out, i, errs
+
+
+@cocotb.test(**skip_gl)
+async def test_can_transmit_frames(dut):
+    pw = await start(dut)
+    bit = 72                            # 500 kbit/s at a 36 MHz clock
+    await pw.load_asm(0, load_source("can_tx.pws"), step_defs(bit))
+    await pw.run(0b0001)
+    await settle(pw, 400)
+    frames = [(0x123, [0xDE, 0xAD, 0xBE], False), (0x7FF, [0xFF] * 8, False),
+              (0x000, [], False), (0x555, [], True), (0x0F0, [0x00] * 8, False),
+              (0x2A5, [1, 2, 3, 4, 5, 6, 7, 8], False)]
+    for ident, data, rtr in frames:
+        mark = len(pw.log)
+        for i, byte in enumerate(data):
+            await pw.frame(0x0D, i, byte)
+        dlc = len(data) if not (rtr and not data) else 4
+        word = ident | (dlc << 11) | (rtr << 15)
+        await pw.mbx_send(0, word)
+        await settle(pw, (19 + 8 * len(data) + 15 + 14 + 40) * bit)
+        log = pw.log[mark:]
+        edges = []
+        prev = 1
+        for rec in log:
+            v = rec[1] & 1
+            if v != prev:
+                edges.append((rec[0], v))
+                prev = v
+        sof = next(c for c, v in edges if v == 0)
+        n_bits = 19 + (0 if rtr else 8 * len(data)) + 15
+        raw = [level_at(edges, sof + (k + 0.5) * bit, initial=1) for k in range(n_bits + n_bits // 4 + 30)]
+        want = can_frame_bits(ident, data, rtr, dlc)
+        got, used, errs = can_destuff(raw, len(want))
+        assert errs == 0, f"stuffing errors in frame {ident:#x}"
+        assert got == want, f"frame {ident:#x}:\n{got}\n{want}"
+        tail = raw[used:used + 14]
+        assert tail == [1] * 14, f"frame {ident:#x} tail {tail}"
+        # nothing is sent after the end of the frame, and the frame started exactly on a bit grid
+        assert all(v == 1 for c, v in edges if c > sof + (used + 14) * bit), "line moves after the frame"
+        assert all((c - sof) % bit == 0 for c, v in edges), "an edge is off the bit grid"
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+
+
+# --------------------------------------------------------------------- HDLC
+def fcs16_x25(data):
+    """CRC-16/X.25 as an HDLC frame check sequence: reflected 0x8408, start 0xFFFF, inverted."""
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0x8408 if crc & 1 else crc >> 1
+    return crc ^ 0xFFFF
+
+
+def hdlc_unframe(raw):
+    """Find the first flag in a raw bit list, destuff until the next flag, return the bytes."""
+    flag = [0, 1, 1, 1, 1, 1, 1, 0]
+    start = next(i for i in range(len(raw) - 8) if raw[i:i + 8] == flag) + 8
+    out, ones = [], 0
+    i = start
+    while True:
+        b = raw[i]
+        i += 1
+        if ones == 5:
+            if b == 0:                  # a stuffed bit
+                ones = 0
+                continue
+            break                       # six 1s in a row: the closing flag
+        out.append(b)
+        ones = ones + 1 if b else 0
+    out = out[:-6]                      # the closing flag: a 0 and the first five 1s
+    assert len(out) % 8 == 0, f"{len(out)} bits"
+    return [sum(out[8 * k + j] << j for j in range(8)) for k in range(len(out) // 8)], i
+
+
+def test_hdlc_model():
+    assert fcs16_x25(b"123456789") == 0x906E
+
+
+@cocotb.test(**skip_gl)
+async def test_hdlc_frames(dut):
+    test_hdlc_model()
+    pw = await start(dut)
+    bit = 40
+    await pw.load_asm(0, load_source("hdlc_tx.pws"), step_defs(bit))
+    await pw.run(0b0001)
+    await settle(pw, 400)
+    import random
+    rnd = random.Random(11)
+    payloads = [list(b"123456789"), [0x7E] * 4, [0xFF] * 10, [0x00], [0x7D, 0x7E, 0x7F, 0xFC, 0xF8],
+                [rnd.getrandbits(8) for _ in range(40)], [rnd.getrandbits(8) for _ in range(128)]]
+    for payload in payloads:
+        mark = len(pw.log)
+        for i, byte in enumerate(payload):
+            await pw.frame(0x0D, i, byte)
+        await pw.mbx_send(0, len(payload))
+        await settle(pw, (8 + 8 * (len(payload) + 2) * 6 // 5 + 12 + 30) * bit)
+        edges, prev = [], 1
+        for rec in pw.log[mark:]:
+            v = rec[1] & 1
+            if v != prev:
+                edges.append((rec[0], v))
+                prev = v
+        t0 = next(c for c, v in edges if v == 0)
+        n = (8 * (len(payload) + 2) * 6 // 5 + 30)
+        raw = [level_at(edges, t0 + (k + 0.5) * bit, initial=1) for k in range(n)]
+        got, used = hdlc_unframe(raw)
+        fcs = fcs16_x25(payload)
+        assert got == payload + [fcs & 255, fcs >> 8], \
+            f"{len(payload)} bytes: {[hex(g) for g in got[-4:]]} vs fcs {fcs:04x}"
+        assert all(v == 1 for c, v in edges if c > t0 + (used + 9) * bit), "line moves after the frame"
+        assert all((c - t0) % bit == 0 for c, v in edges), "an edge is off the bit grid"
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"
