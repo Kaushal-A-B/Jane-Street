@@ -186,7 +186,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   transmit loop keeps up with a tick every 24 clocks and reports a missed
   deadline at 20. Faster protocols use the serial unit, which needs no
   instructions per bit.
-- Ticks are exact to the system clock. At the 36 MHz clock one clock is 28 ns, so a
+- Ticks are exact to the system clock. At the 43 MHz clock one clock is 23 ns, so a
   fractional period has up to that much jitter on a single edge.
 
 ## Verification
@@ -281,6 +281,27 @@ violations. The design has 31,625 standard cells, of which 4,933 are sequential
 (2,560 of them are the program-memory latches), and the standard cells fill
 41% of the core. A build at 32 ns also passes all three checks, so the clock
 has margin; 28 ns is kept because the build is known to pass there.
+
+### Second version: faster CRC, bigger memories, 23 ns
+
+The worst setup path of the first version was the CRC step: sixteen shift-and-xor steps
+chained in one clock. A probe at 20 ns failed by 3.1 ns in the slowest corner, and every
+failing endpoint was a CRC state bit. The CRC step is now done in three pieces of at most
+6, 5 and 5 bits, one per clock, by the same shared logic; the next instruction of the same
+thread reads the state exactly when the last piece has been stored. The reset pin goes
+through two flops before it reaches the design.
+
+The same version adds a 64-word data memory (latches, reached through CSRs with an
+auto-incrementing pointer per thread) and CAN and HDLC bit-stuffing modes. Memory is what
+limits the design here, not logic: with 256 program words and 128 data words the placer
+reached 57% utilisation, Metal3 was 90% full, and detailed routing failed. Every build that
+kept 160 program words with 32 or 64 data words routed, except one 64-word build at 18 ns,
+which failed in detailed routing with the same error on a 47%-utilised die.
+
+Result of the 23 ns build of this version (branch `c64-23`): the GDS job, the gate-level test,
+the precheck, the viewer and the 40 RTL tests all pass. Worst setup slack is +3.8 ns in the
+slowest corner, worst hold slack +0.08 ns in the fastest. There are 38,589 standard cells,
+6,109 of them sequential, filling 50% of the core, and 0 DRC, LVS or antenna violations.
 
 ## Limits
 
