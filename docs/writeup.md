@@ -186,7 +186,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   transmit loop keeps up with a tick every 24 clocks and reports a missed
   deadline at 20. Faster protocols use the serial unit, which needs no
   instructions per bit.
-- Ticks are exact to the system clock. At the 43 MHz clock one clock is 23 ns, so a
+- Ticks are exact to the system clock. At the 50 MHz clock one clock is 20 ns, so a
   fractional period has up to that much jitter on a single edge.
 
 ## Verification
@@ -298,10 +298,11 @@ reached 57% utilisation, Metal3 was 90% full, and detailed routing failed. Every
 kept 160 program words with 32 or 64 data words routed, except one 64-word build at 18 ns,
 which failed in detailed routing with the same error on a 47%-utilised die.
 
-Result of the 23 ns build of this version (branch `c64-23`): the GDS job, the gate-level test,
-the precheck, the viewer and the 40 RTL tests all pass. Worst setup slack is +3.8 ns in the
-slowest corner, worst hold slack +0.08 ns in the fastest. There are 38,589 standard cells,
-6,109 of them sequential, filling 50% of the core, and 0 DRC, LVS or antenna violations.
+Result of the 20 ns build of this version (branch `c64-20`, the clock of this repository): the
+GDS job, the gate-level test, the precheck, the viewer and the 40 RTL tests all pass. Worst
+setup slack is +1.3 ns in the slowest corner, worst hold slack +0.09 ns in the fastest. There
+are 38,574 standard cells, 6,109 of them sequential, filling 50% of the core, and 0 DRC, LVS or
+antenna violations. The same design also passes at 23 ns with +3.8 ns of slack.
 
 ## Limits
 
