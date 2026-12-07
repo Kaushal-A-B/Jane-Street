@@ -71,6 +71,7 @@ module pw_core (
   localparam IMEM_WORDS = 256;
   wire [IMEM_WORDS*16-1:0] imem_flat;  // program memory, one latch word per instruction
   localparam RAM_WORDS = 128;
+  localparam [6:0] RAM_MASK = (RAM_WORDS == 128) ? 7'h7F : (RAM_WORDS == 64) ? 7'h3F : 7'h1F;
   wire [RAM_WORDS*16-1:0] ram_flat;    // data memory, one latch word per entry
   reg [6:0]  daddr [0:3];              // data pointer of each thread
   reg [15:0] regs [0:31];
@@ -173,7 +174,7 @@ module pw_core (
     ir2  <= ir1;
     opd2 <= regs[{t1, ir1[10:8]}];
     ops2 <= regs[{t1, ir1[7:5]}];
-    ram2 <= ram_flat[{daddr[t1], 4'b0000} +: 16];
+    ram2 <= ram_flat[{daddr[t1] & RAM_MASK, 4'b0000} +: 16];
     if (!rst_n) v2 <= 1'b0;
     else v2 <= v1;
   end
@@ -222,7 +223,7 @@ module pw_core (
       CSR_CRCSH: csr_q = crcs[t2][31:16];
       CSR_CRCN:  csr_q = {11'h0, crcn[t2]};
       CSR_SCFG:  csr_q = {12'h0, scfg[t2]};
-      CSR_DADDR: csr_q = {9'h0, daddr[t2]};
+      CSR_DADDR: csr_q = {9'h0, daddr[t2] & RAM_MASK};
       CSR_DATA:  csr_q = ram2;
       CSR_DATAN: csr_q = ram2;
       default:   csr_q = 16'h0;
@@ -405,7 +406,7 @@ module pw_core (
   localparam RAM_ROWS = RAM_WORDS / 16;
   wire        core_ramw = v3 & csrw3 & (csr3 == CSR_DATA || csr3 == CSR_DATAN);
   wire        h_ramw    = cmd_pulse && cmd == H_RAMW;
-  wire [6:0]  ram_wa    = core_ramw ? daddr[t3] : cmd_addr[6:0];
+  wire [6:0]  ram_wa    = (core_ramw ? daddr[t3] : cmd_addr[6:0]) & RAM_MASK;
   wire [15:0] ram_wd    = core_ramw ? res3 : cmd_wdata;
   wire        ram_we    = core_ramw | h_ramw;
   reg [RAM_ROWS-1:0] ram_row;
@@ -448,7 +449,7 @@ module pw_core (
       H_MBXR:  cmd_rdata = mbo[cmd_addr[1:0]];
       H_STAT:  cmd_rdata = {mbo_v, mbi_v, late, run};
       H_RDREG: cmd_rdata = regs[cmd_addr[4:0]];
-      H_RAMR:  cmd_rdata = ram_flat[{cmd_addr[6:0], 4'b0000} +: 16];
+      H_RAMR:  cmd_rdata = ram_flat[{cmd_addr[6:0] & RAM_MASK, 4'b0000} +: 16];
       H_RDPC:  cmd_rdata = {7'h0, flag[cmd_addr[1:0]], pc[cmd_addr[1:0]]};
       default: cmd_rd = 1'b0;
     endcase
