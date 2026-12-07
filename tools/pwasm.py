@@ -29,7 +29,7 @@ CSRS = {
     "MBXI": 6, "MBXO": 7, "MBXS": 8, "PINS": 9, "SMP": 10, "POUT": 11,
     "POE": 12, "TOUT": 13, "TOE": 14, "TXD": 15, "TXN": 16, "TXCFG": 17,
     "RXCFG": 18, "RXD": 19, "SUS": 20, "CRCPL": 21, "CRCPH": 22, "CRCSL": 23,
-    "CRCSH": 24, "CRCN": 25, "CRCIN": 26,
+    "CRCSH": 24, "CRCN": 25, "CRCIN": 26, "SCFG": 27,
 }
 
 # TCFG bit fields, for readability in programs

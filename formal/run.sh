@@ -10,7 +10,7 @@ rm -rf "$work"; mkdir -p "$work"
 # depends on its size, and its contents are free (any program).
 awk -v props="$here/props.vh" '
   /^endmodule/ { print "`ifdef FORMAL"; print "`include \"" props "\""; print "`endif" }
-  { print }' "$root/src/pw_core.v" | sed 's/localparam IMEM_WORDS = 160;/localparam IMEM_WORDS = 16;/' > "$work/pw_core.v"
+  { print }' "$root/src/pw_core.v" | sed 's/localparam IMEM_WORDS = [0-9]*;/localparam IMEM_WORDS = 16;/' > "$work/pw_core.v"
 cp "$root/src/pw_host.v" "$work/pw_host.v"
 cd "$work"
 SBY=${SBY:-sby}

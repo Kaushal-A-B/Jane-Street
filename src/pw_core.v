@@ -45,7 +45,8 @@ module pw_core (
                    CSR_POE   = 5'd12, CSR_TOUT  = 5'd13, CSR_TOE  = 5'd14,
                    CSR_TXD   = 5'd15, CSR_TXN   = 5'd16, CSR_TXCFG = 5'd17, CSR_RXCFG = 5'd18,
                    CSR_RXD   = 5'd19, CSR_SUS   = 5'd20, CSR_CRCPL = 5'd21, CSR_CRCPH = 5'd22,
-                   CSR_CRCSL = 5'd23, CSR_CRCSH = 5'd24, CSR_CRCN  = 5'd25, CSR_CRCIN = 5'd26;
+                   CSR_CRCSL = 5'd23, CSR_CRCSH = 5'd24, CSR_CRCN  = 5'd25, CSR_CRCIN = 5'd26,
+                   CSR_SCFG  = 5'd27;
 
   localparam [7:0] H_WRI = 8'h01, H_RUN = 8'h03, H_PCRST = 8'h04, H_PINOWN = 8'h05,
                    H_MBXW = 8'h06, H_MBXR = 8'h07, H_STAT = 8'h08, H_RDREG = 8'h09,
@@ -66,7 +67,7 @@ module pw_core (
   end
 
   // ------------------------------------------------------------------ state
-  localparam IMEM_WORDS = 160;
+  localparam IMEM_WORDS = 256;
   wire [IMEM_WORDS*16-1:0] imem_flat;  // program memory, one latch word per instruction
   reg [15:0] regs [0:31];
   reg [7:0]  pc   [0:3];
@@ -109,6 +110,8 @@ module pw_core (
   reg [31:0] crcs   [0:3];
   reg [31:0] crcp   [0:3];
   reg [4:0]  crcn   [0:3];
+  reg [3:0]  scfg   [0:3];  // stuffing: 0 tx after 5, 1 tx identical bits, 2 rx after 5, 3 rx identical
+  reg [3:0]  txlast, rxlast;
 
   // Register file: cleared by the asynchronous reset pin of the flops, so every thread
   // starts from zero and nothing depends on whatever the pipeline held before reset.
@@ -213,6 +216,7 @@ module pw_core (
       CSR_CRCSL: csr_q = crcs[t2][15:0];
       CSR_CRCSH: csr_q = crcs[t2][31:16];
       CSR_CRCN:  csr_q = {11'h0, crcn[t2]};
+      CSR_SCFG:  csr_q = {12'h0, scfg[t2]};
       default:   csr_q = 16'h0;
     endcase
   end
@@ -286,14 +290,44 @@ module pw_core (
   end
 
   // CRC step, shared by the threads: reflected (LSB first), width set by the
-  // polynomial, crcn bits of the written value are fed in
-  reg [31:0] crc_next;
-  integer j;
-  always @* begin
-    crc_next = crcs[t3];
-    for (j = 0; j < 16; j = j + 1)
-      if (j < {27'h0, crcn[t3]})
-        crc_next = (crc_next >> 1) ^ ((crc_next[0] ^ res3[j]) ? crcp[t3] : 32'h0);
+  // polynomial. A CRCIN write feeds up to 16 bits, in three pieces of at most 6, 5 and
+  // 5 bits, one per clock, so that no path holds sixteen chained steps. The next
+  // instruction of the same thread reads the state four clocks after the write,
+  // when the third piece has just been stored.
+  function [31:0] crc_chunk(input [31:0] st, input [31:0] poly, input [5:0] d, input [4:0] n);
+    integer q;
+    begin
+      crc_chunk = st;
+      for (q = 0; q < 6; q = q + 1)
+        if (q < n) crc_chunk = (crc_chunk >> 1) ^ ((crc_chunk[0] ^ d[q]) ? poly : 32'h0);
+    end
+  endfunction
+
+  wire        crcin_c = v3 & csrw3 & (csr3 == CSR_CRCIN);
+  wire [4:0]  crc_n3  = crcn[t3];
+  wire [31:0] crc_s1  = crc_chunk(crcs[t3], crcp[t3], res3[5:0], (crc_n3 > 5'd6) ? 5'd6 : crc_n3);
+  reg         crc_v4, crc_v5;
+  reg  [1:0]  crc_t4, crc_t5;
+  reg  [9:0]  crc_d4;
+  reg  [4:0]  crc_r4, crc_d5, crc_r5;
+  wire [31:0] crc_s2  = crc_chunk(crcs[crc_t4], crcp[crc_t4], {1'b0, crc_d4[4:0]},
+                                  (crc_r4 > 5'd5) ? 5'd5 : crc_r4);
+  wire [31:0] crc_s3  = crc_chunk(crcs[crc_t5], crcp[crc_t5], {1'b0, crc_d5},
+                                  (crc_r5 > 5'd5) ? 5'd5 : crc_r5);
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      crc_v4 <= 1'b0;
+      crc_v5 <= 1'b0;
+    end else begin
+      crc_v4 <= crcin_c;
+      crc_v5 <= crc_v4;
+    end
+    crc_t4 <= t3;
+    crc_d4 <= res3[15:6];
+    crc_r4 <= (crc_n3 > 5'd6) ? crc_n3 - 5'd6 : 5'd0;
+    crc_t5 <= crc_t4;
+    crc_d5 <= crc_d4[9:5];
+    crc_r5 <= (crc_r4 > 5'd5) ? crc_r4 - 5'd5 : 5'd0;
   end
 
   // --------------------------------------------- S3: architectural commit
@@ -411,11 +445,14 @@ module pw_core (
       wire        have_data = have_cur | nxt_v[g];
       wire [15:0] d_src   = have_cur ? txd[g] : txdn[g];
       wire [4:0]  c_src   = have_cur ? txc[g] : txcn[g];
+      wire        t_five  = scfg[g][0];
+      wire        t_ident = scfg[g][1];
+      wire [2:0]  t_n     = t_five ? 3'd5 : 3'd6;
       wire [2:0]  ones_e  = tx_act[g] ? txones[g] : 3'd0;
       wire        lvl_e   = tx_act[g] ? tx_lvl[g] : t_init;
-      wire        stuff_now = t_stuff & tx_act[g] & ~man & (ones_e == 3'd6);
+      wire        stuff_now = t_stuff & tx_act[g] & ~man & (ones_e == t_n);
       wire        t_go    = stuff_now | have_data;
-      wire        t_bit   = stuff_now ? 1'b0 : d_src[0];
+      wire        t_bit   = stuff_now ? (t_ident ? ~txlast[g] : 1'b0) : d_src[0];
       wire        t_consume = t_go & (~man | tx_half[g]);
       reg         lvl_n;
       always @* begin
@@ -425,7 +462,7 @@ module pw_core (
           default: lvl_n = t_bit ^ t_minv ^ tx_half[g] ^ 1'b1;
         endcase
       end
-      assign tx_busy[g] = have_data | (t_stuff & tx_act[g] & ~man & (txones[g] == 3'd6));
+      assign tx_busy[g] = have_data | (t_stuff & tx_act[g] & ~man & (txones[g] == t_n));
 
       // receiver
       wire        r_en    = rxcfg[g][0];
@@ -437,7 +474,10 @@ module pw_core (
       wire        rl      = pins_s[r_pa];
       wire        se0     = r_diff & ~pins_s[r_pa] & ~pins_s[r_pb];
       wire        rbit    = r_nrzi ? (rl == rx_prev[g]) : rl;
-      wire        stuffed = r_dest & (rxones[g] == 3'd6);
+      wire        r_five  = scfg[g][2];
+      wire        r_ident = scfg[g][3];
+      wire [2:0]  r_n     = r_five ? 3'd5 : 3'd6;
+      wire        stuffed = r_dest & (rxones[g] == r_n);
 
       always @(posedge clk) begin
         if (!rst_n) begin
@@ -463,6 +503,7 @@ module pw_core (
           rxd[g] <= 16'h0; rxc[g] <= 5'd0; rxcfg[g] <= 16'h0; rxones[g] <= 3'd0;
           rx_prev[g] <= 1'b0; rx_full[g] <= 1'b0; rx_eop[g] <= 1'b0; rx_err[g] <= 1'b0;
           crcs[g] <= 32'h0; crcp[g] <= 32'h0; crcn[g] <= 5'd8;
+          scfg[g] <= 4'h0; txlast[g] <= 1'b0; rxlast[g] <= 1'b0;
         end else begin
           if (rcons) rx_full[g] <= 1'b0;
 
@@ -506,12 +547,16 @@ module pw_core (
               if (man) tx_half[g] <= ~tx_half[g];
               if (t_consume) begin
                 if (stuff_now) begin
-                  txones[g] <= 3'd0;
+                  txones[g] <= t_ident ? 3'd1 : 3'd0;
+                  txlast[g] <= t_bit;
                 end else begin
+                  txlast[g] <= t_bit;
                   txd[g] <= d_src >> 1;
                   txc[g] <= c_src - 5'd1;
                   if (start_new) nxt_v[g] <= 1'b0;
-                  txones[g] <= (t_stuff & t_bit) ? ((ones_e == 3'd6) ? 3'd6 : ones_e + 3'd1) : 3'd0;
+                  if (!t_stuff)      txones[g] <= 3'd0;
+                  else if (t_ident)  txones[g] <= (tx_act[g] && t_bit == txlast[g]) ? ones_e + 3'd1 : 3'd1;
+                  else               txones[g] <= t_bit ? ((ones_e == t_n) ? t_n : ones_e + 3'd1) : 3'd0;
                 end
               end
             end else if (tx_act[g]) begin
@@ -525,11 +570,15 @@ module pw_core (
               end else begin
                 rx_prev[g] <= rl;
                 if (stuffed) begin
-                  rxones[g] <= 3'd0;
-                  if (rbit) rx_err[g] <= 1'b1;
+                  rxones[g] <= r_ident ? 3'd1 : 3'd0;
+                  rxlast[g] <= rbit;
+                  if (r_ident ? (rbit == rxlast[g]) : rbit) rx_err[g] <= 1'b1;
                 end else begin
                   rxd[g] <= {rbit, rxd[g][15:1]};
-                  rxones[g] <= (r_dest & rbit) ? rxones[g] + 3'd1 : 3'd0;
+                  rxlast[g] <= rbit;
+                  if (!r_dest)       rxones[g] <= 3'd0;
+                  else if (r_ident)  rxones[g] <= (rxones[g] != 3'd0 && rbit == rxlast[g]) ? rxones[g] + 3'd1 : 3'd1;
+                  else               rxones[g] <= rbit ? rxones[g] + 3'd1 : 3'd0;
                   if (rxc[g] == 5'd15) begin
                     rxc[g] <= 5'd0;
                     rx_full[g] <= 1'b1;
@@ -601,10 +650,14 @@ module pw_core (
               CSR_CRCSL: crcs[g] <= {crcs[g][31:16], res3};
               CSR_CRCSH: crcs[g] <= {res3, crcs[g][15:0]};
               CSR_CRCN:  crcn[g] <= res3[4:0];
-              CSR_CRCIN: crcs[g] <= crc_next;
+              CSR_CRCIN: crcs[g] <= crc_s1;
+              CSR_SCFG:  scfg[g] <= res3[3:0];
               default: ;
             endcase
           end
+
+          if (crc_v4 && crc_t4 == g) crcs[g] <= crc_s2;
+          if (crc_v5 && crc_t5 == g) crcs[g] <= crc_s3;
 
           // host reset of this thread's timing state
           if (h_rst) begin

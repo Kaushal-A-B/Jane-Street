@@ -294,3 +294,174 @@ async def test_ethernet_frame_transmit(dut):
     # the line really is Manchester: no gap longer than one bit time
     gaps = [b[0] - a[0] for a, b in zip(edges, edges[1:])]
     assert max(gaps) <= 2 * half * 2 and min(gaps) >= half
+
+
+# ------------------------------------------- CAN and HDLC style bit stuffing
+def stuff_can(bits):
+    """CAN: after five equal bits send the opposite one. The stuffed bit starts a new run."""
+    out, run, last = [], 0, None
+    for b in bits:
+        out.append(b)
+        run = run + 1 if b == last else 1
+        last = b
+        if run == 5:
+            out.append(1 - b)
+            last, run = 1 - b, 1
+    return out
+
+
+def stuff_hdlc(bits):
+    """HDLC: after five 1s send a 0."""
+    out, ones = [], 0
+    for b in bits:
+        out.append(b)
+        ones = ones + 1 if b else 0
+        if ones == 5:
+            out.append(0)
+            ones = 0
+    return out
+
+
+STUFF_CASES = [
+    ("can", stuff_can, 3),            # SCFG: transmit after 5, identical bits
+    ("hdlc", stuff_hdlc, 1),          # SCFG: transmit after 5, ones only
+]
+
+
+def stuff_streams(seed):
+    import random
+    rnd = random.Random(seed)
+    yield [1] + [0] * 31 + [1] * 9
+    yield [1] * 32
+    yield [1, 0] * 20
+    yield [1] + [1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0] * 2
+    for _ in range(6):
+        yield [1] + [rnd.randint(0, 1) for _ in range(rnd.choice([20, 33, 47]))]
+    yield [1] + [1, 1, 1, 1]          # run of five at the very end: the stuffed bit is still sent
+    yield [1] + [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+
+def tx_stuff_program(bits, scfg):
+    chunks = [bits[i:i + 16] for i in range(0, len(bits), 16)]
+    lines = [
+        "li r0, STEP_LO", "csrw r0, STEPL", "ldi r0, STEP_HI", "csrw r0, STEPH",
+        "ldi r0, 0", "csrw r0, POUT",          # idle low
+        "ldi r0, 4", "csrw r0, TXCFG",       # plain levels, stuffing, pin P0
+        f"ldi r0, {scfg}", "csrw r0, SCFG",
+    ]
+    for i, ch in enumerate(chunks):
+        v = sum(b << k for k, b in enumerate(ch))
+        if i:
+            lines += [f"room{i}:", "sync", "csrr r0, SUS", "tbit r0, 1", f"bt room{i}"]
+        lines += [f"li r1, {v}", "csrw r1, TXD", f"ldi r2, {len(ch)}", "csrw r2, TXN"]
+        if i == 0:
+            lines += ["ldi r0, T_RUN", "csrw r0, TCFG"]
+    lines += ["wait:", "sync", "csrr r0, SUS", "tbit r0, 0", "bt wait", "halt"]
+    return "\n".join(lines)
+
+
+@cocotb.test(**skip_gl)
+async def test_stuffing_modes_transmit(dut):
+    pw = await start(dut)
+    period = 40
+    for name, model, scfg in STUFF_CASES:
+        for n, bits in enumerate(stuff_streams(7)):
+            await pw.frame(0x03, 0, 0)
+            await pw.frame(0x04, 0, 0xF)
+            await settle(pw, 20)
+            mark = len(pw.log)
+            await pw.load_asm(0, tx_stuff_program(bits, scfg), step_defs(period))
+            await pw.run(0b0001)
+            await pw.wait_halt(0b0001, limit=600)
+            await settle(pw, 30 * period)
+            want = model(bits)
+            log = pw.log[mark - 1:]
+            # the line idles low, the stream starts with a 1: first edge is the first bit
+            t0 = next(b[0] for a, b in zip(log, log[1:]) if not a[1] & 1 and b[1] & 1)
+            cycles = [r[0] for r in log]
+            got = []
+            for k in range(len(want) + 3):
+                i = bisect.bisect_right(cycles, t0 + k * period + period // 2) - 1
+                got.append(log[i][1] & 1)
+            assert got[:len(want)] == want, f"{name} stream {n}: {got} != {want}"
+            assert got[len(want):] == [want[-1]] * 3, f"{name} stream {n}: extra bits {got[len(want):]}"
+            # restore the idle level for the next stream
+            await pw.frame(0x03, 0, 0)
+            await pw.frame(0x04, 0, 0xF)
+
+
+RX_STUFF = """
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, 0x8000
+        csrw r0, INIT
+        ldi  r0, {scfg}
+        csrw r0, SCFG
+        ldi  r0, 0 | T_FALL | T_RSRUN
+        csrw r0, TCFG
+        ldi  r0, 1 | 4
+        csrw r0, RXCFG           ; plain levels from P0, remove stuffed bits
+loop:
+        csrr r0, SUS
+        tbit r0, 2
+        bf   loop
+        csrr r1, RXD
+        csrw r1, MBXO
+        jmp  loop
+"""
+
+
+@cocotb.test(**skip_gl)
+async def test_stuffing_modes_receive(dut):
+    pw = await start(dut)
+    period = 250
+    rx_scfg = {"can": 12, "hdlc": 4}
+    for name, model, _ in STUFF_CASES:
+        for n, bits in enumerate([[0] + [1] * 40, [0] * 33, [0, 1] * 20,
+                                  [0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0] * 3,
+                                  [0] + [(i * 7 + (i >> 2)) & 1 for i in range(47)]]):
+            bits = bits[:16 * (len(bits) // 16)]
+            await pw.frame(0x03, 0, 0)
+            await pw.frame(0x04, 0, 0xF)
+            pw.set_ui(0, 1)
+            await pw.load_asm(1, RX_STUFF.format(scfg=rx_scfg[name]), step_defs(period))
+            await pw.run(0b0010)
+            await settle(pw, 300)
+            line = model(bits)
+
+            async def drive(line=line):
+                for b in line:
+                    pw.set_ui(0, b)
+                    await settle(pw, period)
+                pw.set_ui(0, 1)
+
+            driver = cocotb.start_soon(drive())
+            got = []
+            for _ in range(len(bits) // 16):
+                got.append(await pw.mbx_recv(1))
+            await driver
+            want = [sum(bits[16 * w + k] << k for k in range(16)) for w in range(len(bits) // 16)]
+            assert got == want, f"{name} stream {n}: {[hex(g) for g in got]} != {[hex(w) for w in want]}"
+            await pw.frame(0x03, 1, 0)
+            await pw.frame(0x04, 0, 0xF)
+
+
+@cocotb.test(**skip_gl)
+async def test_can_stuff_error_is_flagged(dut):
+    """Six equal bits in a row break the CAN rule and set the receiver error flag."""
+    pw = await start(dut)
+    period = 60
+    prog = RX_STUFF.format(scfg=12).replace("loop:", "loop:\n        csrr r5, SUS\n        tbit r5, 4\n        bt   fail", 1)
+    prog += "fail:\n        csrw r5, MBXO\n        halt\n"
+    pw.set_ui(0, 1)
+    await pw.load_asm(1, prog, step_defs(period))
+    await pw.run(0b0010)
+    await settle(pw, 300)
+    for b in [0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1]:    # six zeros after the start bit
+        pw.set_ui(0, b)
+        await settle(pw, period)
+    pw.set_ui(0, 1)
+    flags = await pw.mbx_recv(1)
+    assert flags & 0x10, f"error flag missing: {flags:#x}"
