@@ -3,7 +3,7 @@
 ## Machine
 
 - 4 threads, round robin. Each thread issues one instruction every 4 clocks.
-- 16-bit instructions, 160 words of program memory shared by all threads, and 64 words
+- 16-bit instructions, 160 words of program memory shared by all threads, and 32 words
   of data memory (see Data memory).
 - Per thread: 8 registers `r0`..`r7` (16 bits), 8-bit PC, 8-bit link register,
   one flag `F`.
