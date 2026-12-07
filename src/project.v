@@ -26,15 +26,21 @@ module tt_um_protocol_emulator (
   wire [15:0] cmd_wdata, cmd_rdata;
   wire        cmd_rd;
 
+  // The reset pin goes through two flops before it reaches any logic, so that the input
+  // path to the whole design is a single flop and the reset is synchronous to the clock.
+  reg [1:0] rst_s;
+  always @(posedge clk) rst_s <= {rst_s[0], rst_n};
+  wire rst_q = rst_s[1];
+
   pw_host host (
-      .clk(clk), .rst_n(rst_n),
+      .clk(clk), .rst_n(rst_q),
       .sck_i(ui_in[5]), .mosi_i(ui_in[6]), .csn_i(ui_in[7]), .miso_o(miso),
       .cmd_pulse(cmd_pulse), .cmd(cmd), .cmd_addr(cmd_addr), .cmd_wdata(cmd_wdata),
       .rdata(cmd_rdata), .rd_valid(cmd_rd)
   );
 
   pw_core core (
-      .clk(clk), .rst_n(rst_n),
+      .clk(clk), .rst_n(rst_q),
       .pins_raw({uio_in, ui_in}),
       .pin_out(pin_out), .pin_oe(pin_oe),
       .cmd_pulse(cmd_pulse), .cmd(cmd), .cmd_addr(cmd_addr), .cmd_wdata(cmd_wdata),
