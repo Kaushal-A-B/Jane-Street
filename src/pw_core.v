@@ -68,7 +68,7 @@ module pw_core (
   end
 
   // ------------------------------------------------------------------ state
-  localparam IMEM_WORDS = 256;
+  localparam IMEM_WORDS = 160;
   wire [IMEM_WORDS*16-1:0] imem_flat;  // program memory, one latch word per instruction
   localparam RAM_WORDS = 128;
   localparam [6:0] RAM_MASK = (RAM_WORDS == 128) ? 7'h7F : (RAM_WORDS == 64) ? 7'h3F : 7'h1F;
