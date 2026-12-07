@@ -46,11 +46,12 @@ module pw_core (
                    CSR_TXD   = 5'd15, CSR_TXN   = 5'd16, CSR_TXCFG = 5'd17, CSR_RXCFG = 5'd18,
                    CSR_RXD   = 5'd19, CSR_SUS   = 5'd20, CSR_CRCPL = 5'd21, CSR_CRCPH = 5'd22,
                    CSR_CRCSL = 5'd23, CSR_CRCSH = 5'd24, CSR_CRCN  = 5'd25, CSR_CRCIN = 5'd26,
-                   CSR_SCFG  = 5'd27;
+                   CSR_SCFG  = 5'd27, CSR_DADDR = 5'd28, CSR_DATA  = 5'd29, CSR_DATAN = 5'd30;
 
   localparam [7:0] H_WRI = 8'h01, H_RUN = 8'h03, H_PCRST = 8'h04, H_PINOWN = 8'h05,
                    H_MBXW = 8'h06, H_MBXR = 8'h07, H_STAT = 8'h08, H_RDREG = 8'h09,
-                   H_RDPC = 8'h0A, H_CLRLATE = 8'h0B, H_SETPC = 8'h0C;
+                   H_RDPC = 8'h0A, H_CLRLATE = 8'h0B, H_SETPC = 8'h0C,
+                   H_RAMW = 8'h0D, H_RAMR = 8'h0E;
 
   // ----------------------------------------------------------- pin synchroniser
   reg [15:0] pins_a, pins_s, pins_d;
@@ -69,6 +70,9 @@ module pw_core (
   // ------------------------------------------------------------------ state
   localparam IMEM_WORDS = 256;
   wire [IMEM_WORDS*16-1:0] imem_flat;  // program memory, one latch word per instruction
+  localparam RAM_WORDS = 128;
+  wire [RAM_WORDS*16-1:0] ram_flat;    // data memory, one latch word per entry
+  reg [6:0]  daddr [0:3];              // data pointer of each thread
   reg [15:0] regs [0:31];
   reg [7:0]  pc   [0:3];
   reg [7:0]  lr   [0:3];
@@ -164,11 +168,12 @@ module pw_core (
   // ------------------------------------------------------ S1: register read
   reg [15:0] ir2;
   reg        v2;
-  reg [15:0] opd2, ops2;
+  reg [15:0] opd2, ops2, ram2;
   always @(posedge clk) begin
     ir2  <= ir1;
     opd2 <= regs[{t1, ir1[10:8]}];
     ops2 <= regs[{t1, ir1[7:5]}];
+    ram2 <= ram_flat[{daddr[t1], 4'b0000} +: 16];
     if (!rst_n) v2 <= 1'b0;
     else v2 <= v1;
   end
@@ -217,17 +222,20 @@ module pw_core (
       CSR_CRCSH: csr_q = crcs[t2][31:16];
       CSR_CRCN:  csr_q = {11'h0, crcn[t2]};
       CSR_SCFG:  csr_q = {12'h0, scfg[t2]};
+      CSR_DADDR: csr_q = {9'h0, daddr[t2]};
+      CSR_DATA:  csr_q = ram2;
+      CSR_DATAN: csr_q = ram2;
       default:   csr_q = 16'h0;
     endcase
   end
 
   reg [15:0] res;
   reg        we, setf, fval, setlr, halt, csrw;
-  reg        tick_cons, mbi_cons, rxd_cons;
+  reg        tick_cons, mbi_cons, rxd_cons, dat_inc;
   reg [7:0]  npc;
   always @* begin
     res = 16'h0; we = 1'b0; setf = 1'b0; fval = 1'b0; setlr = 1'b0;
-    halt = 1'b0; csrw = 1'b0; tick_cons = 1'b0; mbi_cons = 1'b0; rxd_cons = 1'b0;
+    halt = 1'b0; csrw = 1'b0; tick_cons = 1'b0; mbi_cons = 1'b0; rxd_cons = 1'b0; dat_inc = 1'b0;
     npc = pc2n;
     case (op)
       OP_HALT: halt = 1'b1;
@@ -269,6 +277,7 @@ module pw_core (
         res = csr_q; we = 1'b1;
         if (csr == CSR_MBXI) mbi_cons = 1'b1;
         if (csr == CSR_RXD)  rxd_cons = 1'b1;
+        if (csr == CSR_DATA) dat_inc  = 1'b1;
       end
       OP_CSRW: begin res = opd; csrw = 1'b1; end
       default: ;
@@ -276,7 +285,7 @@ module pw_core (
   end
 
   // ------------------------------------------------------------ S3 registers
-  reg        v3, we3, setf3, fval3, setlr3, halt3, csrw3;
+  reg        v3, we3, setf3, fval3, setlr3, halt3, csrw3, dinc3;
   reg [2:0]  rd3;
   reg [4:0]  csr3;
   reg [15:0] res3;
@@ -285,7 +294,7 @@ module pw_core (
     if (!rst_n) v3 <= 1'b0;
     else v3 <= v2;
     we3 <= we; setf3 <= setf; fval3 <= fval; setlr3 <= setlr;
-    halt3 <= halt; csrw3 <= csrw;
+    halt3 <= halt; csrw3 <= csrw; dinc3 <= dat_inc;
     rd3 <= fd; csr3 <= csr; res3 <= res; npc3 <= npc;
   end
 
@@ -389,6 +398,39 @@ module pw_core (
     end
   endgenerate
 
+  // Data memory, also latches. A write (from a thread, or the host with RAMW) is staged in
+  // flip-flops, the strobes are registered like the program memory's, and the data goes to the
+  // latches through a register on the falling clock edge. The latch therefore sees stable data
+  // for half a clock after its enable closes, however often the next write follows.
+  localparam RAM_ROWS = RAM_WORDS / 16;
+  wire        core_ramw = v3 & csrw3 & (csr3 == CSR_DATA || csr3 == CSR_DATAN);
+  wire        h_ramw    = cmd_pulse && cmd == H_RAMW;
+  wire [6:0]  ram_wa    = core_ramw ? daddr[t3] : cmd_addr[6:0];
+  wire [15:0] ram_wd    = core_ramw ? res3 : cmd_wdata;
+  wire        ram_we    = core_ramw | h_ramw;
+  reg [RAM_ROWS-1:0] ram_row;
+  reg [15:0]         ram_col;
+  reg [15:0]         ram_stage;
+  reg [15:0]         ram_wn;
+  always @(posedge clk) ram_stage <= ram_wd;
+  always @(negedge clk) ram_wn <= ram_stage;
+  genvar r;
+  generate
+    for (r = 0; r < RAM_ROWS; r = r + 1) begin : g_ramrow
+      always @(posedge clk) ram_row[r] <= rst_n && ram_we && ram_wa[6:4] == r[2:0];
+    end
+    for (r = 0; r < 16; r = r + 1) begin : g_ramcol
+      always @(posedge clk) ram_col[r] <= rst_n && ram_we && ram_wa[3:0] == r[3:0];
+    end
+    for (r = 0; r < RAM_WORDS; r = r + 1) begin : g_ram
+      reg [15:0] word;
+      /* verilator lint_off LATCH */
+      always @* if (ram_row[r / 16] && ram_col[r % 16]) word = ram_wn;
+      /* verilator lint_on LATCH */
+      assign ram_flat[r*16 +: 16] = word;
+    end
+  endgenerate
+
   always @(posedge clk) begin
     if (!rst_n) begin
       own_lo <= 16'h0;
@@ -406,6 +448,7 @@ module pw_core (
       H_MBXR:  cmd_rdata = mbo[cmd_addr[1:0]];
       H_STAT:  cmd_rdata = {mbo_v, mbi_v, late, run};
       H_RDREG: cmd_rdata = regs[cmd_addr[4:0]];
+      H_RAMR:  cmd_rdata = ram_flat[{cmd_addr[6:0], 4'b0000} +: 16];
       H_RDPC:  cmd_rdata = {7'h0, flag[cmd_addr[1:0]], pc[cmd_addr[1:0]]};
       default: cmd_rd = 1'b0;
     endcase
@@ -503,7 +546,7 @@ module pw_core (
           rxd[g] <= 16'h0; rxc[g] <= 5'd0; rxcfg[g] <= 16'h0; rxones[g] <= 3'd0;
           rx_prev[g] <= 1'b0; rx_full[g] <= 1'b0; rx_eop[g] <= 1'b0; rx_err[g] <= 1'b0;
           crcs[g] <= 32'h0; crcp[g] <= 32'h0; crcn[g] <= 5'd8;
-          scfg[g] <= 4'h0; txlast[g] <= 1'b0; rxlast[g] <= 1'b0;
+          scfg[g] <= 4'h0; txlast[g] <= 1'b0; rxlast[g] <= 1'b0; daddr[g] <= 7'h0;
         end else begin
           if (rcons) rx_full[g] <= 1'b0;
 
@@ -652,10 +695,13 @@ module pw_core (
               CSR_CRCN:  crcn[g] <= res3[4:0];
               CSR_CRCIN: crcs[g] <= crc_s1;
               CSR_SCFG:  scfg[g] <= res3[3:0];
+              CSR_DADDR: daddr[g] <= res3[6:0];
+              CSR_DATA:  daddr[g] <= daddr[g] + 7'd1;
               default: ;
             endcase
           end
 
+          if (v3 && dinc3 && t3 == g) daddr[g] <= daddr[g] + 7'd1;
           if (crc_v4 && crc_t4 == g) crcs[g] <= crc_s2;
           if (crc_v5 && crc_t5 == g) crcs[g] <= crc_s3;
 
