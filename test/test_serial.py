@@ -168,6 +168,8 @@ async def test_usb_low_speed_transmit(dut):
     await settle(pw, 300)
     await pw.mbx_send(0, 1)
     await settle(pw, period * 400)
+    pw.wave("usb_ls_tx", "USB low-speed: SETUP token and DATA0 packet (NRZI, bit stuffing, SE0)",
+            [("D+ (P8)", "uio", 0), ("D- (P9)", "uio", 1)], limit=7400, note="1.5 Mbit/s at a 60 MHz clock")
     pk = usb_packets(pw, period)
     assert len(pk) == 2, f"found {len(pk)} packets"
     payload = [0xFF, 0x06, 0xFF, 0x7F, 0x00, 0xFF, 0x12, 0x00]
@@ -277,6 +279,8 @@ async def test_ethernet_frame_transmit(dut):
     nbits = (8 + 64) * 8
     await settle(pw, nbits * 2 * half + 4000)
 
+    pw.wave("eth_10baset", "10BASE-T frame: preamble and start of frame (Manchester)", [("TX+ (P0)", "uo", 0)], limit=700,
+            note="3 clocks per half bit")
     edges = pw.edges(0)
     t_mid0 = edges[0][0]  # first bit is a 1: only its mid-bit edge shows
     bits = []

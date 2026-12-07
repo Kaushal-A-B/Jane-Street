@@ -191,6 +191,7 @@ async def test_modbus_rtu_request(dut):
     await pw.mbx_send(0, 0x000A)
     await settle(pw, 11 * 8 * period + 40 * period + 2000)
     chars = uart_frames_8e1(pw.edges(0), period)
+    pw.wave("modbus_rtu", "Modbus RTU request 01 03 00 00 00 0A + CRC C5 CD (8E1)", [("TX (P0)", "uo", 0)], limit=8 * 11 * 100 + 200)
     assert [c[0] for c in chars] == [0x01, 0x03, 0x00, 0x00, 0x00, 0x0A, 0xC5, 0xCD], \
         [hex(c[0]) for c in chars]
     assert all(c[1] for c in chars), "a character has the wrong parity"
@@ -234,6 +235,7 @@ async def test_dshot_frames(dut):
     for v in sent:
         await pw.mbx_send(0, v)
         await settle(pw, (16 + 5) * 8 * tick + 600)
+    pw.wave("dshot", "DShot frame: throttle 1046, 16 bits of 8 ticks", [("ESC signal (P0)", "uo", 0)], limit=16 * 8 * 16 + 200)
     edges = pw.edges(0)
     rises = [c for c, v in edges if v == 1]
     falls = [c for c, v in edges if v == 0]
@@ -612,6 +614,7 @@ async def test_rc5_manchester_frames(dut):
     for fr in frames:
         await pw.mbx_send(0, fr)
         await settle(pw, 40 * tick)
+    pw.wave("rc5_ir", "Philips RC5 remote, Manchester, 14 bits", [("IR (P0)", "uo", 0)], limit=14 * 2 * 40 + 200)
     edges = pw.edges(0)
     # find each frame by its first rising edge (S1 = 1 starts low then goes high)
     starts = []
@@ -673,6 +676,7 @@ async def test_dmx512_packets(dut):
         for lv in levels:
             await feed(pw, 0, lv)
         await settle(pw, 14 * tick * 4)
+    pw.wave("dmx512", "DMX512 packet: break, mark after break, start code, 5 channels (8N2, 250 kbit/s)", [("DMX (P0)", "uo", 0)], limit=(24 + 4 + 6 * 11) * 32 * 2, first=1)
     edges = pw.edges(0)
     # a packet begins with a falling edge that follows a long high level
     falls = [c for c, v in edges if v == 0]
@@ -719,6 +723,7 @@ async def test_midi_running_status(dut):
         await feed(pw, 0, w)
         await settle(pw, 12 * period)
     await settle(pw, 40 * period)
+    pw.wave("midi_out", "MIDI with running status: 90 3C 64, then 3E 64 (status left out)", [("MIDI OUT (P0)", "uo", 0)], limit=12 * 10 * 200, note="31.25 kbit/s")
     chars = uart_chars(pw.edges(0), period)
     got = [c[0] for c in chars]
     want = [0x90, 0x3C, 0x64, 0x3E, 0x64, 0x40, 0x00, 0xC0, 0x05, 0x06,
@@ -773,6 +778,7 @@ async def test_lin_master_frames(dut):
         for d in data:
             await feed(pw, 0, d)
         await settle(pw, (13 + 1 + 10 * (3 + len(data))) * tick + 400)
+    pw.wave("lin_master", "LIN header and response: id 0x0A, data 55 93 E5, checksum 66", [("LIN (P0)", "uo", 0)], limit=(13 + 2 + 6 * 10) * 32 * 3, first=1)
     edges = pw.edges(0)
     falls = [c for c, v in edges if v == 0]
     rises = [c for c, v in edges if v == 1]
@@ -832,6 +838,7 @@ async def test_nec_ir_frames(dut):
         assert word & 0xFF == a and (word >> 8) & 0xFF == a ^ 0xFF, hex(word)
         assert (word >> 16) & 0xFF == c and (word >> 24) & 0xFF == c ^ 0xFF, hex(word)
         assert min(x for x in falls if x > r[33]) - r[33] == tick, "closing burst is not one tick"
+    pw.wave("nec_ir", "NEC remote: address 00, command AD (9 ms burst, 4.5 ms space, 32 bits)", [("IR (P0)", "uo", 0)], limit=(24 + 32 * 4 + 2) * 40 + 200)
     rep = rises[3 * per_frame:]
     assert rep[1] - rep[0] == 20 * tick, "repeat code spacing"
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
@@ -915,6 +922,8 @@ async def test_can_transmit_frames(dut):
         raw = [level_at(edges, sof + (k + 0.5) * bit, initial=1) for k in range(n_bits + n_bits // 4 + 30)]
         want = can_frame_bits(ident, data, rtr, dlc)
         got, used, errs = can_destuff(raw, len(want))
+        if ident == 0x123:
+            pw.wave("can_tx", "CAN frame ID 0x123, data DE AD BE: bit stuffing and CRC-15 by hardware", [("CAN_TX (P0)", "uo", 0)], start=sof - 20, limit=(25 + 24 + 15 + 14) * bit + 200, note="500 kbit/s, 14-bit tail is not stuffed")
         assert errs == 0, f"stuffing errors in frame {ident:#x}"
         assert got == want, f"frame {ident:#x}:\n{got}\n{want}"
         tail = raw[used:used + 14]
@@ -988,6 +997,8 @@ async def test_hdlc_frames(dut):
         t0 = next(c for c, v in edges if v == 0)
         n = (8 * (len(payload) + 2) * 6 // 5 + 30)
         raw = [level_at(edges, t0 + (k + 0.5) * bit, initial=1) for k in range(n)]
+        if len(payload) == 9:
+            pw.wave("hdlc_tx", "HDLC frame '123456789' with FCS 906E: flags, stuffing, CRC-16/X.25", [("HDLC TX (P0)", "uo", 0)], start=t0 - 20, limit=(8 + 88 + 8 + 4) * bit)
         got, used = hdlc_unframe(raw)
         fcs = fcs16_x25(payload)
         assert got == payload + [fcs & 255, fcs >> 8], \

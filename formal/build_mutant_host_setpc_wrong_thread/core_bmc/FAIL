@@ -1,0 +1,5 @@
+Elapsed clock time [H:MM:SS (secs)]: 0:00:07 (7)
+Elapsed process time [H:MM:SS (secs)]: 0:00:07 (7)
+engine_0 (smtbmc z3) returned FAIL
+counterexample trace: engine_0/trace.vcd
+  failed assertion pw_core.$assert$/srv/asic-comp/formal/props.vh:33$6453 at /srv/asic-comp/formal/props.vh:33.33-36.62 in step 3

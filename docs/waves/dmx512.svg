@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="118" viewBox="0 0 940 118" font-family="Helvetica,Arial,sans-serif" font-size="12">
+<rect width="940" height="118" fill="#ffffff"/>
+<text x="10" y="20" font-size="14" font-weight="bold" fill="#1a1a1a">DMX512 packet: break, mark after break, start code, 5 channels (8N2, 250 kbit/s)</text>
+<line x1="130.0" y1="38" x2="130.0" y2="78" stroke="#e3e3e3"/>
+<text x="130.0" y="94" text-anchor="middle" fill="#555">0</text>
+<line x1="359.8" y1="38" x2="359.8" y2="78" stroke="#e3e3e3"/>
+<text x="359.8" y="94" text-anchor="middle" fill="#555">50</text>
+<line x1="589.6" y1="38" x2="589.6" y2="78" stroke="#e3e3e3"/>
+<text x="589.6" y="94" text-anchor="middle" fill="#555">100</text>
+<line x1="819.4" y1="38" x2="819.4" y2="78" stroke="#e3e3e3"/>
+<text x="819.4" y="94" text-anchor="middle" fill="#555">150</text>
+<text x="920" y="110" text-anchor="end" fill="#555">us at 35 MHz</text>
+<text x="122" y="64.0" text-anchor="end" fill="#1a1a1a">DMX (P0)</text>
+<polyline points="130.0,50 132.6,50 132.6,70 233.5,70 233.5,50 250.3,50 250.3,70 288.1,70 288.1,50 296.5,50 296.5,70 334.3,70 334.3,50 452.0,50 452.0,70 456.2,70 456.2,50 611.7,50 611.7,70 615.9,70 615.9,50 620.1,50 620.1,70 624.3,70 624.3,50 628.5,50 628.5,70 632.7,70 632.7,50 636.9,50 636.9,70 641.1,70 641.1,50 645.3,50 645.3,70 649.5,70 649.5,50 767.1,50 767.1,70 771.3,70 771.3,50 775.6,50 775.6,70 805.0,70 805.0,50 920,50" fill="none" stroke="#0b6bcb" stroke-width="1.6"/>
+</svg>

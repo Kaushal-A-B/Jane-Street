@@ -1,6 +1,7 @@
 """Test bench helpers for the Pinwheel chip: host link driver, pin monitor,
 program loading, and small behavioural models of UART/SPI/I2C devices."""
 
+import json
 import os
 import sys
 
@@ -71,6 +72,41 @@ class Pw:
             if cur != last:
                 self.log.append((self.cycle,) + cur)
                 last = cur
+
+    def wave(self, name, title, traces, start=None, end=None, limit=20000, note="", first=0):
+        """Save pin waveforms for docs/waves when the WAVES environment variable names a
+        directory. traces: list of (label, which, bit); which is "uo", "uio" or "oe".
+        With no start, the window begins a little before the first edge of the first trace
+        (counting from the first-th edge) and lasts limit clocks at most."""
+        out = os.environ.get("WAVES")
+        if not out:
+            return
+        idx = {"uo": 1, "uio": 2, "oe": 3}
+
+        def level(which, bit, c):
+            v = 0
+            for rec in self.log:
+                if rec[0] > c:
+                    break
+                v = (rec[idx[which]] >> bit) & 1
+            return v
+
+        traces = [t if len(t) == 4 else tuple(t) + (False,) for t in traces]
+
+        if start is None:
+            e = self.edges(traces[0][2], traces[0][1])
+            if not e:
+                return
+            start = max(e[min(first, len(e) - 1)][0] - 20, 0)
+        if end is None:
+            end = start + limit
+        data = []
+        for label, which, bit, inv in traces:
+            ed = [[c, v ^ inv] for c, v in self.edges(bit, which) if start <= c <= end]
+            data.append({"label": label, "init": level(which, bit, start) ^ inv, "edges": ed})
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, name + ".json"), "w") as f:
+            json.dump({"title": title, "note": note, "start": start, "end": end, "traces": data}, f)
 
     # ------------------------------------------------------------ raw pins
     def set_ui(self, bit, val):

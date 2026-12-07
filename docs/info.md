@@ -60,10 +60,12 @@ SCK must be slower than the system clock divided by 10.
 | `0A` RDPC | read `{flag, pc}` of thread addr[1:0] |
 | `0B` CLRLATE | wdata[3:0] = clear the late flags of these threads |
 | `0C` SETPC | set the PC of thread addr[1:0] to wdata[7:0] |
+| `0D` RAMW | write data memory word addr[6:0] = wdata |
+| `0E` RAMR | read data memory word addr[6:0] (result in the next frame) |
 
 ### Instruction set
 
-16-bit instructions, 160 words of program memory (latches) shared by all threads, eight
+16-bit instructions, 256 words of program memory and 128 words of data memory (both latches) shared by all threads, eight
 16-bit registers per thread, one condition flag per thread. The full reference
 with encodings is in `docs/isa.md`. Branch targets are absolute 8-bit addresses.
 
@@ -86,7 +88,7 @@ what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
 
 ### Included programs
 
-`programs/` holds twenty pieces of firmware, none of them known to the hardware:
+`programs/` holds twenty-two pieces of firmware, none of them known to the hardware:
 
 - Buses: UART transmit and receive, an SPI master, an I2C master with clock
   stretching, a USB low-speed packet transmitter and receiver with CRC5 and CRC16,
@@ -97,7 +99,8 @@ what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
   DShot motor commands (49 words), a 1-Wire master with the Dallas CRC-8 (103 words),
   an RC5 infrared remote (33 words), a DMX512 stage lighting controller (59 words),
   MIDI output with running status (63 words), a LIN master with parity and
-  checksums (107 words), an NEC infrared remote with repeat codes (80 words).
+  checksums (107 words), an NEC infrared remote with repeat codes (80 words), a CAN 2.0A transmitter (95 words),
+  an HDLC frame transmitter with FCS-16 (84 words).
 - Device emulation, where the chip is the slave: an SPI flash that answers its
   JEDEC ID and sequential reads (77 words) and an I2C temperature sensor with a
   pointer register, a writable config register and a temperature that changes

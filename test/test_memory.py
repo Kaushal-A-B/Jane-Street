@@ -43,7 +43,7 @@ async def test_host_write_program_read(dut):
     assert got == [words[0], words[2], words[3], words[4], words[5], words[6], words[7]], got
 
 
-@cocotb.test()
+@cocotb.test(**skip_gl)
 async def test_program_write_host_read(dut):
     """A thread writes 128 words with the pointer wrapping, the host reads all of them."""
     pw = await start(dut)

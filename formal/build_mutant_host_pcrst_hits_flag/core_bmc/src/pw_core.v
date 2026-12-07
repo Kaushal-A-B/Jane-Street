@@ -1,0 +1,639 @@
+/*
+ * Pinwheel core: four hardware threads share one pipeline in strict
+ * rotation (barrel). Each thread issues one instruction every 4 clocks, so
+ * a thread's speed never depends on what the others are doing.
+ *
+ * Pipeline, one thread per stage per clock:
+ *   S0 fetch   S1 register read   S2 execute   S3 commit
+ *
+ * Each thread owns a timing unit (TU): a 24-bit phase accumulator whose
+ * carry is the thread's "tick". Timed writes take effect on a tick and
+ * timed samples are taken on a tick, in hardware, so pin edges do not
+ * depend on instruction timing. An optional pin edge reloads the phase
+ * (hard resync) for clock recovery.
+ */
+
+`default_nettype none
+
+module pw_core (
+    input  wire        clk,
+    input  wire        rst_n,
+    input  wire [15:0] pins_raw,
+    output wire [15:0] pin_out,
+    output wire [15:0] pin_oe,
+    input  wire        cmd_pulse,
+    input  wire [7:0]  cmd,
+    input  wire [7:0]  cmd_addr,
+    input  wire [15:0] cmd_wdata,
+    output reg  [15:0] cmd_rdata,
+    output reg         cmd_rd
+);
+
+  // ---------------------------------------------------------------- opcodes
+  localparam [4:0] OP_HALT = 5'd1,  OP_RET  = 5'd2,  OP_SYNC = 5'd3,
+                   OP_LDI  = 5'd4,  OP_LDH  = 5'd5,  OP_ADDI = 5'd6,  OP_ANDI = 5'd7,
+                   OP_ORI  = 5'd8,  OP_XORI = 5'd9,  OP_MOV  = 5'd10, OP_ADD  = 5'd11,
+                   OP_SUB  = 5'd12, OP_AND  = 5'd13, OP_OR   = 5'd14, OP_XOR  = 5'd15,
+                   OP_SHLI = 5'd16, OP_SHRI = 5'd17, OP_TZ   = 5'd18, OP_TBIT = 5'd19,
+                   OP_TEQ  = 5'd20, OP_TLTU = 5'd21, OP_TEQI = 5'd22, OP_TPIN = 5'd23,
+                   OP_JMP  = 5'd24, OP_BT   = 5'd25, OP_BF   = 5'd26, OP_CALL = 5'd27,
+                   OP_DJNZ = 5'd28, OP_WPIN = 5'd29, OP_CSRR = 5'd30, OP_CSRW = 5'd31;
+
+  localparam [4:0] CSR_STEPL = 5'd0,  CSR_STEPH = 5'd1,  CSR_INIT = 5'd2,  CSR_TCFG = 5'd3,
+                   CSR_TSTAT = 5'd4,  CSR_TID   = 5'd5,  CSR_MBXI = 5'd6,  CSR_MBXO = 5'd7,
+                   CSR_MBXS  = 5'd8,  CSR_PINS  = 5'd9,  CSR_SMP  = 5'd10, CSR_POUT = 5'd11,
+                   CSR_POE   = 5'd12, CSR_TOUT  = 5'd13, CSR_TOE  = 5'd14,
+                   CSR_TXD   = 5'd15, CSR_TXN   = 5'd16, CSR_TXCFG = 5'd17, CSR_RXCFG = 5'd18,
+                   CSR_RXD   = 5'd19, CSR_SUS   = 5'd20, CSR_CRCPL = 5'd21, CSR_CRCPH = 5'd22,
+                   CSR_CRCSL = 5'd23, CSR_CRCSH = 5'd24, CSR_CRCN  = 5'd25, CSR_CRCIN = 5'd26;
+
+  localparam [7:0] H_WRI = 8'h01, H_RUN = 8'h03, H_PCRST = 8'h04, H_PINOWN = 8'h05,
+                   H_MBXW = 8'h06, H_MBXR = 8'h07, H_STAT = 8'h08, H_RDREG = 8'h09,
+                   H_RDPC = 8'h0A, H_CLRLATE = 8'h0B, H_SETPC = 8'h0C;
+
+  // ----------------------------------------------------------- pin synchroniser
+  reg [15:0] pins_a, pins_s, pins_d;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      pins_a <= 16'h0;
+      pins_s <= 16'h0;
+      pins_d <= 16'h0;
+    end else begin
+      pins_a <= pins_raw;
+      pins_s <= pins_a;
+      pins_d <= pins_s;
+    end
+  end
+
+  // ------------------------------------------------------------------ state
+  localparam IMEM_WORDS = 16;
+  wire [IMEM_WORDS*16-1:0] imem_flat;  // program memory, one latch word per instruction
+  reg [15:0] regs [0:31];
+  reg [7:0]  pc   [0:3];
+  reg [7:0]  lr   [0:3];
+  reg [3:0]  flag;
+  reg [3:0]  run;
+
+  reg [23:0] phase  [0:3];
+  reg [23:0] step   [0:3];
+  reg [15:0] init_r [0:3];
+  reg [7:0]  tcfg   [0:3];
+  reg [3:0]  tickp;
+  reg [3:0]  late;
+  reg [3:0]  pend;
+  reg [15:0] smp  [0:3];
+  reg [15:0] pout [0:3];
+  reg [15:0] poe  [0:3];
+  reg [15:0] sout [0:3];
+  reg [15:0] soe  [0:3];
+  reg [15:0] mbi  [0:3];
+  reg [15:0] mbo  [0:3];
+  reg [3:0]  mbi_v;
+  reg [3:0]  mbo_v;
+  reg [15:0] own_lo, own_hi;
+
+  // serial unit (one transmitter and one receiver per thread) and CRC
+  reg [15:0] txd    [0:3];
+  reg [15:0] txdn   [0:3];
+  reg [4:0]  txc    [0:3];
+  reg [4:0]  txcn   [0:3];
+  reg [15:0] txcfg  [0:3];
+  reg [2:0]  txones [0:3];
+  reg [3:0]  tx_act, nxt_v, tx_lvl, tx_half;
+  wire [3:0] tx_busy;
+  reg [15:0] rxd    [0:3];
+  reg [4:0]  rxc    [0:3];
+  reg [15:0] rxcfg  [0:3];
+  reg [2:0]  rxones [0:3];
+  reg [3:0]  rx_prev, rx_full, rx_eop, rx_err;
+  reg [31:0] crcs   [0:3];
+  reg [31:0] crcp   [0:3];
+  reg [4:0]  crcn   [0:3];
+
+  // Register file: cleared by the asynchronous reset pin of the flops, so every thread
+  // starts from zero and nothing depends on whatever the pipeline held before reset.
+  integer k;
+  /* verilator lint_off SYNCASYNCNET */
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      for (k = 0; k < 32; k = k + 1) regs[k] <= 16'h0;
+    end else if (v3 && we3) begin
+      regs[{t3, rd3}] <= res3;
+    end
+  end
+  /* verilator lint_on SYNCASYNCNET */
+
+  // ---------------------------------------------------------- barrel counter
+  reg [1:0] ph;
+  always @(posedge clk) begin
+    if (!rst_n) ph <= 2'd0;
+    else ph <= ph + 2'd1;
+  end
+  // The thread of each pipeline stage is its own counter, started at the right offset,
+  // rather than ph minus a constant: a single ph net would otherwise drive every
+  // thread-indexed multiplexer in the design through one long chain of buffers.
+  reg [1:0] c1, c2, c3;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      c1 <= 2'd3;
+      c2 <= 2'd2;
+      c3 <= 2'd1;
+    end else begin
+      c1 <= c1 + 2'd1;
+      c2 <= c2 + 2'd1;
+      c3 <= c3 + 2'd1;
+    end
+  end
+  wire [1:0] t0 = ph;
+  wire [1:0] t1 = c1;
+  wire [1:0] t2 = c2;
+  wire [1:0] t3 = c3;
+
+  // ------------------------------------------------------------- S0: fetch
+  reg [15:0] ir1;
+  reg        v1;
+  always @(posedge clk) begin
+    ir1 <= imem_flat[{pc[t0], 4'b0000} +: 16];
+    if (!rst_n) v1 <= 1'b0;
+    else v1 <= run[t0];
+  end
+
+  // ------------------------------------------------------ S1: register read
+  reg [15:0] ir2;
+  reg        v2;
+  reg [15:0] opd2, ops2;
+  always @(posedge clk) begin
+    ir2  <= ir1;
+    opd2 <= regs[{t1, ir1[10:8]}];
+    ops2 <= regs[{t1, ir1[7:5]}];
+    if (!rst_n) v2 <= 1'b0;
+    else v2 <= v1;
+  end
+
+  // -------------------------------------------------------------- S2: execute
+  wire [4:0]  op   = ir2[15:11];
+  wire [2:0]  fd   = ir2[10:8];
+  wire [7:0]  imm8 = ir2[7:0];
+  wire [4:0]  csr  = ir2[4:0];
+  wire [15:0] opd  = opd2;
+  wire [15:0] ops  = ops2;
+  wire [7:0]  pc2  = pc[t2];
+  wire [7:0]  pc2n = pc2 + 8'd1;
+  wire [3:0]  psel = imm8[3:0];
+  wire        plvl = imm8[4];
+  wire        phit = (pins_s[psel] == plvl);
+
+  reg [15:0] csr_q;
+  always @* begin
+    case (csr)
+      CSR_STEPL: csr_q = step[t2][15:0];
+      CSR_STEPH: csr_q = {8'h0, step[t2][23:16]};
+      CSR_INIT:  csr_q = init_r[t2];
+      CSR_TCFG:  csr_q = {8'h0, tcfg[t2]};
+      CSR_TSTAT: csr_q = {13'h0, pend[t2], late[t2], tickp[t2]};
+      CSR_TID:   csr_q = {14'h0, t2};
+      CSR_MBXI:  csr_q = mbi[t2];
+      CSR_MBXO:  csr_q = mbo[t2];
+      CSR_MBXS:  csr_q = {14'h0, mbo_v[t2], mbi_v[t2]};
+      CSR_PINS:  csr_q = pins_s;
+      CSR_SMP:   csr_q = smp[t2];
+      CSR_POUT:  csr_q = pout[t2];
+      CSR_POE:   csr_q = poe[t2];
+      CSR_TOUT:  csr_q = sout[t2];
+      CSR_TOE:   csr_q = soe[t2];
+      CSR_TXD:   csr_q = txdn[t2];
+      CSR_TXN:   csr_q = {11'h0, txcn[t2]};
+      CSR_TXCFG: csr_q = txcfg[t2];
+      CSR_RXCFG: csr_q = rxcfg[t2];
+      CSR_RXD:   csr_q = rxd[t2];
+      CSR_SUS:   csr_q = {3'h0, rxc[t2], 3'h0, rx_err[t2], rx_eop[t2], rx_full[t2],
+                          nxt_v[t2], tx_busy[t2]};
+      CSR_CRCPL: csr_q = crcp[t2][15:0];
+      CSR_CRCPH: csr_q = crcp[t2][31:16];
+      CSR_CRCSL: csr_q = crcs[t2][15:0];
+      CSR_CRCSH: csr_q = crcs[t2][31:16];
+      CSR_CRCN:  csr_q = {11'h0, crcn[t2]};
+      default:   csr_q = 16'h0;
+    endcase
+  end
+
+  reg [15:0] res;
+  reg        we, setf, fval, setlr, halt, csrw;
+  reg        tick_cons, mbi_cons, rxd_cons;
+  reg [7:0]  npc;
+  always @* begin
+    res = 16'h0; we = 1'b0; setf = 1'b0; fval = 1'b0; setlr = 1'b0;
+    halt = 1'b0; csrw = 1'b0; tick_cons = 1'b0; mbi_cons = 1'b0; rxd_cons = 1'b0;
+    npc = pc2n;
+    case (op)
+      OP_HALT: halt = 1'b1;
+      OP_RET:  npc = lr[t2];
+      OP_SYNC: begin
+        if (tickp[t2]) tick_cons = 1'b1;
+        else npc = pc2;
+      end
+      OP_LDI:  begin res = {8'h0, imm8};                    we = 1'b1; end
+      OP_LDH:  begin res = {imm8, opd[7:0]};                we = 1'b1; end
+      OP_ADDI: begin res = opd + {{8{imm8[7]}}, imm8};      we = 1'b1; end
+      OP_ANDI: begin res = opd & {8'h0, imm8};              we = 1'b1; end
+      OP_ORI:  begin res = opd | {8'h0, imm8};              we = 1'b1; end
+      OP_XORI: begin res = opd ^ {8'h0, imm8};              we = 1'b1; end
+      OP_MOV:  begin res = ops;                             we = 1'b1; end
+      OP_ADD:  begin res = opd + ops;                       we = 1'b1; end
+      OP_SUB:  begin res = opd - ops;                       we = 1'b1; end
+      OP_AND:  begin res = opd & ops;                       we = 1'b1; end
+      OP_OR:   begin res = opd | ops;                       we = 1'b1; end
+      OP_XOR:  begin res = opd ^ ops;                       we = 1'b1; end
+      OP_SHLI: begin res = opd << imm8[3:0];                we = 1'b1; end
+      OP_SHRI: begin res = opd >> imm8[3:0];                we = 1'b1; end
+      OP_TZ:   begin setf = 1'b1; fval = (opd == 16'h0); end
+      OP_TBIT: begin setf = 1'b1; fval = opd[imm8[3:0]]; end
+      OP_TEQ:  begin setf = 1'b1; fval = (opd == ops); end
+      OP_TLTU: begin setf = 1'b1; fval = (opd < ops); end
+      OP_TEQI: begin setf = 1'b1; fval = (opd == {8'h0, imm8}); end
+      OP_TPIN: begin setf = 1'b1; fval = phit; end
+      OP_JMP:  npc = imm8;
+      OP_BT:   if (flag[t2])  npc = imm8;
+      OP_BF:   if (!flag[t2]) npc = imm8;
+      OP_CALL: begin setlr = 1'b1; npc = imm8; end
+      OP_DJNZ: begin
+        res = opd - 16'd1; we = 1'b1;
+        if (res != 16'h0) npc = imm8;
+      end
+      OP_WPIN: if (!phit) npc = pc2;
+      OP_CSRR: begin
+        res = csr_q; we = 1'b1;
+        if (csr == CSR_MBXI) mbi_cons = 1'b1;
+        if (csr == CSR_RXD)  rxd_cons = 1'b1;
+      end
+      OP_CSRW: begin res = opd; csrw = 1'b1; end
+      default: ;
+    endcase
+  end
+
+  // ------------------------------------------------------------ S3 registers
+  reg        v3, we3, setf3, fval3, setlr3, halt3, csrw3;
+  reg [2:0]  rd3;
+  reg [4:0]  csr3;
+  reg [15:0] res3;
+  reg [7:0]  npc3;
+  always @(posedge clk) begin
+    if (!rst_n) v3 <= 1'b0;
+    else v3 <= v2;
+    we3 <= we; setf3 <= setf; fval3 <= fval; setlr3 <= setlr;
+    halt3 <= halt; csrw3 <= csrw;
+    rd3 <= fd; csr3 <= csr; res3 <= res; npc3 <= npc;
+  end
+
+  // CRC step, shared by the threads: reflected (LSB first), width set by the
+  // polynomial, crcn bits of the written value are fed in
+  reg [31:0] crc_next;
+  integer j;
+  always @* begin
+    crc_next = crcs[t3];
+    for (j = 0; j < 16; j = j + 1)
+      if (j < {27'h0, crcn[t3]})
+        crc_next = (crc_next >> 1) ^ ((crc_next[0] ^ res3[j]) ? crcp[t3] : 32'h0);
+  end
+
+  // --------------------------------------------- S3: architectural commit
+  wire h_run    = cmd_pulse && cmd == H_RUN;
+  wire h_pcrst  = cmd_pulse && cmd == H_PCRST;
+  wire h_setpc  = cmd_pulse && cmd == H_SETPC;
+
+  integer i;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      run  <= 4'h0;
+      flag <= 4'h0;
+      for (i = 0; i < 4; i = i + 1) begin
+        pc[i] <= 8'h0;
+        lr[i] <= 8'h0;
+      end
+    end else begin
+      if (v3) begin
+        pc[t3] <= npc3;
+        if (setf3)  flag[t3] <= fval3;
+        if (setlr3) lr[t3] <= pc[t3] + 8'd1;
+        if (halt3)  run[t3] <= 1'b0;
+      end
+      if (h_run) run <= cmd_wdata[3:0];
+      for (i = 0; i < 4; i = i + 1) begin
+        if (h_pcrst && cmd_wdata[i]) begin
+          pc[i] <= 8'h0;
+          lr[i] <= 8'h0;
+          flag[0] <= 1'b0;
+        end
+      end
+      if (h_setpc) pc[cmd_addr[1:0]] <= cmd_wdata[7:0];
+    end
+  end
+
+  // ------------------------------------------------------- host commands
+  // Program memory is latches, written one word per WRI. The strobes are
+  // registered, one row and one column, so a latch enable is the AND of two
+  // flop outputs that are high for a single clock and never glitch. The write
+  // data is the command register, which holds still long after the strobe.
+  localparam IMEM_ROWS = (IMEM_WORDS + 15) / 16;
+  wire h_wri = cmd_pulse && cmd == H_WRI;
+  reg [IMEM_ROWS-1:0] we_row;
+  reg [15:0]          we_col;
+  genvar w;
+  generate
+    for (w = 0; w < IMEM_ROWS; w = w + 1) begin : g_row
+      always @(posedge clk) we_row[w] <= rst_n && h_wri && cmd_addr[7:4] == w[3:0];
+    end
+    for (w = 0; w < 16; w = w + 1) begin : g_col
+      always @(posedge clk) we_col[w] <= rst_n && h_wri && cmd_addr[3:0] == w[3:0];
+    end
+    for (w = 0; w < IMEM_WORDS; w = w + 1) begin : g_imem
+      reg [15:0] word;
+      /* verilator lint_off LATCH */
+      always @* if (we_row[w / 16] && we_col[w % 16]) word = cmd_wdata;
+      /* verilator lint_on LATCH */
+      assign imem_flat[w*16 +: 16] = word;
+    end
+  endgenerate
+
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      own_lo <= 16'h0;
+      own_hi <= 16'h0;
+    end else if (cmd_pulse && cmd == H_PINOWN) begin
+      if (cmd_addr[0]) own_hi <= cmd_wdata;
+      else             own_lo <= cmd_wdata;
+    end
+  end
+
+  always @* begin
+    cmd_rd    = 1'b1;
+    cmd_rdata = 16'h0;
+    case (cmd)
+      H_MBXR:  cmd_rdata = mbo[cmd_addr[1:0]];
+      H_STAT:  cmd_rdata = {mbo_v, mbi_v, late, run};
+      H_RDREG: cmd_rdata = regs[cmd_addr[4:0]];
+      H_RDPC:  cmd_rdata = {7'h0, flag[cmd_addr[1:0]], pc[cmd_addr[1:0]]};
+      default: cmd_rd = 1'b0;
+    endcase
+  end
+
+  // ------------------------------------------------------ timing units
+  genvar g;
+  generate
+    for (g = 0; g < 4; g = g + 1) begin : tu
+      wire [24:0] sum     = {1'b0, phase[g]} + {1'b0, step[g]};
+      wire        trun    = tcfg[g][6];
+      wire        tick_ev = trun & sum[24];
+      wire        rpin    = pins_s[tcfg[g][3:0]];
+      wire        rpin_d  = pins_d[tcfg[g][3:0]];
+      wire        edge_ev = (tcfg[g][4] & rpin & ~rpin_d) | (tcfg[g][5] & ~rpin & rpin_d);
+      wire        wr      = v3 & csrw3 & (t3 == g);
+      wire        cons    = v2 & tick_cons & (t2 == g);
+      wire        mcons   = v2 & mbi_cons & (t2 == g);
+      wire        h_mbxw  = cmd_pulse & (cmd == H_MBXW) & (cmd_addr[1:0] == g);
+      wire        h_mbxr  = cmd_pulse & (cmd == H_MBXR) & (cmd_addr[1:0] == g);
+      wire        h_rst   = h_pcrst & cmd_wdata[g];
+      wire        h_late  = cmd_pulse & (cmd == H_CLRLATE) & cmd_wdata[g];
+      wire        rcons   = v2 & rxd_cons & (t2 == g);
+
+      // transmitter
+      wire [1:0]  t_mode  = txcfg[g][1:0];
+      wire        t_stuff = txcfg[g][2];
+      wire        t_diff  = txcfg[g][3];
+      wire [3:0]  t_pa    = txcfg[g][7:4];
+      wire [3:0]  t_pb    = txcfg[g][11:8];
+      wire        t_init  = txcfg[g][12];
+      wire        t_minv  = txcfg[g][13];
+      wire        t_oe    = txcfg[g][14];
+      wire        man     = (t_mode == 2'd2);
+      wire        have_cur  = (txc[g] != 5'd0);
+      wire        start_new = ~have_cur & nxt_v[g];
+      wire        have_data = have_cur | nxt_v[g];
+      wire [15:0] d_src   = have_cur ? txd[g] : txdn[g];
+      wire [4:0]  c_src   = have_cur ? txc[g] : txcn[g];
+      wire [2:0]  ones_e  = tx_act[g] ? txones[g] : 3'd0;
+      wire        lvl_e   = tx_act[g] ? tx_lvl[g] : t_init;
+      wire        stuff_now = t_stuff & tx_act[g] & ~man & (ones_e == 3'd6);
+      wire        t_go    = stuff_now | have_data;
+      wire        t_bit   = stuff_now ? 1'b0 : d_src[0];
+      wire        t_consume = t_go & (~man | tx_half[g]);
+      reg         lvl_n;
+      always @* begin
+        case (t_mode)
+          2'd0:    lvl_n = t_bit;
+          2'd1:    lvl_n = t_bit ? lvl_e : ~lvl_e;
+          default: lvl_n = t_bit ^ t_minv ^ tx_half[g] ^ 1'b1;
+        endcase
+      end
+      assign tx_busy[g] = have_data | (t_stuff & tx_act[g] & ~man & (txones[g] == 3'd6));
+
+      // receiver
+      wire        r_en    = rxcfg[g][0];
+      wire        r_nrzi  = rxcfg[g][1];
+      wire        r_dest  = rxcfg[g][2];
+      wire        r_diff  = rxcfg[g][3];
+      wire [3:0]  r_pa    = rxcfg[g][7:4];
+      wire [3:0]  r_pb    = rxcfg[g][11:8];
+      wire        rl      = pins_s[r_pa];
+      wire        se0     = r_diff & ~pins_s[r_pa] & ~pins_s[r_pb];
+      wire        rbit    = r_nrzi ? (rl == rx_prev[g]) : rl;
+      wire        stuffed = r_dest & (rxones[g] == 3'd6);
+
+      always @(posedge clk) begin
+        if (!rst_n) begin
+          phase[g]  <= 24'h0;
+          step[g]   <= 24'h0;
+          init_r[g] <= 16'h0;
+          tcfg[g]   <= 8'h0;
+          tickp[g]  <= 1'b0;
+          late[g]   <= 1'b0;
+          pend[g]   <= 1'b0;
+          smp[g]    <= 16'h0;
+          pout[g]   <= 16'h0;
+          poe[g]    <= 16'h0;
+          sout[g]   <= 16'h0;
+          soe[g]    <= 16'h0;
+          mbi[g]    <= 16'h0;
+          mbo[g]    <= 16'h0;
+          mbi_v[g]  <= 1'b0;
+          mbo_v[g]  <= 1'b0;
+          txd[g] <= 16'h0; txdn[g] <= 16'h0; txc[g] <= 5'd0; txcn[g] <= 5'd0;
+          txcfg[g] <= 16'h0; txones[g] <= 3'd0;
+          tx_act[g] <= 1'b0; nxt_v[g] <= 1'b0; tx_lvl[g] <= 1'b0; tx_half[g] <= 1'b0;
+          rxd[g] <= 16'h0; rxc[g] <= 5'd0; rxcfg[g] <= 16'h0; rxones[g] <= 3'd0;
+          rx_prev[g] <= 1'b0; rx_full[g] <= 1'b0; rx_eop[g] <= 1'b0; rx_err[g] <= 1'b0;
+          crcs[g] <= 32'h0; crcp[g] <= 32'h0; crcn[g] <= 5'd8;
+        end else begin
+          if (rcons) rx_full[g] <= 1'b0;
+
+          // free-running phase accumulator
+          if (edge_ev) begin
+            phase[g] <= {init_r[g], 8'h00};
+            tickp[g] <= 1'b0;
+            if (tcfg[g][7]) tcfg[g][6] <= 1'b1;
+          end else if (trun) begin
+            phase[g] <= sum[23:0];
+          end
+
+          if (tick_ev && !edge_ev) begin
+            smp[g] <= pins_s;
+            if (pend[g]) begin
+              pout[g] <= sout[g];
+              poe[g]  <= soe[g];
+              pend[g] <= 1'b0;
+            end
+            if (tickp[g] && !cons && !(tx_act[g] | nxt_v[g] | r_en)) late[g] <= 1'b1;
+            tickp[g] <= 1'b1;
+
+            // serial transmitter
+            if (t_go) begin
+              tx_act[g] <= 1'b1;
+              tx_lvl[g] <= lvl_n;
+              pout[g][t_pa] <= lvl_n;
+              sout[g][t_pa] <= lvl_n;
+              if (t_diff) begin
+                pout[g][t_pb] <= ~lvl_n;
+                sout[g][t_pb] <= ~lvl_n;
+              end
+              if (t_oe) begin
+                poe[g][t_pa] <= 1'b1;
+                soe[g][t_pa] <= 1'b1;
+                if (t_diff) begin
+                  poe[g][t_pb] <= 1'b1;
+                  soe[g][t_pb] <= 1'b1;
+                end
+              end
+              if (man) tx_half[g] <= ~tx_half[g];
+              if (t_consume) begin
+                if (stuff_now) begin
+                  txones[g] <= 3'd0;
+                end else begin
+                  txd[g] <= d_src >> 1;
+                  txc[g] <= c_src - 5'd1;
+                  if (start_new) nxt_v[g] <= 1'b0;
+                  txones[g] <= (t_stuff & t_bit) ? ((ones_e == 3'd6) ? 3'd6 : ones_e + 3'd1) : 3'd0;
+                end
+              end
+            end else if (tx_act[g]) begin
+              tx_act[g] <= 1'b0;
+            end
+
+            // serial receiver
+            if (r_en & ~rx_eop[g]) begin
+              if (se0) begin
+                rx_eop[g] <= 1'b1;
+              end else begin
+                rx_prev[g] <= rl;
+                if (stuffed) begin
+                  rxones[g] <= 3'd0;
+                  if (rbit) rx_err[g] <= 1'b1;
+                end else begin
+                  rxd[g] <= {rbit, rxd[g][15:1]};
+                  rxones[g] <= (r_dest & rbit) ? rxones[g] + 3'd1 : 3'd0;
+                  if (rxc[g] == 5'd15) begin
+                    rxc[g] <= 5'd0;
+                    rx_full[g] <= 1'b1;
+                    if (rx_full[g]) rx_err[g] <= 1'b1;
+                  end else begin
+                    rxc[g] <= rxc[g] + 5'd1;
+                  end
+                end
+              end
+            end
+          end else if (cons && !edge_ev) begin
+            tickp[g] <= 1'b0;
+          end
+
+          // mailbox
+          if (mcons) mbi_v[g] <= 1'b0;
+          if (h_mbxr) mbo_v[g] <= 1'b0;
+          if (h_mbxw) begin
+            mbi[g]   <= cmd_wdata;
+            mbi_v[g] <= 1'b1;
+          end
+          if (h_late) late[g] <= 1'b0;
+
+          // CSR writes from the commit stage
+          if (wr) begin
+            case (csr3)
+              CSR_STEPL: step[g] <= {step[g][23:16], res3};
+              CSR_STEPH: step[g] <= {res3[7:0], step[g][15:0]};
+              CSR_INIT:  init_r[g] <= res3;
+              CSR_TCFG: begin
+                tcfg[g]  <= res3[7:0];
+                tickp[g] <= 1'b0;
+                if (res3[6] && !tcfg[g][6]) phase[g] <= {init_r[g], 8'h00};
+              end
+              CSR_TSTAT: begin
+                if (res3[0]) tickp[g] <= 1'b0;
+                if (res3[1]) late[g]  <= 1'b0;
+              end
+              CSR_MBXO: begin
+                mbo[g]   <= res3;
+                mbo_v[g] <= 1'b1;
+              end
+              CSR_POUT: begin pout[g] <= res3; sout[g] <= res3; end
+              CSR_POE:  begin poe[g]  <= res3; soe[g]  <= res3; end
+              CSR_TOUT: begin sout[g] <= res3; pend[g] <= 1'b1; end
+              CSR_TOE:  begin soe[g]  <= res3; pend[g] <= 1'b1; end
+              CSR_TXD:  txdn[g] <= res3;
+              CSR_TXN: begin
+                txcn[g] <= res3[4:0];
+                if (res3[4:0] != 5'd0) nxt_v[g] <= 1'b1;
+              end
+              CSR_TXCFG: txcfg[g] <= res3;
+              CSR_RXCFG: begin
+                rxcfg[g]   <= res3;
+                rx_prev[g] <= res3[12];
+                rxones[g]  <= 3'd0;
+                rxc[g]     <= 5'd0;
+                rx_full[g] <= 1'b0;
+                rx_eop[g]  <= 1'b0;
+                rx_err[g]  <= 1'b0;
+              end
+              CSR_SUS: begin
+                if (res3[2]) rx_full[g] <= 1'b0;
+                if (res3[3]) rx_eop[g]  <= 1'b0;
+                if (res3[4]) rx_err[g]  <= 1'b0;
+              end
+              CSR_CRCPL: crcp[g] <= {crcp[g][31:16], res3};
+              CSR_CRCPH: crcp[g] <= {res3, crcp[g][15:0]};
+              CSR_CRCSL: crcs[g] <= {crcs[g][31:16], res3};
+              CSR_CRCSH: crcs[g] <= {res3, crcs[g][15:0]};
+              CSR_CRCN:  crcn[g] <= res3[4:0];
+              CSR_CRCIN: crcs[g] <= crc_next;
+              default: ;
+            endcase
+          end
+
+          // host reset of this thread's timing state
+          if (h_rst) begin
+            tcfg[g]  <= 8'h0;
+            tickp[g] <= 1'b0;
+            late[g]  <= 1'b0;
+            pend[g]  <= 1'b0;
+            txc[g] <= 5'd0; txcn[g] <= 5'd0; txcfg[g] <= 16'h0;
+            tx_act[g] <= 1'b0; nxt_v[g] <= 1'b0; tx_half[g] <= 1'b0;
+            rxcfg[g] <= 16'h0; rxc[g] <= 5'd0;
+            rx_full[g] <= 1'b0; rx_eop[g] <= 1'b0; rx_err[g] <= 1'b0;
+          end
+        end
+      end
+    end
+  endgenerate
+
+  // ------------------------------------------------------ pin ownership
+  wire [31:0] own = {own_hi, own_lo};
+  genvar p;
+  generate
+    for (p = 0; p < 16; p = p + 1) begin : pin
+      wire [1:0] o = own[p*2 +: 2];
+      assign pin_out[p] = pout[o][p];
+      assign pin_oe[p]  = poe[o][p];
+    end
+  endgenerate
+
+`ifdef FORMAL
+`include "/srv/asic-comp/formal/props.vh"
+`endif
+endmodule

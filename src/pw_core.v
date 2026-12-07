@@ -492,8 +492,9 @@ module pw_core (
       wire        t_ident = scfg[g][1];
       wire [2:0]  t_n     = t_five ? 3'd5 : 3'd6;
       wire [2:0]  ones_e  = tx_act[g] ? txones[g] : 3'd0;
+      wire [2:0]  ones_sat = (ones_e == 3'd6) ? 3'd6 : ones_e + 3'd1;
       wire        lvl_e   = tx_act[g] ? tx_lvl[g] : t_init;
-      wire        stuff_now = t_stuff & tx_act[g] & ~man & (ones_e == t_n);
+      wire        stuff_now = t_stuff & tx_act[g] & ~man & (ones_e >= t_n);
       wire        t_go    = stuff_now | have_data;
       wire        t_bit   = stuff_now ? (t_ident ? ~txlast[g] : 1'b0) : d_src[0];
       wire        t_consume = t_go & (~man | tx_half[g]);
@@ -505,7 +506,7 @@ module pw_core (
           default: lvl_n = t_bit ^ t_minv ^ tx_half[g] ^ 1'b1;
         endcase
       end
-      assign tx_busy[g] = have_data | (t_stuff & tx_act[g] & ~man & (txones[g] == t_n));
+      assign tx_busy[g] = have_data | (t_stuff & tx_act[g] & ~man & (txones[g] >= t_n));
 
       // receiver
       wire        r_en    = rxcfg[g][0];
@@ -520,7 +521,7 @@ module pw_core (
       wire        r_five  = scfg[g][2];
       wire        r_ident = scfg[g][3];
       wire [2:0]  r_n     = r_five ? 3'd5 : 3'd6;
-      wire        stuffed = r_dest & (rxones[g] == r_n);
+      wire        stuffed = r_dest & (rxones[g] >= r_n);
 
       always @(posedge clk) begin
         if (!rst_n) begin
@@ -598,8 +599,8 @@ module pw_core (
                   txc[g] <= c_src - 5'd1;
                   if (start_new) nxt_v[g] <= 1'b0;
                   if (!t_stuff)      txones[g] <= 3'd0;
-                  else if (t_ident)  txones[g] <= (tx_act[g] && t_bit == txlast[g]) ? ones_e + 3'd1 : 3'd1;
-                  else               txones[g] <= t_bit ? ((ones_e == t_n) ? t_n : ones_e + 3'd1) : 3'd0;
+                  else if (t_ident)  txones[g] <= (tx_act[g] && t_bit == txlast[g]) ? ones_sat : 3'd1;
+                  else               txones[g] <= t_bit ? ones_sat : 3'd0;
                 end
               end
             end else if (tx_act[g]) begin

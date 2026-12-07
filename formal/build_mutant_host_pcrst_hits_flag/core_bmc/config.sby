@@ -1,0 +1,15 @@
+[options]
+mode bmc
+depth 4
+
+[engines]
+smtbmc z3
+
+[script]
+read_verilog -formal -DFORMAL pw_core.v
+prep -top pw_core
+async2sync
+dffunmap
+
+[files]
+pw_core.v

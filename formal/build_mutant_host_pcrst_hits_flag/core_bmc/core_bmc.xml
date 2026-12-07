@@ -1,0 +1,535 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+<testsuite timestamp="2026-12-06T22:35:25" hostname="Shrapnel" package="core" id="0" name="bmc" tests="233" errors="0" failures="0" time="6" skipped="2">
+<properties>
+<property name="os" value="Linux"/>
+<property name="expect" value="PASS"/>
+<property name="status" value="PASS"/>
+</properties>
+<testcase classname="bmc" name="build execution" time="0">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:20.34-21.26" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:20.34-21.26" id="$assert$/srv/asic-comp/formal/props.vh:20$6349">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:21.27-22.26" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:21.27-22.26" id="$assert$/srv/asic-comp/formal/props.vh:21$6350">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:22.27-23.26" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:22.27-23.26" id="$assert$/srv/asic-comp/formal/props.vh:22$6351">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:33.33-36.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:33.33-36.62" id="$assert$/srv/asic-comp/formal/props.vh:33$6354">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:33.33-36.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:33.33-36.62" id="$assert$/srv/asic-comp/formal/props.vh:33$6403">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:33.33-36.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:33.33-36.62" id="$assert$/srv/asic-comp/formal/props.vh:33$6452">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:33.33-36.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:33.33-36.62" id="$assert$/srv/asic-comp/formal/props.vh:33$6501">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:40.33-41.89" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:40.33-41.89" id="$assert$/srv/asic-comp/formal/props.vh:40$6355">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:40.33-41.89" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:40.33-41.89" id="$assert$/srv/asic-comp/formal/props.vh:40$6404">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:40.33-41.89" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:40.33-41.89" id="$assert$/srv/asic-comp/formal/props.vh:40$6453">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:40.33-41.89" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:40.33-41.89" id="$assert$/srv/asic-comp/formal/props.vh:40$6502">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:42.37-43.89" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:42.37-43.89" id="$assert$/srv/asic-comp/formal/props.vh:42$6356">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:42.37-43.89" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:42.37-43.89" id="$assert$/srv/asic-comp/formal/props.vh:42$6405">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:42.37-43.89" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:42.37-43.89" id="$assert$/srv/asic-comp/formal/props.vh:42$6454">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:42.37-43.89" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:42.37-43.89" id="$assert$/srv/asic-comp/formal/props.vh:42$6503">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6357">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6358">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6359">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6360">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6361">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6362">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6363">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6364">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6406">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6407">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6408">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6409">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6410">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6411">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6412">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6413">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6455">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6456">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6457">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6458">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6459">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6460">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6461">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6462">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6504">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6505">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6506">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6507">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6508">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6509">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6510">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:49.51-50.79" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:49.51-50.79" id="$assert$/srv/asic-comp/formal/props.vh:49$6511">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6365">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6367">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6369">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6371">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6373">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6375">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6377">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6379">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6381">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6383">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6385">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6387">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6389">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6391">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6393">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6395">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6414">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6416">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6418">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6420">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6422">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6424">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6426">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6428">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6430">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6432">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6434">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6436">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6438">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6440">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6442">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6444">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6463">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6465">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6467">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6469">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6471">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6473">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6475">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6477">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6479">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6481">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6483">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6485">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6487">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6489">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6491">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6493">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6512">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6514">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6516">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6518">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6520">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6522">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6524">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6526">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6528">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6530">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6532">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6534">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6536">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6538">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6540">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:59.45-61.63" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:59.45-61.63" id="$assert$/srv/asic-comp/formal/props.vh:59$6542">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6366">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6368">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6370">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6372">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6374">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6376">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6378">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6380">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6382">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6384">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6386">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6388">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6390">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6392">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6394">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6396">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6415">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6417">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6419">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6421">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6423">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6425">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6427">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6429">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6431">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6433">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6435">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6437">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6439">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6441">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6443">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6445">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6464">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6466">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6468">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6470">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6472">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6474">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6476">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6478">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6480">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6482">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6484">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6486">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6488">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6490">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6492">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6494">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6513">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6515">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6517">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6519">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6521">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6523">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6525">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6527">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6529">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6531">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6533">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6535">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6537">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6539">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6541">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:62.43-64.62" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:62.43-64.62" id="$assert$/srv/asic-comp/formal/props.vh:62$6543">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:71.54-72.61" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:71.54-72.61" id="$assert$/srv/asic-comp/formal/props.vh:71$6397">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:71.54-72.61" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:71.54-72.61" id="$assert$/srv/asic-comp/formal/props.vh:71$6446">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:71.54-72.61" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:71.54-72.61" id="$assert$/srv/asic-comp/formal/props.vh:71$6495">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:71.54-72.61" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:71.54-72.61" id="$assert$/srv/asic-comp/formal/props.vh:71$6544">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:75.38-76.92" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:75.38-76.92" id="$assert$/srv/asic-comp/formal/props.vh:75$6398">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:75.38-76.92" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:75.38-76.92" id="$assert$/srv/asic-comp/formal/props.vh:75$6447">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:75.38-76.92" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:75.38-76.92" id="$assert$/srv/asic-comp/formal/props.vh:75$6496">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:75.38-76.92" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:75.38-76.92" id="$assert$/srv/asic-comp/formal/props.vh:75$6545">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:80.38-81.32" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:80.38-81.32" id="$assert$/srv/asic-comp/formal/props.vh:80$6399">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:80.38-81.32" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:80.38-81.32" id="$assert$/srv/asic-comp/formal/props.vh:80$6448">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:80.38-81.32" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:80.38-81.32" id="$assert$/srv/asic-comp/formal/props.vh:80$6497">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:80.38-81.32" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:80.38-81.32" id="$assert$/srv/asic-comp/formal/props.vh:80$6546">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:81.33-82.32" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:81.33-82.32" id="$assert$/srv/asic-comp/formal/props.vh:81$6400">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:81.33-82.32" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:81.33-82.32" id="$assert$/srv/asic-comp/formal/props.vh:81$6449">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:81.33-82.32" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:81.33-82.32" id="$assert$/srv/asic-comp/formal/props.vh:81$6498">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:81.33-82.32" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:81.33-82.32" id="$assert$/srv/asic-comp/formal/props.vh:81$6547">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:82.33-83.30" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:82.33-83.30" id="$assert$/srv/asic-comp/formal/props.vh:82$6401">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:82.33-83.30" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:82.33-83.30" id="$assert$/srv/asic-comp/formal/props.vh:82$6450">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:82.33-83.30" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:82.33-83.30" id="$assert$/srv/asic-comp/formal/props.vh:82$6499">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:82.33-83.30" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:82.33-83.30" id="$assert$/srv/asic-comp/formal/props.vh:82$6548">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:88.38-89.81" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:88.38-89.81" id="$assert$/srv/asic-comp/formal/props.vh:88$6402">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:88.38-89.81" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:88.38-89.81" id="$assert$/srv/asic-comp/formal/props.vh:88$6451">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:88.38-89.81" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:88.38-89.81" id="$assert$/srv/asic-comp/formal/props.vh:88$6500">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:88.38-89.81" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:88.38-89.81" id="$assert$/srv/asic-comp/formal/props.vh:88$6549">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6550">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6552">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6554">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6556">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6558">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6560">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6562">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6564">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6566">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6568">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6570">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6572">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6574">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6576">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6578">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:97.38-98.51" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:97.38-98.51" id="$assert$/srv/asic-comp/formal/props.vh:97$6580">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6551">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6553">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6555">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6557">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6559">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6561">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6563">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6565">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6567">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6569">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6571">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6573">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6575">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6577">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6579">
+</testcase>
+<testcase classname="bmc" name="Property ASSERT in pw_core at /srv/asic-comp/formal/props.vh:98.52-99.50" time="0" type="ASSERT" location="/srv/asic-comp/formal/props.vh:98.52-99.50" id="$assert$/srv/asic-comp/formal/props.vh:98$6581">
+</testcase>
+<testcase classname="bmc" name="Property COVER in pw_core at /srv/asic-comp/formal/props.vh:106.46-107.47" time="0" type="COVER" location="/srv/asic-comp/formal/props.vh:106.46-107.47" id="$cover$/srv/asic-comp/formal/props.vh:106$6352">
+<skipped />
+</testcase>
+<testcase classname="bmc" name="Property COVER in pw_core at /srv/asic-comp/formal/props.vh:107.48-108.57" time="0" type="COVER" location="/srv/asic-comp/formal/props.vh:107.48-108.57" id="$cover$/srv/asic-comp/formal/props.vh:107$6353">
+<skipped />
+</testcase>
+<system-out>SBY 22:35:18 [core_bmc] Removing directory '/srv/asic-comp/formal/build_mutant_host_pcrst_hits_flag/core_bmc'.
+SBY 22:35:18 [core_bmc] Copy '/srv/asic-comp/formal/build_mutant_host_pcrst_hits_flag/pw_core.v' to '/srv/asic-comp/formal/build_mutant_host_pcrst_hits_flag/core_bmc/src/pw_core.v'.
+SBY 22:35:18 [core_bmc] engine_0: smtbmc z3
+SBY 22:35:18 [core_bmc] base: starting process &quot;cd core_bmc/src; yosys -ql ../model/design.log ../model/design.ys&quot;
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \crcn with list of registers. See pw_core.v:465
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \crcp with list of registers. See pw_core.v:465
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \crcs with list of registers. See pw_core.v:465
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \rxones with list of registers. See pw_core.v:463
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \rxcfg with list of registers. See pw_core.v:463
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \rxc with list of registers. See pw_core.v:463
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \rxd with list of registers. See pw_core.v:463
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \txones with list of registers. See pw_core.v:461
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \txcfg with list of registers. See pw_core.v:461
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \txcn with list of registers. See pw_core.v:460
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \txc with list of registers. See pw_core.v:460
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \txdn with list of registers. See pw_core.v:460
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \txd with list of registers. See pw_core.v:460
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \mbo with list of registers. See pw_core.v:457
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \mbi with list of registers. See pw_core.v:456
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \soe with list of registers. See pw_core.v:455
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \sout with list of registers. See pw_core.v:454
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \poe with list of registers. See pw_core.v:453
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \pout with list of registers. See pw_core.v:452
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \smp with list of registers. See pw_core.v:451
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \tcfg with list of registers. See pw_core.v:447
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \init_r with list of registers. See pw_core.v:446
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \step with list of registers. See pw_core.v:445
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \phase with list of registers. See pw_core.v:444
+SBY 22:35:19 [core_bmc] base: Warning: Replacing memory \regs with list of registers. See pw_core.v:119
+SBY 22:35:22 [core_bmc] base: finished (returncode=0)
+SBY 22:35:22 [core_bmc] prep: starting process &quot;cd core_bmc/model; yosys -ql design_prep.log design_prep.ys&quot;
+SBY 22:35:23 [core_bmc] prep: finished (returncode=0)
+SBY 22:35:23 [core_bmc] smt2: starting process &quot;cd core_bmc/model; yosys -ql design_smt2.log design_smt2.ys&quot;
+SBY 22:35:23 [core_bmc] smt2: finished (returncode=0)
+SBY 22:35:23 [core_bmc] engine_0: starting process &quot;cd core_bmc; yosys-smtbmc -s z3 --presat --noprogress -t 4  --append 0 --dump-vcd engine_0/trace.vcd --dump-yw engine_0/trace.yw --dump-vlogtb engine_0/trace_tb.v --dump-smtc engine_0/trace.smtc model/design_smt2.smt2&quot;
+SBY 22:35:23 [core_bmc] engine_0: ##   0:00:00  Solver: z3
+SBY 22:35:23 [core_bmc] engine_0: ##   0:00:00  Checking assumptions in step 0..
+SBY 22:35:23 [core_bmc] engine_0: ##   0:00:00  Checking assertions in step 0..
+SBY 22:35:23 [core_bmc] engine_0: ##   0:00:00  Checking assumptions in step 1..
+SBY 22:35:24 [core_bmc] engine_0: ##   0:00:00  Checking assertions in step 1..
+SBY 22:35:24 [core_bmc] engine_0: ##   0:00:00  Checking assumptions in step 2..
+SBY 22:35:24 [core_bmc] engine_0: ##   0:00:00  Checking assertions in step 2..
+SBY 22:35:24 [core_bmc] engine_0: ##   0:00:00  Checking assumptions in step 3..
+SBY 22:35:24 [core_bmc] engine_0: ##   0:00:01  Checking assertions in step 3..
+SBY 22:35:25 [core_bmc] engine_0: ##   0:00:01  Status: passed
+SBY 22:35:25 [core_bmc] engine_0: finished (returncode=0)
+SBY 22:35:25 [core_bmc] engine_0: Status returned by engine: pass
+SBY 22:35:25 [core_bmc] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:06 (6)
+SBY 22:35:25 [core_bmc] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:06 (6)
+SBY 22:35:25 [core_bmc] summary: engine_0 (smtbmc z3) returned pass
+SBY 22:35:25 [core_bmc] summary: engine_0 did not produce any traces
+SBY 22:35:25 [core_bmc] DONE (PASS, rc=0)
+</system-out>
+<system-err>
+</system-err>
+</testsuite>
+</testsuites>

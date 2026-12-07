@@ -168,6 +168,8 @@ async def test_uart_tx_exact_timing(dut):
     await uart_send(pw, data, period)
     edges = pw.edges(0)
     frames = uart_decode(edges, period)
+    pw.wave("uart_tx", "UART transmit: 55 A3 00 FF 7E, 8N1, 64 clocks per bit", [("TX  (P0)", "uo", 0)],
+            limit=5 * 10 * 64 + 120, note="every edge is a multiple of 64 clocks from the start bit")
     assert [f[0] for f in frames] == data, f"decoded {[hex(f[0]) for f in frames]}"
     # every edge is an exact multiple of the bit period from its frame start
     for _, start in frames:
@@ -307,6 +309,8 @@ async def test_spi_master(dut):
         got.append(await pw.mbx_recv(2))
     assert captured == sent, f"slave saw {[hex(x) for x in captured]}"
     assert got == reply, f"master read {[hex(x) for x in got]}"
+    pw.wave("spi_master", "SPI master, mode 0: bytes 9C 00 FF 42", [("CS  (P3)", "uo", 3), ("SCK (P1)", "uo", 1), ("MOSI (P2)", "uo", 2)],
+            first=1, limit=4 * 16 * 160 + 4 * 400, note="SCK period 160 clocks")
     rises = [c for c, v in pw.edges(1) if v == 1]
     gaps = {b - a for a, b in zip(rises, rises[1:]) if b - a < 200}
     assert gaps == {2 * half}, f"SCK period varies: {gaps}"
@@ -537,6 +541,8 @@ async def test_i2c_master(dut):
     await i2c_cmd(pw, 5)
     assert nack == 1, "wrong address was acknowledged"
     # SCL release edges are exactly four ticks apart inside a byte
+    pw.wave("i2c_master", "I2C master, 100 kHz: write 2 bytes, read them back", [("SCL (P8)", "oe", 0, True), ("SDA (P9)", "oe", 1, True)],
+            limit=30000, note="open drain: the line is low while the output enable is on")
     rel = [c for c, v in pw.edges(0, "oe") if v == 0]
     gaps = [b - a for a, b in zip(rel, rel[1:])]
     assert gaps.count(4 * tick) >= 40, f"SCL period not exact: {sorted(set(gaps))}"
@@ -603,6 +609,9 @@ async def test_four_protocols_at_once(dut):
     for c, _ in edges:
         if start <= c < start + period * 10:
             assert (c - start) % period == 0, "UART TX edge moved under load"
+    pw.wave("four_at_once", "Four protocols at once: UART, SPI, LED strip, each on its own thread",
+            [("UART TX (P0)", "uo", 0), ("SPI CS (P3)", "uo", 3), ("SPI SCK (P1)", "uo", 1), ("SPI MOSI (P2)", "uo", 2),
+             ("WS2812 (P4)", "uo", 4)], limit=6500, note="the UART edges are the same as when it runs alone")
     led = pw.edges(4)
     rises = [c for c, v in led if v == 1]
     falls = [c for c, v in led if v == 0]

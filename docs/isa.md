@@ -3,7 +3,8 @@
 ## Machine
 
 - 4 threads, round robin. Each thread issues one instruction every 4 clocks.
-- 16-bit instructions, 160 words of program memory shared by all threads.
+- 16-bit instructions, 256 words of program memory shared by all threads, and 128 words
+  of data memory (see Data memory).
 - Per thread: 8 registers `r0`..`r7` (16 bits), 8-bit PC, 8-bit link register,
   one flag `F`.
 - A thread that executes `sync` or `wpin` and is not ready retries on its next
@@ -87,6 +88,10 @@
 | 24 | `CRCSH` | rw | CRC state, bits 31:16 |
 | 25 | `CRCN` | rw | number of bits fed per `CRCIN` write, 1 to 16 (reset value 8) |
 | 26 | `CRCIN` | w | feed the low `CRCN` bits of the value into the CRC, LSB first |
+| 27 | `SCFG` | rw | bit stuffing options: `[0]` transmit after 5 instead of 6, `[1]` transmit identical-bit stuffing (CAN), `[2]` receive after 5, `[3]` receive identical-bit stuffing |
+| 28 | `DADDR` | rw | data pointer, 7 bits, one per thread |
+| 29 | `DATA` | rw | data memory word at the pointer; the pointer goes up by one after each read or write |
+| 30 | `DATAN` | rw | the same word, the pointer stays |
 
 The bit clock is a 24-bit phase accumulator. Each system clock it adds `STEP`.
 The carry out is the tick. A tick period of N clocks is `STEP = round(2^24 / N)`.
@@ -139,7 +144,7 @@ tick after the chunk is queued. Write `TXD` only when `SUS` bit 1 is clear.
 | Bits | Meaning |
 |---|---|
 | 1:0 | 0 plain (level = bit), 1 NRZI (0 toggles, 1 holds), 2 Manchester (IEEE 802.3: 1 is low to high) |
-| 2 | bit stuffing: a 0 is inserted after six 1s, including after the last data bit |
+| 2 | bit stuffing: a 0 is inserted after six 1s (five with `SCFG[0]`), including after the last data bit. With `SCFG[1]` the rule is CAN's: after five equal bits (`SCFG[0]` set) a bit of the opposite level is inserted, and it counts as the first bit of the next run |
 | 3 | also drive the complement on a second pin |
 | 7:4 | output pin |
 | 11:8 | complementary output pin |
@@ -154,7 +159,8 @@ queue an end-of-packet pattern for the very next tick with `TOUT`.
 ### Receiver
 
 `RXCFG`: bit 0 enable, bit 1 NRZI decode, bit 2 remove stuffed bits (a stuffed
-bit that is not 0 sets `rx_err`), bit 3 differential (both pins low ends the
+bit that is not 0 sets `rx_err`; with `SCFG[3]` the rule is CAN's, and a stuffed bit
+equal to the one before it sets `rx_err`; with `SCFG[2]` the run is 5 long), bit 3 differential (both pins low ends the
 packet), bits 7:4 input pin, bits 11:8 second input pin, bit 12 line level before
 the first bit. On every tick the pins are sampled and the bit is shifted into a
 16-bit word. After 16 bits `rx_full` is set. A second full word before the first
@@ -170,6 +176,10 @@ receiver is enabled, since the hardware is consuming them.
 
 ## CRC unit
 
+A `CRCIN` write is processed in three steps, one per clock (6, 5 and 5 bits), by logic
+shared with the other threads. The thread's next instruction reads the state exactly
+when the last step has stored it, so software never sees a half-updated CRC.
+
 A 32-bit state, a 32-bit polynomial and a bit count per thread, with one shared
 datapath. It is reflected (LSB first), and the width follows the polynomial, so
 the same unit does CRC-5, CRC-16 and CRC-32. The state must hold only the bits of
@@ -183,3 +193,16 @@ the CRC width at the start.
 
 Both USB checks leave a fixed residue when the received CRC is fed in after the
 data: `B001` for CRC-16 and `06` for CRC-5 in this reflected register.
+
+## Data memory
+
+128 words of 16 bits, shared by all threads, kept in latches. Each thread has a pointer,
+`DADDR` (7 bits, reset to 0). `csrr` or `csrw` of `DATA` reads or writes the word at the
+pointer and then adds one to it (wrapping from 127 to 0). `DATAN` does the same without
+moving the pointer. The word read by an instruction is the one the memory held when
+the previous instruction of the thread finished, so a write can be read back by the next
+instruction. The memory is not cleared by reset and starts with undefined contents.
+
+The host reaches the same memory with `RAMW` (`0D`: addr, wdata) and `RAMR` (`0E`). A host write that
+arrives in the same clock as a thread's write is lost, so the host should write while the
+threads that use the memory are stopped, or before they start.

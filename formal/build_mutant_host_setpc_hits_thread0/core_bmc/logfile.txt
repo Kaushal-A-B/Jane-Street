@@ -1,0 +1,59 @@
+SBY 22:37:20 [core_bmc] Removing directory '/srv/asic-comp/formal/build_mutant_host_setpc_hits_thread0/core_bmc'.
+SBY 22:37:20 [core_bmc] Copy '/srv/asic-comp/formal/build_mutant_host_setpc_hits_thread0/pw_core.v' to '/srv/asic-comp/formal/build_mutant_host_setpc_hits_thread0/core_bmc/src/pw_core.v'.
+SBY 22:37:20 [core_bmc] engine_0: smtbmc z3
+SBY 22:37:20 [core_bmc] base: starting process "cd core_bmc/src; yosys -ql ../model/design.log ../model/design.ys"
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \crcn with list of registers. See pw_core.v:465
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \crcp with list of registers. See pw_core.v:465
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \crcs with list of registers. See pw_core.v:465
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \rxones with list of registers. See pw_core.v:463
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \rxcfg with list of registers. See pw_core.v:463
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \rxc with list of registers. See pw_core.v:463
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \rxd with list of registers. See pw_core.v:463
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \txones with list of registers. See pw_core.v:461
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \txcfg with list of registers. See pw_core.v:461
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \txcn with list of registers. See pw_core.v:460
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \txc with list of registers. See pw_core.v:460
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \txdn with list of registers. See pw_core.v:460
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \txd with list of registers. See pw_core.v:460
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \mbo with list of registers. See pw_core.v:457
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \mbi with list of registers. See pw_core.v:456
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \soe with list of registers. See pw_core.v:455
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \sout with list of registers. See pw_core.v:454
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \poe with list of registers. See pw_core.v:453
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \pout with list of registers. See pw_core.v:452
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \smp with list of registers. See pw_core.v:451
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \tcfg with list of registers. See pw_core.v:447
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \init_r with list of registers. See pw_core.v:446
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \step with list of registers. See pw_core.v:445
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \phase with list of registers. See pw_core.v:444
+SBY 22:37:20 [core_bmc] base: Warning: Replacing memory \regs with list of registers. See pw_core.v:119
+SBY 22:37:23 [core_bmc] base: finished (returncode=0)
+SBY 22:37:23 [core_bmc] prep: starting process "cd core_bmc/model; yosys -ql design_prep.log design_prep.ys"
+SBY 22:37:25 [core_bmc] prep: finished (returncode=0)
+SBY 22:37:25 [core_bmc] smt2: starting process "cd core_bmc/model; yosys -ql design_smt2.log design_smt2.ys"
+SBY 22:37:25 [core_bmc] smt2: finished (returncode=0)
+SBY 22:37:25 [core_bmc] engine_0: starting process "cd core_bmc; yosys-smtbmc -s z3 --presat --noprogress -t 4  --append 0 --dump-vcd engine_0/trace.vcd --dump-yw engine_0/trace.yw --dump-vlogtb engine_0/trace_tb.v --dump-smtc engine_0/trace.smtc model/design_smt2.smt2"
+SBY 22:37:25 [core_bmc] engine_0: ##   0:00:00  Solver: z3
+SBY 22:37:25 [core_bmc] engine_0: ##   0:00:00  Checking assumptions in step 0..
+SBY 22:37:25 [core_bmc] engine_0: ##   0:00:00  Checking assertions in step 0..
+SBY 22:37:25 [core_bmc] engine_0: ##   0:00:00  Checking assumptions in step 1..
+SBY 22:37:25 [core_bmc] engine_0: ##   0:00:00  Checking assertions in step 1..
+SBY 22:37:25 [core_bmc] engine_0: ##   0:00:00  Checking assumptions in step 2..
+SBY 22:37:25 [core_bmc] engine_0: ##   0:00:00  Checking assertions in step 2..
+SBY 22:37:25 [core_bmc] engine_0: ##   0:00:00  Checking assumptions in step 3..
+SBY 22:37:26 [core_bmc] engine_0: ##   0:00:00  Checking assertions in step 3..
+SBY 22:37:27 [core_bmc] engine_0: ##   0:00:01  BMC failed!
+SBY 22:37:27 [core_bmc] engine_0: ##   0:00:01  Assert failed in pw_core: /srv/asic-comp/formal/props.vh:33.33-36.62 ($assert$/srv/asic-comp/formal/props.vh:33$6361)
+SBY 22:37:27 [core_bmc] engine_0: ##   0:00:01  Writing trace to VCD file: engine_0/trace.vcd
+SBY 22:37:27 [core_bmc] engine_0: ##   0:00:01  Writing trace to Verilog testbench: engine_0/trace_tb.v
+SBY 22:37:27 [core_bmc] engine_0: ##   0:00:01  Writing trace to constraints file: engine_0/trace.smtc
+SBY 22:37:27 [core_bmc] engine_0: ##   0:00:01  Writing trace to Yosys witness file: engine_0/trace.yw
+SBY 22:37:27 [core_bmc] engine_0: ##   0:00:02  Status: failed
+SBY 22:37:27 [core_bmc] engine_0: finished (returncode=1)
+SBY 22:37:27 [core_bmc] engine_0: Status returned by engine: FAIL
+SBY 22:37:27 [core_bmc] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:06 (6)
+SBY 22:37:27 [core_bmc] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:06 (6)
+SBY 22:37:27 [core_bmc] summary: engine_0 (smtbmc z3) returned FAIL
+SBY 22:37:27 [core_bmc] summary: counterexample trace: core_bmc/engine_0/trace.vcd
+SBY 22:37:27 [core_bmc] summary:   failed assertion pw_core.$assert$/srv/asic-comp/formal/props.vh:33$6361 at /srv/asic-comp/formal/props.vh:33.33-36.62 in step 3
+SBY 22:37:27 [core_bmc] DONE (FAIL, rc=2)

@@ -1,0 +1,10 @@
+# running in core_bmc/src/
+read_verilog -formal -DFORMAL pw_core.v
+prep -top pw_core
+async2sync
+dffunmap
+
+hierarchy -smtcheck
+rename -witness
+write_jny -no-connections ../model/design.json
+write_rtlil ../model/design.il
