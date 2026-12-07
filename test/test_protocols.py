@@ -981,7 +981,7 @@ async def test_hdlc_frames(dut):
     import random
     rnd = random.Random(11)
     payloads = [list(b"123456789"), [0x7E] * 4, [0xFF] * 10, [0x00], [0x7D, 0x7E, 0x7F, 0xFC, 0xF8],
-                [rnd.getrandbits(8) for _ in range(40)], [rnd.getrandbits(8) for _ in range(128)]]
+                [rnd.getrandbits(8) for _ in range(40)], [rnd.getrandbits(8) for _ in range(64)]]
     for payload in payloads:
         mark = len(pw.log)
         for i, byte in enumerate(payload):
