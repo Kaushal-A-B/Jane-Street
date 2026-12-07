@@ -630,3 +630,208 @@ async def test_rc5_manchester_frames(dut):
             word = (word << 1) | (1 if second == 1 else 0)
         assert word == fr, f"{word:014b} != {fr:014b}"
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+
+
+async def feed(pw, thr, word):
+    """Send a mailbox word once the previous one has been taken (the mailbox holds one)."""
+    for _ in range(2000):
+        if not (await pw.stat()) & (0x100 << thr):
+            break
+    await pw.mbx_send(thr, word)
+
+
+# ----------------------------------------------------------- shared decoders
+def uart_chars(edges, period, nbits=8, stops=1):
+    """Decode characters (start 0, nbits data LSB first, stop bits 1) from pin edges.
+    Returns [(byte, stop_ok, start_cycle)]."""
+    out, i = [], 0
+    while i < len(edges):
+        c, lvl = edges[i]
+        if lvl == 0:
+            bits = [level_at(edges, c + period * (k + 0.5)) for k in range(1 + nbits + stops)]
+            byte = sum(bits[1 + k] << k for k in range(nbits))
+            out.append((byte, all(bits[1 + nbits:]), c))
+            end = c + period * (1 + nbits + stops)
+            while i < len(edges) and edges[i][0] < end:
+                i += 1
+        else:
+            i += 1
+    return out
+
+
+# ------------------------------------------------------------------ DMX512
+@cocotb.test(**skip_gl)
+async def test_dmx512_packets(dut):
+    pw = await start(dut)
+    tick = 32                           # 4 us per bit on the real link (144 clocks)
+    await pw.load_asm(0, load_source("dmx512.pws"), step_defs(tick))
+    await pw.run(0b0001)
+    await settle(pw, 300)
+    packets = [[0, 255, 0x55, 1, 0xAA], [7] * 3 + [0xC3, 0x3C, 128, 64, 32, 16, 8, 4, 2, 1]]
+    for levels in packets:
+        await feed(pw, 0, len(levels))
+        for lv in levels:
+            await feed(pw, 0, lv)
+        await settle(pw, 14 * tick * 4)
+    edges = pw.edges(0)
+    # a packet begins with a falling edge that follows a long high level
+    falls = [c for c, v in edges if v == 0]
+    rises = [c for c, v in edges if v == 1]
+    breaks = []
+    for f in falls:
+        r = min((x for x in rises if x > f), default=None)
+        if r is not None and r - f >= 20 * tick:
+            breaks.append((f, r))
+    assert len(breaks) == 2, breaks
+    for (f, r), levels in zip(breaks, packets):
+        assert r - f == 24 * tick, f"break lasts {(r - f) / tick} bit times"
+        nxt = min(x for x in falls if x > r)
+        assert nxt - r >= 3 * tick, f"mark after break {(nxt - r) / tick} bit times"
+        chars = uart_chars([e for e in edges if e[0] >= r], tick, nbits=8, stops=2)
+        got = [ch[0] for ch in chars][: len(levels) + 1]
+        assert got == [0] + levels, [hex(g) for g in got]
+        assert all(ch[1] for ch in chars[: len(levels) + 1]), "a slot lacks its two stop bits"
+        starts = [ch[2] for ch in chars[: len(levels) + 1]]
+        assert starts[0] - r >= 3 * tick
+        for a, b in zip(starts, starts[1:]):
+            assert b - a >= 11 * tick and (b - a) % tick == 0, f"slot spacing {(b - a) / tick}"
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+
+
+# -------------------------------------------------------------------- MIDI
+@cocotb.test(**skip_gl)
+async def test_midi_running_status(dut):
+    pw = await start(dut)
+    period = 200
+    await pw.load_asm(0, load_source("midi_out.pws"), step_defs(period))
+    await pw.run(0b0001)
+    await settle(pw, 300)
+    words = [0x903C, 0x64,           # note on, channel 1, middle C
+             0x903E, 0x64,           # same status: sent without it
+             0x9040, 0x00,           # note on with velocity 0 is a note off
+             0xC005,                 # program change has one data byte
+             0xC006,                 # and runs on the same status
+             0x913C, 0x64,           # a different channel needs its status
+             0x0000,                 # forget the running status
+             0x913C, 0x64,           # so it is sent again
+             0xE000 | 0x55, 0x2A]    # pitch bend, channel 1
+    for w in words:
+        await feed(pw, 0, w)
+        await settle(pw, 12 * period)
+    await settle(pw, 40 * period)
+    chars = uart_chars(pw.edges(0), period)
+    got = [c[0] for c in chars]
+    want = [0x90, 0x3C, 0x64, 0x3E, 0x64, 0x40, 0x00, 0xC0, 0x05, 0x06,
+            0x91, 0x3C, 0x64, 0x91, 0x3C, 0x64, 0xE0, 0x55, 0x2A]
+    assert got == want, [hex(g) for g in got]
+    assert all(c[1] for c in chars), "a character has no stop bit"
+    # inside a message the characters follow each other without a gap
+    back = [b[2] - a[2] for a, b in zip(chars[:3], chars[1:3])]
+    assert back == [10 * period] * 2, back
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+
+
+# --------------------------------------------------------------------- LIN
+def lin_pid(i):
+    b = lambda n: (i >> n) & 1
+    p0 = b(0) ^ b(1) ^ b(2) ^ b(4)
+    p1 = 1 ^ (b(1) ^ b(3) ^ b(4) ^ b(5))
+    return i | p0 << 6 | p1 << 7
+
+
+def lin_checksum(data, pid=None):
+    s = 0 if pid is None else pid
+    for d in data:
+        s += d
+        if s > 255:
+            s -= 255
+    return (~s) & 0xFF
+
+
+def test_lin_model_matches_the_standard():
+    # protected identifiers and the checksum example from the LIN specification
+    assert [lin_pid(i) for i in (0x00, 0x01, 0x3C, 0x3D, 0x3E, 0x3F)] == \
+        [0x80, 0xC1, 0x3C, 0x7D, 0xFE, 0xBF]
+    assert lin_checksum([0x55, 0x93, 0xE5], 0x4A) == 0xE6
+
+
+@cocotb.test(**skip_gl)
+async def test_lin_master_frames(dut):
+    test_lin_model_matches_the_standard()
+    pw = await start(dut)
+    tick = 32
+    await pw.load_asm(0, load_source("lin_master.pws"), step_defs(tick))
+    await pw.run(0b0001)
+    await settle(pw, 300)
+    frames = [(0x0A, [0x55, 0x93, 0xE5]),
+              (0x10, [1, 2, 3, 4]),
+              (0x3C, [0xFF, 0x00, 0xFF, 0x80, 0x01, 0x02, 0x03, 0x04]),
+              (0x04, [0xFF, 0xFF]),
+              (0x21, [])]
+    for ident, data in frames:
+        await feed(pw, 0, ident | len(data) << 8)
+        for d in data:
+            await feed(pw, 0, d)
+        await settle(pw, (13 + 1 + 10 * (3 + len(data))) * tick + 400)
+    edges = pw.edges(0)
+    falls = [c for c, v in edges if v == 0]
+    rises = [c for c, v in edges if v == 1]
+    breaks = []
+    for f in falls:
+        r = min((x for x in rises if x > f), default=None)
+        if r is not None and r - f >= 10 * tick:
+            breaks.append((f, r))
+    assert len(breaks) == len(frames), breaks
+    for (f, r), (ident, data) in zip(breaks, frames):
+        assert r - f == 13 * tick, f"break lasts {(r - f) / tick} bit times"
+        chars = uart_chars([e for e in edges if e[0] >= r], tick)
+        n = 2 + len(data) + (1 if data else 0)
+        got = [c[0] for c in chars][:n]
+        pid = lin_pid(ident)
+        want = [0x55, pid] + data
+        if data:
+            want.append(lin_checksum(data, pid if ident < 0x3C else None))
+        assert got == want, f"id {ident:#x}: {[hex(g) for g in got]} != {[hex(w) for w in want]}"
+        assert chars[0][2] - r >= tick, "no break delimiter"
+        starts = [c[2] for c in chars[:n]]
+        assert starts[1] - starts[0] == 10 * tick, "sync byte and identifier have a gap"
+        # the host is slower than the bus, so data bytes may wait, but only whole bit times
+        assert all((b - a) % tick == 0 and b - a >= 10 * tick for a, b in zip(starts, starts[1:]))
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+
+
+# ------------------------------------------------------------------ NEC IR
+@cocotb.test(**skip_gl)
+async def test_nec_ir_frames(dut):
+    pw = await start(dut)
+    tick = 40                           # 562.5 us on the real remote
+    await pw.load_asm(0, load_source("nec_ir.pws"), step_defs(tick))
+    await pw.run(0b0001)
+    await settle(pw, 300)
+    codes = [(0x00, 0xAD), (0xF7, 0x08), (0x5A, 0xC3)]
+    for a, c in codes:
+        await feed(pw, 0, a << 8 | c)
+        await settle(pw, 90 * tick)
+    await feed(pw, 0, 0xFFFF)        # repeat code
+    await settle(pw, 40 * tick)
+    edges = pw.edges(0)
+    rises = [c for c, v in edges if v == 1]
+    falls = [c for c, v in edges if v == 0]
+    per_frame = 1 + 32 + 1
+    assert len(rises) == 3 * per_frame + 2, len(rises)
+    for f, (a, c) in enumerate(codes):
+        r = rises[f * per_frame:(f + 1) * per_frame]
+        fall = min(x for x in falls if x > r[0])
+        assert fall - r[0] == 16 * tick, "leading burst is not 9 ms"
+        assert r[1] - r[0] == 24 * tick, "leading space is not 4.5 ms"
+        word = 0
+        for i in range(32):
+            d = r[2 + i] - r[1 + i]
+            assert d in (2 * tick, 4 * tick), f"bit {i} lasts {d / tick} ticks"
+            word |= (1 if d == 4 * tick else 0) << i
+        assert word & 0xFF == a and (word >> 8) & 0xFF == a ^ 0xFF, hex(word)
+        assert (word >> 16) & 0xFF == c and (word >> 24) & 0xFF == c ^ 0xFF, hex(word)
+        assert min(x for x in falls if x > r[33]) - r[33] == tick, "closing burst is not one tick"
+    rep = rises[3 * per_frame:]
+    assert rep[1] - rep[0] == 20 * tick, "repeat code spacing"
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"

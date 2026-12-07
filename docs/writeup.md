@@ -15,12 +15,13 @@ sender's clock.
 
 On top of that sits a per-thread serial unit (NRZI, bit stuffing, Manchester,
 differential pin pairs, end-of-packet detection) and a shared CRC unit, for the
-protocols that are too fast or too fiddly to bit-bang. Sixteen pieces of firmware
+protocols that are too fast or too fiddly to bit-bang. Twenty pieces of firmware
 run on the same silicon. Some drive a bus: UART (send and receive), SPI master,
 I2C master with clock stretching, USB low-speed packets (send and receive, CRC-5
 and CRC-16), 10BASE-T frame transmit, WS2812 LEDs, a JTAG master, a PS/2
 receiver, Modbus RTU requests (CRC-16, even parity), DShot motor commands, a
-1-Wire master (Dallas CRC-8) and an RC5 infrared remote. Two run the other side
+1-Wire master (Dallas CRC-8), RC5 and NEC infrared remotes, a DMX512 stage
+lighting controller, MIDI output with running status and a LIN master. Two run the other side
 and emulate a device that a host talks to: an SPI flash that answers its JEDEC
 ID and reads, and an I2C temperature sensor with a pointer register, a writable
 config register and a temperature that moves.
@@ -97,6 +98,10 @@ All numbers are from the simulation tests. "Words" is the program size.
 | DShot | 49 | three frames: pulse widths 3 and 6 ticks, bit period exact, 4-bit checksum |
 | 1-Wire master | 103 | against a device model: reset and presence, Read ROM, all 64 bits read, Dallas CRC-8 of the ROM code comes out 0, every slot time exact |
 | RC5 infrared remote | 33 | Manchester transition in the middle of all 14 bits of three frames |
+| DMX512 controller | 59 | break 24 bit times, mark after break, start code and channel bytes as 8N2 slots, two packets of different length |
+| MIDI output | 63 | running status leaves out repeated status bytes, program change has one data byte, status 0 resets, characters back to back |
+| LIN master | 107 | protected identifier parity against the standard's vectors, enhanced and classic checksums with carry, break 13 bit times, header-only frames |
+| NEC infrared remote | 80 | 9 ms burst, 4.5 ms space, all 32 bits with the inverted bytes, closing burst, repeat code |
 | SPI flash (device) | 77 | JEDEC ID, status, sequential read, unknown command ignored, command cut short by CS, MISO released while CS is high |
 | I2C temperature sensor (device) | 142 | pointer and registers, config write and read back, read-only registers, repeated START, wrong address not acknowledged, temperature moves after each read |
 
@@ -119,7 +124,7 @@ stay on the grid.
 
 ## Verification
 
-- 27 cocotb tests run on RTL in about three and a half minutes.
+- 31 cocotb tests run on RTL in about three and a half minutes.
 - A lockstep test runs 24 random programs, six on each of the four threads
   at once, and compares every register, the flag and the PC with a Python model
   of the instruction set.

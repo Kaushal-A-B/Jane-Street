@@ -86,7 +86,7 @@ what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
 
 ### Included programs
 
-`programs/` holds sixteen pieces of firmware, none of them known to the hardware:
+`programs/` holds twenty pieces of firmware, none of them known to the hardware:
 
 - Buses: UART transmit and receive, an SPI master, an I2C master with clock
   stretching, a USB low-speed packet transmitter and receiver with CRC5 and CRC16,
@@ -95,7 +95,9 @@ what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
   a WS2812 LED strip driver (56 words).
 - Industrial and hobby: Modbus RTU requests with CRC-16 and even parity (93 words),
   DShot motor commands (49 words), a 1-Wire master with the Dallas CRC-8 (103 words),
-  an RC5 infrared remote (33 words).
+  an RC5 infrared remote (33 words), a DMX512 stage lighting controller (59 words),
+  MIDI output with running status (63 words), a LIN master with parity and
+  checksums (107 words), an NEC infrared remote with repeat codes (80 words).
 - Device emulation, where the chip is the slave: an SPI flash that answers its
   JEDEC ID and sequential reads (77 words) and an I2C temperature sensor with a
   pointer register, a writable config register and a temperature that changes
@@ -118,7 +120,7 @@ four protocols against behavioural device models, exact bit timing, independence
 of the threads, the missed-deadline flag, the CRC unit against published check
 values, USB low-speed packets in both directions against an independent Python
 model of the wire format, and a decoded 10BASE-T frame whose FCS is checked with
-zlib, and the WS2812, JTAG, PS/2, Modbus, DShot, 1-Wire, RC5, SPI flash and I2C
+zlib, and the WS2812, JTAG, PS/2, Modbus, DShot, 1-Wire, RC5, DMX512, MIDI, LIN, NEC, SPI flash and I2C
 sensor firmware against behavioural models of the other end. Gate-level runs a
 short subset. The formal properties are in `formal/`:
 

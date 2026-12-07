@@ -10,7 +10,7 @@ firmware, all at once, one per thread.
 - [Instruction set](docs/isa.md)
 - `src/` RTL, `test/` cocotb tests (`cd test && make`)
 - `formal/` SymbiYosys proofs of thread isolation and pin timing (`formal/run.sh prove`)
-- `tools/pwasm.py` assembler, `programs/` sixteen pieces of firmware
+- `tools/pwasm.py` assembler, `programs/` twenty pieces of firmware
 
 # Tiny Tapeout Verilog Project Template
 

@@ -1,0 +1,130 @@
+; LIN 2.x master: the header and a published response, at 19200 bit/s on one wire.
+; Header: break (13 bit times low), break delimiter (high), sync byte 0x55, protected
+; identifier (6-bit id + two parity bits). Response: 1 to 8 data bytes and a checksum.
+; The checksum is the "enhanced" one (the protected id counts) for ids below 0x3C, and
+; the "classic" one (data only) for the diagnostic ids 0x3C..0x3F. It is the sum of
+; the bytes with the carry added back in, inverted.
+; Characters are 8N1. Output pin is P0, idle high.
+; Mailbox: word 0 = id | count << 8, then count words with one data byte each.
+; A count of 0 sends just the header (the slave would answer).
+; Shortest tick that keeps the program on time: 24 clocks.
+; Defs: STEP_LO, STEP_HI = bit period as a bit-clock step (2^24 / clocks per bit)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle high
+        ldi  r0, 0
+        csrw r0, TXCFG          ; plain levels on pin P0
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r2, MBXI
+        mov  r1, r2
+        shri r1, 8              ; number of data bytes
+        andi r2, 0x3F           ; id
+        ldi  r7, 0              ; 1 when the checksum includes the protected id
+        ldi  r6, 0x3C
+        tltu r2, r6
+        bf   classic
+        ldi  r7, 1
+classic:
+        mov  r5, r2             ; parity bit 0 = id0 ^ id1 ^ id2 ^ id4
+        mov  r6, r2
+        shri r6, 1
+        xor  r5, r6
+        mov  r6, r2
+        shri r6, 2
+        xor  r5, r6
+        mov  r6, r2
+        shri r6, 4
+        xor  r5, r6
+        andi r5, 1
+        shli r5, 6
+        mov  r4, r2             ; parity bit 1 = not (id1 ^ id3 ^ id4 ^ id5)
+        shri r4, 1
+        mov  r6, r2
+        shri r6, 3
+        xor  r4, r6
+        mov  r6, r2
+        shri r6, 4
+        xor  r4, r6
+        mov  r6, r2
+        shri r6, 5
+        xor  r4, r6
+        andi r4, 1
+        xori r4, 1
+        shli r4, 7
+        or   r2, r5
+        or   r2, r4             ; the protected identifier
+        ldi  r3, 0              ; running checksum
+        tz   r7
+        bt   plain
+        mov  r3, r2
+plain:
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r0, 0
+        csrw r0, TOUT
+        sync                    ; the break begins on this tick
+        ldi  r5, 12
+brk:
+        sync
+        djnz r5, brk
+        ldi  r0, 1
+        csrw r0, TOUT
+        sync                    ; the break delimiter begins
+        ldi  r4, 0x55
+        call send
+        mov  r4, r2
+        call send
+        tz   r1
+        bt   drain              ; header only
+data:
+        csrr r0, MBXS           ; one look per tick while the host is slow
+        tbit r0, 0
+        bt   have
+        sync
+        jmp  data
+have:
+        csrr r4, MBXI
+        andi r4, 255
+        call send
+        add  r3, r4             ; checksum: add with the carry brought around
+        tbit r3, 8
+        bf   nocarry
+        andi r3, 255
+        addi r3, 1
+nocarry:
+        djnz r1, data
+        mov  r4, r3
+        xori r4, 255
+        call send
+drain:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   drain
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+; r4 = byte (kept), r5 is used. Queues the 10-bit character: start 0, byte LSB first, stop 1.
+send:
+        mov  r5, r4
+        shli r5, 1
+        ldi  r6, 2
+        shli r6, 8              ; 0x200, the stop bit
+        or   r5, r6
+room:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   room
+        csrw r5, TXD
+        ldi  r0, 10
+        csrw r0, TXN
+        ret
