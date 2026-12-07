@@ -196,9 +196,9 @@ data: `B001` for CRC-16 and `06` for CRC-5 in this reflected register.
 
 ## Data memory
 
-64 words of 16 bits, shared by all threads, kept in latches. Each thread has a pointer,
+32 words of 16 bits, shared by all threads, kept in latches. Each thread has a pointer,
 `DADDR` (7 bits, reset to 0). `csrr` or `csrw` of `DATA` reads or writes the word at the
-pointer and then adds one to it (wrapping from 63 to 0). `DATAN` does the same without
+pointer and then adds one to it (wrapping from 31 to 0). `DATAN` does the same without
 moving the pointer. The word read by an instruction is the one the memory held when
 the previous instruction of the thread finished, so a write can be read back by the next
 instruction. The memory is not cleared by reset and starts with undefined contents.

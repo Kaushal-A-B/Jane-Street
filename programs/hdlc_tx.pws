@@ -6,7 +6,7 @@
 ; 0x8408 (reflected), start value 0xFFFF, the register is inverted and sent low byte first.
 ; The CRC unit computes it while the bytes go out.
 ; Output pin is P0, the line idles high (mark).
-; Mailbox: the number of payload bytes N (1 to 64). The bytes are taken from the data memory,
+; Mailbox: the number of payload bytes N (1 to 32). The bytes are taken from the data memory,
 ; one byte per word from address 0, where the host has put them (RAMW).
 ; Defs: STEP_LO, STEP_HI = bit time as a bit-clock step (2^24 / clocks per bit)
 ; The bit time must be at least 24 clocks.

@@ -61,7 +61,7 @@ What we think is worth looking at is the combination and the details:
   commit) in strict rotation. Each thread issues one instruction every four
   clocks and has one instruction in flight, so there are no hazards and no
   interlocks.
-- 16-bit instructions, 160 words of program memory and 64 words of data memory shared by all threads, eight
+- 16-bit instructions, 160 words of program memory and 32 words of data memory shared by all threads, eight
   16-bit registers and one condition flag per thread. 32 opcodes. The full
   reference is `docs/isa.md`.
 - Timing unit per thread: phase accumulator, step, reload value, and the tick
@@ -103,7 +103,7 @@ All numbers are from the simulation tests. "Words" is the program size.
 | LIN master | 107 | protected identifier parity against the standard's vectors, enhanced and classic checksums with carry, break 13 bit times, header-only frames |
 | NEC infrared remote | 80 | 9 ms burst, 4.5 ms space, all 32 bits with the inverted bytes, closing burst, repeat code |
 | CAN 2.0A transmit | 95 | six frames (data, remote, all-ones and all-zeros payloads) against an independent CRC-15 and stuffing model, the unstuffed 14-bit tail, bit grid exact |
-| HDLC transmit | 84 | seven payloads up to 64 bytes from data memory, FCS equals the CRC-16/X.25 check value for "123456789", flags are not stuffed |
+| HDLC transmit | 84 | seven payloads up to 32 bytes from data memory, FCS equals the CRC-16/X.25 check value for "123456789", flags are not stuffed |
 | SPI flash (device) | 77 | JEDEC ID, status, sequential read, unknown command ignored, command cut short by CS, MISO released while CS is high |
 | I2C temperature sensor (device) | 142 | pointer and registers, config write and read back, read-only registers, repeated START, wrong address not acknowledged, temperature moves after each read |
 
