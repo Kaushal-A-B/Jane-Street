@@ -189,3 +189,19 @@ def test_undefined_memory_is_reported():
     host.wait_halt(1)
     assert chip.undefined_ram_reads == 1
     assert chip.undefined_fetches == 0
+
+
+def test_wave_dict_is_drawable():
+    import waves
+    chip = Chip()
+    host = Host(chip, link=False)
+    host.write_prog(prog("uart_tx.pws", step_defs(64)))
+    host.setpc(0, 0)
+    host.run(1)
+    chip.step(300)
+    host.mbx_send(0, 0x55)
+    chip.step(1000)
+    d = chip.trace.wave("UART 55", [("TX (P0)", "uo", 0)], limit=700, first=1)
+    assert d["traces"][0]["init"] == 1 and len(d["traces"][0]["edges"]) >= 8
+    svg = waves.render(d, chip.clock_hz)
+    assert svg.startswith("<svg") and "UART 55" in svg

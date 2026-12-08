@@ -151,6 +151,35 @@ class PinTrace:
         return out
 
 
+    def level(self, which, bit, cycle):
+        idx = {"uo": 1, "uio": 2, "oe": 3}[which]
+        v = 0
+        for rec in self.changes:
+            if rec[0] > cycle:
+                break
+            v = (rec[idx] >> bit) & 1
+        return v
+
+    def wave(self, title, traces, start=None, end=None, limit=20000, note="", first=0):
+        """The dictionary that tools/waves.py draws as an SVG timing diagram (the same as
+        Pw.wave in the testbench writes). traces: (label, which, bit) or (label, which,
+        bit, inverted) with which "uo", "uio" or "oe". With no start the window begins a
+        little before the first-th edge of the first trace and lasts limit clocks."""
+        traces = [t if len(t) == 4 else tuple(t) + (False,) for t in traces]
+        if start is None:
+            e = self.edges(traces[0][2], traces[0][1])
+            if not e:
+                return None
+            start = max(e[min(first, len(e) - 1)][0] - 20, 0)
+        if end is None:
+            end = start + limit
+        data = []
+        for label, which, bit, inv in traces:
+            ed = [[c, v ^ inv] for c, v in self.edges(bit, which) if start <= c <= end]
+            data.append({"label": label, "init": self.level(which, bit, start) ^ inv, "edges": ed})
+        return {"title": title, "note": note, "start": start, "end": end, "traces": data}
+
+
 # ================================================================== host link
 class HostLink:
     """The SPI slave: two-flop synchronisers on SCK, MOSI and CS_N, a 32-bit shift
