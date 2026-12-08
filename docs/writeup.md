@@ -202,6 +202,16 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   values.
 - Negative tests: a program that is too slow must set the late flag; bad CRC,
   bad PID, bad parity and framing errors must be rejected.
+- Cycle model: `tools/pwsim.py` is a second, independently written description of the
+  whole chip in plain Python (threads and pipeline timing, bit clocks, timed writes,
+  pin ownership, serial unit, CRC unit, mailboxes, data memory, host link), described in
+  `docs/model.md`. `test/test_model_match.py` runs the tests of all 22 programs and the rest
+  of the suite on the RTL while recording every input pin at every clock, feeds the same
+  inputs to the model, and requires the pin traces (output values and output enables, MISO
+  included) to be identical at every clock and the final register, timer, serial, CRC and
+  memory state to be identical. A random test adds programs that use every CSR, with random
+  input pins, pin ownership and host traffic. The model needs no HDL simulator, so it can
+  also draw the waveform of a program in a browser.
 - Gate-level simulation: a short subset runs in the Tiny Tapeout flow. The
   first run found a real problem that RTL simulation had hidden: the register
   file had no reset and the RTL test bench started it at zero, so on the
