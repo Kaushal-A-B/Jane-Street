@@ -186,7 +186,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   transmit loop keeps up with a tick every 24 clocks and reports a missed
   deadline at 20. Faster protocols use the serial unit, which needs no
   instructions per bit.
-- Ticks are exact to the system clock. At the 62.5 MHz clock one clock is 16 ns, so a
+- Ticks are exact to the system clock. At the 66.7 MHz clock one clock is 15 ns, so a
   fractional period has up to that much jitter on a single edge.
 
 ## Verification
@@ -303,11 +303,12 @@ the same way. With 160 program words and 64 data words the design routes and clo
 (+1.3 ns) and 23 ns (+3.8 ns), but at 16 ns it misses by 2.2 ns, which is why the final design
 has 32 data words.
 
-Result of the 16 ns build of this version (commit 9d8a622): the GDS job, the gate-level test,
-the precheck, the viewer, the docs build and the 40 RTL tests all pass. Worst setup slack is
-+2.56 ns in the slowest corner (1.08 V, 125 C), +7.4 ns in the fastest and +7.1 ns in the
-typical one; worst hold slack is +0.10 ns in the fastest. There are 36,260 standard cells, 5,591
-of them sequential, filling 47% of the core, with 0 DRC, LVS or antenna violations.
+Result of the 15 ns build of this version (the clock of this repository): the GDS job, the
+gate-level test, the precheck, the viewer, the docs build and the 40 RTL tests all pass. Worst
+setup slack is +1.63 ns in the slowest corner (1.08 V, 125 C) and worst hold slack +0.10 ns in
+the fastest. There are 36,251 standard cells, 5,591 of them sequential, filling 47% of the
+core, with 0 DRC, LVS or antenna violations. The same design passes at 16 ns with +2.56 ns
+of slack and misses 14 ns by 0.06 ns on one endpoint.
 
 ## Limits
 
