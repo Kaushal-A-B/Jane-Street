@@ -374,6 +374,43 @@ for _name, _t in EXTRA_TESTS:
 del _name, _t
 
 
+# ============================== deadline monitor: every alignment of tick and sync
+SWEEP = """
+        li   r1, STEP_LO
+        csrw r1, STEPL
+        ldi  r1, STEP_HI
+        csrw r1, STEPH
+        ldi  r6, T_RUN
+        csrw r6, TCFG
+loop:
+        sync
+{work}
+        jmp  loop
+"""
+
+
+@cocotb.test(**skip_gl)
+async def test_late_flag_alignment_sweep(dut):
+    """A loop that is a little too slow, or just fast enough, for its tick, over many tick
+    periods and work lengths, so that a `sync` meets a new tick at every possible clock of
+    the barrel.  The late flag (read with STAT after each run) and the timed behaviour of
+    the thread must agree with the model."""
+    pw = RecPw(dut)
+    await pw.start()
+    for k in (1, 2, 3, 5, 7):
+        # the loop takes 4k+8 clocks: periods around that value make the tick slide against the sync
+        for period in (4 * k + 5, 4 * k + 7.5, 4 * k + 7.8, 4 * k + 8, 4 * k + 8.2, 4 * k + 8.5, 4 * k + 10):
+            await pw.frame(0x03, 0, 0)
+            await pw.frame(0x04, 0, 0xF)
+            await pw.frame(0x0B, 0, 0xF)
+            work = "\n".join("        addi r0, 1" for _ in range(k))
+            await pw.load_asm(1, SWEEP.format(work=work), step_defs(period))
+            await pw.run(0b0010)
+            await ClockCycles(dut.clk, 2500)
+            await pw.stat()
+    await check(dut, "late flag sweep", pw)
+
+
 # ======================================== random whole-chip lockstep against the model
 CSR_NAMES = ["STEPL", "STEPH", "INIT", "TCFG", "TSTAT", "TID", "MBXI", "MBXO", "MBXS", "PINS",
              "SMP", "POUT", "POE", "TOUT", "TOE", "TXD", "TXN", "TXCFG", "RXCFG", "RXD", "SUS",
