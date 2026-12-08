@@ -17,10 +17,11 @@ prove: smtbmc z3
 cover: smtbmc z3
 
 [script]
-read_verilog -formal -DFORMAL pw_core.v
+read_verilog -formal -DFORMAL -DPW_BEHAV pw_core.v pw_mem.v
 prep -top pw_core
 async2sync
 dffunmap
 
 [files]
 pw_core.v
+pw_mem.v
