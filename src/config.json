@@ -53,7 +53,7 @@
       "instances": {
         "core.imem.sram": {
           "location": [
-            3.36,
+            756.44,
             3.78
           ],
           "orientation": "FS"
@@ -81,7 +81,7 @@
       "instances": {
         "core.dram.sram": {
           "location": [
-            250.64,
+            1003.72,
             3.78
           ],
           "orientation": "FS"
