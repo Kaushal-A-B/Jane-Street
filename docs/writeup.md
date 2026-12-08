@@ -272,7 +272,7 @@ all four pipeline stages and so had a very large fanout. Each stage now has its
 own small thread counter, started at the right offset, which removes that
 fanout.
 
-Result of the final build at 28 ns (commit 3a002e4): the GDS job, the gate-level
+Result of the first version's build at 28 ns (commit 3a002e4): the GDS job, the gate-level
 test and the precheck all pass. There are no setup or hold violations in any of
 the three corners; the worst setup slack is 5.1 ns in the slowest corner and the
 worst hold slack is 0.10 ns in the fastest. Routing finishes with 0 DRC errors,
@@ -280,7 +280,7 @@ Magic DRC and Netgen LVS report no differences, and there are no antenna
 violations. The design has 31,625 standard cells, of which 4,933 are sequential
 (2,560 of them are the program-memory latches), and the standard cells fill
 41% of the core. A build at 32 ns also passes all three checks, so the clock
-has margin; 28 ns is kept because the build is known to pass there.
+has margin; this was the clock until the second version below.
 
 ### Second version: faster clock, data memory, CAN and HDLC
 
