@@ -24,7 +24,7 @@ module tt_um_protocol_emulator (
   wire        cmd_pulse;
   wire [7:0]  cmd, cmd_addr;
   wire [15:0] cmd_wdata, cmd_rdata;
-  wire        cmd_rd;
+  wire        cmd_rd, cmd_rdl;
 
   // The reset pin goes through two flops before it reaches any logic, so that the input
   // path to the whole design is a single flop and the reset is synchronous to the clock.
@@ -36,7 +36,7 @@ module tt_um_protocol_emulator (
       .clk(clk), .rst_n(rst_q),
       .sck_i(ui_in[5]), .mosi_i(ui_in[6]), .csn_i(ui_in[7]), .miso_o(miso),
       .cmd_pulse(cmd_pulse), .cmd(cmd), .cmd_addr(cmd_addr), .cmd_wdata(cmd_wdata),
-      .rdata(cmd_rdata), .rd_valid(cmd_rd)
+      .rdata(cmd_rdata), .rd_valid(cmd_rd), .rd_late(cmd_rdl)
   );
 
   pw_core core (
@@ -44,7 +44,7 @@ module tt_um_protocol_emulator (
       .pins_raw({uio_in, ui_in}),
       .pin_out(pin_out), .pin_oe(pin_oe),
       .cmd_pulse(cmd_pulse), .cmd(cmd), .cmd_addr(cmd_addr), .cmd_wdata(cmd_wdata),
-      .cmd_rdata(cmd_rdata), .cmd_rd(cmd_rd)
+      .cmd_rdata(cmd_rdata), .cmd_rd(cmd_rd), .cmd_rdl(cmd_rdl)
   );
 
   assign uo_out  = {miso, pin_out[6:0]};

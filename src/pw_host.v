@@ -22,7 +22,8 @@ module pw_host (
     output reg  [7:0]  cmd_addr,
     output reg  [15:0] cmd_wdata,
     input  wire [15:0] rdata,
-    input  wire        rd_valid
+    input  wire        rd_valid,
+    input  wire        rd_late
 );
 
   reg [1:0] sck_s, mosi_s, csn_s;
@@ -61,7 +62,7 @@ module pw_host (
       csn_p  <= csn_s[1];
       cmd_pulse <= 1'b0;
 
-      if (cmd_pulse && rd_valid) result <= rdata;
+      if ((cmd_pulse && rd_valid) || rd_late) result <= rdata;
 
       if (csn_s[1]) begin
         cnt   <= 6'd0;

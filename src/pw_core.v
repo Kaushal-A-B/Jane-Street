@@ -26,7 +26,8 @@ module pw_core (
     input  wire [7:0]  cmd_addr,
     input  wire [15:0] cmd_wdata,
     output reg  [15:0] cmd_rdata,
-    output reg         cmd_rd
+    output reg         cmd_rd,
+    output wire        cmd_rdl
 );
 
   // ---------------------------------------------------------------- opcodes
@@ -51,7 +52,7 @@ module pw_core (
   localparam [7:0] H_WRI = 8'h01, H_RUN = 8'h03, H_PCRST = 8'h04, H_PINOWN = 8'h05,
                    H_MBXW = 8'h06, H_MBXR = 8'h07, H_STAT = 8'h08, H_RDREG = 8'h09,
                    H_RDPC = 8'h0A, H_CLRLATE = 8'h0B, H_SETPC = 8'h0C,
-                   H_RAMW = 8'h0D, H_RAMR = 8'h0E;
+                   H_RAMW = 8'h0D, H_RAMR = 8'h0E, H_RAMP = 8'h0F;
 
   // ----------------------------------------------------------- pin synchroniser
   reg [15:0] pins_a, pins_s, pins_d;
@@ -68,13 +69,12 @@ module pw_core (
   end
 
   // ------------------------------------------------------------------ state
-  localparam IMEM_WORDS = 160;
-  wire [IMEM_WORDS*16-1:0] imem_flat;  // program memory, one latch word per instruction
-  localparam RAM_WORDS = 32;
-  localparam RAM_AW = (RAM_WORDS == 128) ? 7 : (RAM_WORDS == 64) ? 6 : 5;
-  localparam [6:0] RAM_MASK = (RAM_WORDS == 128) ? 7'h7F : (RAM_WORDS == 64) ? 7'h3F : 7'h1F;
-  wire [RAM_WORDS*16-1:0] ram_flat;    // data memory, one latch word per entry
-  reg [6:0]  daddr [0:3];              // data pointer of each thread
+  localparam IMEM_WORDS = 256;         // program memory: one SRAM macro, 256 x 16
+  localparam RAM_WORDS = 1024;         // data memory: one SRAM macro, 1024 x 16
+  localparam RAM_AW = 10;
+  reg [RAM_AW-1:0] daddr [0:3];        // data pointer of each thread
+  wire        d_repl1;                 // a host access takes the data port from a thread's data access
+  wire [15:0] dram_q;                  // data memory output, one clock after the access
   reg [15:0] regs [0:31];
   reg [7:0]  pc   [0:3];
   reg [7:0]  lr   [0:3];
@@ -168,13 +168,11 @@ module pw_core (
   wire [1:0] t1q = ~c1q_n;
 
   // ------------------------------------------------------------- S0: fetch
+  // The program memory is a macro with a registered address. The thread that fetches in a
+  // cycle is the one that commits in the cycle before, so its next pc, npc3 or the unchanged
+  // pc, is the address for the edge that starts the fetch cycle. See "Program memory" below.
   reg [15:0] ir1;
   reg        v1;
-  always @(posedge clk) begin
-    ir1 <= imem_flat[{pc[t0], 4'b0000} +: 16];
-    if (!rst_n) v1 <= 1'b0;
-    else v1 <= run[t0];
-  end
 
   // ------------------------------------------------------ S1: register read
   reg [15:0] ir2;
@@ -187,7 +185,7 @@ module pw_core (
     ops2 <= regs[{t1, ir1[7:5]}];
     csrq2 <= csr_s1;
     if (!rst_n) v2 <= 1'b0;
-    else v2 <= v1;
+    else v2 <= v1 & ~d_repl1;
   end
 
   // -------------------------------------------------------------- S2: execute
@@ -231,9 +229,7 @@ module pw_core (
       CSR_CRCPH: csr_s1 = crcp[t1q][31:16];
       CSR_CRCN:  csr_s1 = {11'h0, crcn[t1q]};
       CSR_SCFG:  csr_s1 = {12'h0, scfg[t1q]};
-      CSR_DADDR: csr_s1 = {9'h0, daddr[t1q] & RAM_MASK};
-      CSR_DATA:  csr_s1 = ram_flat[{daddr[t1q][RAM_AW-1:0], 4'b0000} +: 16];
-      CSR_DATAN: csr_s1 = ram_flat[{daddr[t1q][RAM_AW-1:0], 4'b0000} +: 16];
+      CSR_DADDR: csr_s1 = {6'h0, daddr[t1q]};
       default:   csr_s1 = 16'h0;
     endcase
   end
@@ -241,15 +237,17 @@ module pw_core (
   // CRC state is read in stage 2, because the last piece of a CRCIN is stored just before.
   wire        crc_rd   = (csr == CSR_CRCSL) | (csr == CSR_CRCSH);
   wire [15:0] crc_word = (csr == CSR_CRCSL) ? crcs[t2][15:0] : crcs[t2][31:16];
-  wire [15:0] csr_q    = crc_rd ? crc_word : csrq2;
+  // The data memory answers in stage 2 for a read issued in stage 1.
+  wire        dat_rd   = (csr == CSR_DATA) | (csr == CSR_DATAN);
+  wire [15:0] csr_q    = dat_rd ? dram_q : crc_rd ? crc_word : csrq2;
 
   reg [15:0] res;
   reg        we, setf, fval, setlr, halt, csrw;
-  reg        tick_cons, mbi_cons, rxd_cons, dat_inc;
+  reg        tick_cons, mbi_cons, rxd_cons;
   reg [7:0]  npc;
   always @* begin
     res = 16'h0; we = 1'b0; setf = 1'b0; fval = 1'b0; setlr = 1'b0;
-    halt = 1'b0; csrw = 1'b0; tick_cons = 1'b0; mbi_cons = 1'b0; rxd_cons = 1'b0; dat_inc = 1'b0;
+    halt = 1'b0; csrw = 1'b0; tick_cons = 1'b0; mbi_cons = 1'b0; rxd_cons = 1'b0;
     npc = pc2n;
     case (op)
       OP_HALT: halt = 1'b1;
@@ -291,7 +289,6 @@ module pw_core (
         res = csr_q; we = 1'b1;
         if (csr == CSR_MBXI) mbi_cons = 1'b1;
         if (csr == CSR_RXD)  rxd_cons = 1'b1;
-        if (csr == CSR_DATA) dat_inc  = 1'b1;
       end
       OP_CSRW: begin res = opd; csrw = 1'b1; end
       default: ;
@@ -299,7 +296,7 @@ module pw_core (
   end
 
   // ------------------------------------------------------------ S3 registers
-  reg        v3, we3, setf3, fval3, setlr3, halt3, csrw3, dinc3;
+  reg        v3, we3, setf3, fval3, setlr3, halt3, csrw3;
   reg [2:0]  rd3;
   reg [4:0]  csr3;
   reg [15:0] res3;
@@ -308,7 +305,7 @@ module pw_core (
     if (!rst_n) v3 <= 1'b0;
     else v3 <= v2;
     we3 <= we; setf3 <= setf; fval3 <= fval; setlr3 <= setlr;
-    halt3 <= halt; csrw3 <= csrw; dinc3 <= dat_inc;
+    halt3 <= halt; csrw3 <= csrw;
     rd3 <= fd; csr3 <= csr; res3 <= res; npc3 <= npc;
   end
 
@@ -387,63 +384,68 @@ module pw_core (
   end
 
   // ------------------------------------------------------- host commands
-  // Program memory is latches, written one word per WRI. The strobes are
-  // registered, one row and one column, so a latch enable is the AND of two
-  // flop outputs that are high for a single clock and never glitch. The write
-  // data is the command register, which holds still long after the strobe.
-  localparam IMEM_ROWS = (IMEM_WORDS + 15) / 16;
+  // ---------------------------------------------------------------- memories
+  // Program memory (SRAM macro, 256 words). It has one port, so a host write (WRI) takes
+  // the port for one clock and the fetch of that clock is dropped: the thread whose slot it
+  // was does not issue, and fetches the same word again in its next slot, so nothing is
+  // lost and only that thread is delayed by 4 clocks. Hardware-timed pin edges are not
+  // affected.
   wire h_wri = cmd_pulse && cmd == H_WRI;
-  reg [IMEM_ROWS-1:0] we_row;
-  reg [15:0]          we_col;
-  genvar w;
-  generate
-    for (w = 0; w < IMEM_ROWS; w = w + 1) begin : g_row
-      always @(posedge clk) we_row[w] <= rst_n && h_wri && cmd_addr[7:4] == w[3:0];
-    end
-    for (w = 0; w < 16; w = w + 1) begin : g_col
-      always @(posedge clk) we_col[w] <= rst_n && h_wri && cmd_addr[3:0] == w[3:0];
-    end
-    for (w = 0; w < IMEM_WORDS; w = w + 1) begin : g_imem
-      reg [15:0] word;
-      /* verilator lint_off LATCH */
-      always @* if (we_row[w / 16] && we_col[w % 16]) word = cmd_wdata;
-      /* verilator lint_on LATCH */
-      assign imem_flat[w*16 +: 16] = word;
-    end
-  endgenerate
+  reg  iw_go, iw_d;
+  always @(posedge clk) begin
+    iw_go <= rst_n && h_wri;
+    iw_d  <= iw_go;
+  end
+  wire [7:0]  fpc = v3 ? npc3 : pc[t3];
+  wire [15:0] imem_q;
+  pw_imem #(.WORDS(IMEM_WORDS)) imem (
+      .clk(clk), .we(iw_go), .addr(iw_go ? cmd_addr : fpc), .din(cmd_wdata), .dout(imem_q)
+  );
+  always @(posedge clk) begin
+    ir1 <= iw_d ? 16'h0 : imem_q;
+    if (!rst_n) v1 <= 1'b0;
+    else v1 <= run[t0] & ~iw_d;
+  end
 
-  // Data memory, also latches. A write (from a thread, or the host with RAMW) is staged in
-  // flip-flops, the strobes are registered like the program memory's, and the data goes to the
-  // latches through a register on the falling clock edge. The latch therefore sees stable data
-  // for half a clock after its enable closes, however often the next write follows.
-  localparam RAM_ROWS = RAM_WORDS / 16;
-  wire        core_ramw = v3 & csrw3 & (csr3 == CSR_DATA || csr3 == CSR_DATAN);
-  wire        h_ramw    = cmd_pulse && cmd == H_RAMW;
-  wire [6:0]  ram_wa    = (core_ramw ? daddr[t3] : cmd_addr[6:0]) & RAM_MASK;
-  wire [15:0] ram_wd    = core_ramw ? res3 : cmd_wdata;
-  wire        ram_we    = core_ramw | h_ramw;
-  reg [RAM_ROWS-1:0] ram_row;
-  reg [15:0]         ram_col;
-  reg [15:0]         ram_stage;
-  reg [15:0]         ram_wn;
-  always @(posedge clk) ram_stage <= ram_wd;
-  always @(negedge clk) ram_wn <= ram_stage;
-  genvar r;
-  generate
-    for (r = 0; r < RAM_ROWS; r = r + 1) begin : g_ramrow
-      always @(posedge clk) ram_row[r] <= rst_n && ram_we && ram_wa[6:4] == r[2:0];
+  // Data memory (SRAM macro, 1024 words). A data access of a thread is issued in stage 1,
+  // where the instruction, the pointer and (for a write) the register are all at hand, and
+  // a read is answered in stage 2. Stage 1 holds one instruction per clock, so the threads
+  // never collide. A host access (RAMW, RAMR) takes the port for a clock: a thread data
+  // access in that stage 1 is dropped and the thread issues it again in its next slot.
+  reg  [1:0] hpage;                      // upper address bits of host RAM accesses
+  reg        hr_go, hr_we, hr_rd1, hr_rd2, hr_rd3;
+  reg  [15:0] hq;
+  wire       d_op1   = v1 && (ir1[15:11] == OP_CSRR || ir1[15:11] == OP_CSRW) &&
+                       (ir1[4:0] == CSR_DATA || ir1[4:0] == CSR_DATAN);
+  wire       d_wr1   = v1 && ir1[15:11] == OP_CSRW;
+  wire       d_inc1  = ir1[4:0] == CSR_DATA;
+  assign d_repl1 = hr_go & d_op1;
+
+  wire h_ramw = cmd_pulse && cmd == H_RAMW;
+  wire h_ramr = cmd_pulse && cmd == H_RAMR;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      hpage <= 2'd0;
+      hr_go <= 1'b0; hr_we <= 1'b0; hr_rd1 <= 1'b0; hr_rd2 <= 1'b0; hr_rd3 <= 1'b0;
+    end else begin
+      if (cmd_pulse && cmd == H_RAMP) hpage <= cmd_wdata[1:0];
+      hr_go  <= h_ramw | h_ramr;
+      hr_we  <= h_ramw;
+      hr_rd1 <= h_ramr;                  // hr_go: the read is issued ...
+      hr_rd2 <= hr_rd1;                  // ... answered one clock later (captured) ...
+      hr_rd3 <= hr_rd2;                  // ... and handed to the host link after that
     end
-    for (r = 0; r < 16; r = r + 1) begin : g_ramcol
-      always @(posedge clk) ram_col[r] <= rst_n && ram_we && ram_wa[3:0] == r[3:0];
-    end
-    for (r = 0; r < RAM_WORDS; r = r + 1) begin : g_ram
-      reg [15:0] word;
-      /* verilator lint_off LATCH */
-      always @* if (ram_row[r / 16] && ram_col[r % 16]) word = ram_wn;
-      /* verilator lint_on LATCH */
-      assign ram_flat[r*16 +: 16] = word;
-    end
-  endgenerate
+    if (hr_rd2) hq <= dram_q;
+  end
+  assign cmd_rdl = hr_rd3;
+
+  wire [RAM_AW-1:0] d_addr = hr_go ? {hpage, cmd_addr} : daddr[t1];
+  wire d_we = hr_go ? hr_we : d_wr1;
+  wire d_en = hr_go | d_op1;
+  pw_dram #(.WORDS(RAM_WORDS)) dram (
+      .clk(clk), .en(d_en), .we(d_we), .addr(d_addr),
+      .din(hr_go ? cmd_wdata : regs[{t1, ir1[10:8]}]), .dout(dram_q)
+  );
 
   always @(posedge clk) begin
     if (!rst_n) begin
@@ -462,7 +464,7 @@ module pw_core (
       H_MBXR:  cmd_rdata = mbo[cmd_addr[1:0]];
       H_STAT:  cmd_rdata = {mbo_v, mbi_v, late, run};
       H_RDREG: cmd_rdata = regs[cmd_addr[4:0]];
-      H_RAMR:  cmd_rdata = ram_flat[{cmd_addr[RAM_AW-1:0], 4'b0000} +: 16];
+      H_RAMR:  begin cmd_rdata = hq; cmd_rd = 1'b0; end
       H_RDPC:  cmd_rdata = {7'h0, flag[cmd_addr[1:0]], pc[cmd_addr[1:0]]};
       default: cmd_rd = 1'b0;
     endcase
@@ -561,7 +563,7 @@ module pw_core (
           rxd[g] <= 16'h0; rxc[g] <= 5'd0; rxcfg[g] <= 16'h0; rxones[g] <= 3'd0;
           rx_prev[g] <= 1'b0; rx_full[g] <= 1'b0; rx_eop[g] <= 1'b0; rx_err[g] <= 1'b0;
           crcs[g] <= 32'h0; crcp[g] <= 32'h0; crcn[g] <= 5'd8;
-          scfg[g] <= 4'h0; txlast[g] <= 1'b0; rxlast[g] <= 1'b0; daddr[g] <= 7'h0;
+          scfg[g] <= 4'h0; txlast[g] <= 1'b0; rxlast[g] <= 1'b0; daddr[g] <= {RAM_AW{1'b0}};
         end else begin
           if (rcons) rx_full[g] <= 1'b0;
 
@@ -710,13 +712,12 @@ module pw_core (
               CSR_CRCN:  crcn[g] <= res3[4:0];
               CSR_CRCIN: crcs[g] <= crc_s1;
               CSR_SCFG:  scfg[g] <= res3[3:0];
-              CSR_DADDR: daddr[g] <= res3[6:0];
-              CSR_DATA:  daddr[g] <= daddr[g] + 7'd1;
+              CSR_DADDR: daddr[g] <= res3[RAM_AW-1:0];
               default: ;
             endcase
           end
 
-          if (v3 && dinc3 && t3 == g) daddr[g] <= daddr[g] + 7'd1;
+          if (t1 == g && d_op1 && d_inc1 && !hr_go) daddr[g] <= daddr[g] + 1'b1;
           if (crc_v4 && crc_t4 == g) crcs[g] <= crc_s2;
           if (crc_v5 && crc_t5 == g) crcs[g] <= crc_s3;
 

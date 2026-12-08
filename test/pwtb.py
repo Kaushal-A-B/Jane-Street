@@ -145,6 +145,19 @@ class Pw:
         rx = await self.frame(0x00)
         return rx >> 16
 
+    async def ram_page(self, page):
+        if getattr(self, "_page", 0) != page:
+            await self.frame(0x0F, 0, page)      # RAMP: upper address bits of RAMW / RAMR
+            self._page = page
+
+    async def ram_write(self, addr, val):
+        await self.ram_page(addr >> 8)
+        await self.frame(0x0D, addr & 255, val)
+
+    async def ram_read(self, addr):
+        await self.ram_page(addr >> 8)
+        return await self.read(0x0E, addr & 255)
+
     async def write_prog(self, words, base=0):
         for i, w in enumerate(words):
             await self.frame(WRI, base + i, w)
