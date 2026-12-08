@@ -55,16 +55,16 @@ modes give the same chip state and the same pin trace apart from the MISO wiggle
 
 ### Parameters
 
-`Chip(imem_words=160, ram_words=32, daddr_bits=7, clock_hz=66666667)`. They follow the RTL
-memories: `ram_words` must be a power of two, `daddr_bits` is the width of the per-thread
-data pointer register (the pointer is masked to `ram_words` when it is used and by
-`DADDR` reads, and wraps at `2**daddr_bits` in the register), and `host_ram_addr()` is the
-one place that maps a `RAMW`/`RAMR` frame to a word, to be overridden if the host command
-gets a longer address. Memories start undefined, as in the RTL; reading or fetching a word
-that was never written returns 0 and is counted in `undefined_ram_reads` and
-`undefined_fetches`. A data memory read is assumed to see every write whose instruction
-has committed (the latch memory behaves like a register file at the clock edges); if the
-SRAM macros add read latency, `Lane.csr_read` for `DATA` and `DATAN` is where it goes.
+`Chip(imem_words=256, ram_words=1024, daddr_bits=10, clock_hz=66666667)`. They follow the RTL
+memories (one 256 x 16 and one 1024 x 16 SRAM macro): `ram_words` must be a power of two,
+`daddr_bits` is the width of the per-thread data pointer register (the pointer is masked to
+`ram_words` when it is used and wraps at `2**daddr_bits` in the register), and
+`host_ram_addr()` is the one place that maps a `RAMW`/`RAMR` frame to a word: the page
+register set by `RAMP` gives address bits 9:8 and the frame's address field bits 7:0.
+Memories start undefined, as in the RTL; reading or fetching a word that was never written
+returns 0 and is counted in `undefined_ram_reads` and `undefined_fetches`. (The macros'
+simulation models start with zeros, so the RTL simulation gives 0 too for a word never
+written; the synthesised macro would not.)
 
 ## Structure
 
@@ -88,6 +88,12 @@ makes the timing visible and exact:
 - a CSR is read one clock before the instruction executes, and a CSR write lands one
   clock after it (at the end of the commit clock); a thread's own next instruction is
   fetched in the clock after that, so a thread always sees its own writes;
+- the data memory is not a CSR in that sense: `csrr` or `csrw` of `DATA` / `DATAN` is issued
+  in the read stage (a write stores the register, a read samples the word and is answered
+  in the execute stage, and `DATA` adds one to the pointer there), not at the commit;
+- the program memory has a registered address: the word a thread fetches is read in the
+  clock before, with the PC the thread will have after its commit, so a host `SETPC` or
+  `PCRST` that lands in that one clock takes effect one instruction later;
 - `sync` looks at the tick pending flag in its execute clock and consumes it at the end
   of that clock, so a tick that arrives in the same clock stays pending;
 - `tpin` and `wpin` look at the synchronised pin in the execute clock; `csrr PINS` and
@@ -98,7 +104,14 @@ makes the timing visible and exact:
 - host commands land at the end of the clock in which the link's pulse is high, after
   the commit stage, so a host `RUN`, `SETPC` or `PCRST` wins over a simultaneous commit of
   that thread, and a read command returns the state from before that clock;
-- a host `RAMW` in the clock where a thread commits a data memory write is lost.
+- each memory has one port. A host `RAMW` or `RAMR` takes the data port in the clock after
+  its command takes effect; a thread `csrr` / `csrw` of `DATA` or `DATAN` that is in the read
+  stage in that clock is dropped, with no pointer increment, and the thread fetches and issues
+  it again in its next slot, so it is 4 clocks late. A host `WRI` takes the program port in
+  the clock after it, and the fetch of that clock is dropped in the same way. Only the
+  thread whose access collided is delayed; bit clocks and timed pin writes are not;
+- the answer to `RAMR` reaches the host link three clocks after the command takes effect (a
+  late strobe), the other read commands in the clock the command takes effect.
 
 Where the documentation and the RTL leave a corner open the model does what the RTL does,
 and the order of the statements in `Lane.clock` is the order that decides who wins when two
@@ -134,16 +147,19 @@ replayed run is the same run.
 The tests are `test_match_<program>` for each of the 22 programs in `programs/` (one of the
 existing tests that runs it; the I2C master also runs with clock stretching), `test_match_*`
 for the other tests of the suite (the raw serial unit and stuffing modes, the CRC unit,
-data memory, the late flag, the fractional baud rate, four protocols at once),
+data memory with host traffic while threads run, the late flag, the fractional baud rate,
+four protocols at once),
 `test_late_flag_alignment_sweep` (a loop a little too slow for its tick, over many tick
-periods, so that `sync` meets a new tick at every clock of the barrel) and
-`test_random_chip_against_model`. The last one extends the random lockstep test: the
+periods, so that `sync` meets a new tick at every clock of the barrel),
+`test_port_collisions_show_in_pin_timing` (four threads hammer the data memory and toggle a
+pin each while the host mixes `RAMW`, `RAMR`, `RAMP` and `WRI`: every dropped access moves a
+pin edge by 4 clocks, so the pins show each collision) and `test_random_chip_against_model`. The last one extends the random lockstep test: the
 existing one compares registers of straight-line ALU programs with `pwmodel.py`; this one
 generates programs that read and write all 31 CSRs (bit clock, timed writes, resync,
 transmitter modes and stuffing, receiver, CRC, mailbox, data memory), sleep on `sync` and
 `wpin`, call and loop, on all four threads, with random input pins, random pin ownership
 and random host traffic (mailbox, `STAT`, `RDREG`, `RAMW`, `SETPC`, `PCRST`, `RUN`,
-`PINOWN`, instruction rewrites) in the middle of the run. `PWSIM_SEED` and `PWSIM_ITERS`
+`RAMR`, `RAMP`, `PINOWN`, instruction rewrites) in the middle of the run. `PWSIM_SEED` and `PWSIM_ITERS`
 choose another seed and more iterations.
 
 ```
@@ -160,9 +176,11 @@ the same inputs into a `Chip` and print its state around that clock; `replay(pw,
 
 ### Result
 
-All 22 programs match cycle for cycle, and so do the 15 other tests of the suite that are
-run through the comparison, the alignment sweep and the random test (the default seed, and
-eight more seeds run once while developing):
+All 22 programs match cycle for cycle, and so do the 18 other tests of the suite that are
+run through the comparison (including the memory tests with host traffic while threads run),
+the alignment sweep, the port collision test and the random test: 43 tests in all, plus five
+more random seeds run once (21 to 25) on the one-port SRAM version of the RTL. The same
+comparison passed on the earlier latch memory version of the RTL.
 
 | Program | Clocks | Pin changes | | Program | Clocks | Pin changes |
 |---|---|---|---|---|---|---|
@@ -170,7 +188,7 @@ eight more seeds run once while developing):
 | uart_rx | 33084 | 115 | | lin_master | 85580 | 316 |
 | spi_master | 32300 | 178 | | nec_ir | 51100 | 235 |
 | i2c_master | 144600 | 689 | | can_tx | 106768 | 208 |
-| usb_tx | 57900 | 77 | | hdlc_tx | 130560 | 450 |
+| usb_tx | 57900 | 77 | | hdlc_tx | 268560 | 1188 |
 | usb_rx | 164580 | 765 | | jtag_master | 51900 | 351 |
 | eth_tx | 41756 | 899 | | ps2_rx | 105500 | 163 |
 | ws2812 | 33704 | 145 | | modbus_rtu | 71100 | 88 |
@@ -178,7 +196,7 @@ eight more seeds run once while developing):
 | spi_flash_slave | 81200 | 47 | | i2c_sensor_slave | 257600 | 143 |
 | rc5_ir | 21100 | 65 | | dmx512 | 53084 | 208 |
 
-No mismatch between the model and the RTL was found. The RTL simulation dominates the run
+No mismatch between the model and the RTL was found, and no RTL bug. The RTL simulation dominates the run
 time (a few thousand clocks per second with the pin monitor); replaying a run in the model
 takes a few seconds.
 
