@@ -45,7 +45,8 @@ def _param(name, default):
 
 IMEM_WORDS = _param("IMEM_WORDS", 160)
 RAM_WORDS = _param("RAM_WORDS", 32)
-DADDR_BITS = int(os.environ.get("PWSIM_DADDR_BITS", "7"))
+# the data pointer is RAM_AW bits wide (older RTL: 7)
+DADDR_BITS = int(os.environ.get("PWSIM_DADDR_BITS", _param("RAM_AW", 7)))
 
 
 def new_chip():
@@ -66,7 +67,12 @@ class RecPw(Pw):
         while True:
             await RisingEdge(dut.clk)
             self.cycle += 1
-            cur = (int(dut.uo_out.value), int(dut.uio_out.value), int(dut.uio_oe.value))
+            try:
+                cur = (int(dut.uo_out.value), int(dut.uio_out.value), int(dut.uio_oe.value))
+            except ValueError:
+                dut._log.error("cycle %d: undefined output uo=%s uio=%s oe=%s", self.cycle,
+                               dut.uo_out.value, dut.uio_out.value, dut.uio_oe.value)
+                raise
             if cur != last:
                 self.log.append((self.cycle,) + cur)
                 last = cur
@@ -238,17 +244,15 @@ def rtl_state(dut):
             for t in range(4):
                 lanes[t][key] = _val(h[t])
     st["lanes"] = lanes
-    h = get("ram_flat")
-    if h is not None:
-        v = h.value
-        s = v.to_unsigned() if v.is_resolvable else None
-        if s is not None:
-            st["ram"] = [(s >> (16 * i)) & 0xFFFF for i in range(len(h) // 16)]
-        else:
-            # some words are still undefined: read the string bit by bit
-            b = str(v)[::-1]
-            st["ram"] = [None if "x" in b[16 * i:16 * i + 16].lower() or "z" in b[16 * i:16 * i + 16].lower()
-                         else int(b[16 * i:16 * i + 16][::-1], 2) for i in range(len(b) // 16)]
+    # data and program memory: the SRAM macros' behavioural arrays (older RTL: ram_flat latches)
+    for key, inst in (("ram", "dram"), ("imem", "imem")):
+        try:
+            mem = getattr(getattr(core, inst), "sram").i_SRAM_1P_behavioral_bm_bist.memory
+            st[key] = [_val(mem[i]) for i in range(len(mem))]
+        except AttributeError:
+            st["missing"].append(key)
+    h = get("hpage")
+    st["hpage"] = _val(h) if h is not None else None
     return st
 
 
@@ -258,8 +262,9 @@ def compare_state(name, chip, st):
         for t in range(4):
             for r in range(8):
                 if st["regs"][t][r] != chip.threads[t].regs[r]:
-                    errs.append("thread %d r%d rtl %04x model %04x" % (
-                        t, r, st["regs"][t][r], chip.threads[t].regs[r]))
+                    errs.append("thread %d r%d rtl %s model %04x" % (
+                        t, r, "undefined" if st["regs"][t][r] is None else "%04x" % st["regs"][t][r],
+                        chip.threads[t].regs[r]))
     for key, attr in (("pc", "pc"), ("lr", "lr"), ("flag", "flag"), ("run", "run")):
         if st[key] is None:
             continue
@@ -272,10 +277,16 @@ def compare_state(name, chip, st):
             m = getattr(chip.lanes[t], key)
             if v != m:
                 errs.append("lane %d %s rtl %s model %s" % (t, key, v, m))
-    if "ram" in st:
-        for i, (a, b) in enumerate(zip(st["ram"], chip.ram)):
-            if a is not None and b is not None and a != b:
-                errs.append("ram[%d] rtl %04x model %04x" % (i, a, b))
+    for key in ("ram", "imem"):
+        if key in st:
+            for i, (a, b) in enumerate(zip(st[key], getattr(chip, key))):
+                if a is not None and b is not None and a != b:
+                    errs.append("%s[%d] rtl %04x model %04x" % (key, i, a, b))
+                elif a is None and b is not None:
+                    errs.append("%s[%d] defined in the model only" % (key, i))
+                # (the macros' simulation models start with zeros, the model with "undefined")
+    if st.get("hpage") is not None and st["hpage"] != chip.hpage:
+        errs.append("hpage rtl %s model %s" % (st["hpage"], chip.hpage))
     if errs:
         raise AssertionError("%s: architectural state differs:\n  %s" % (name, "\n  ".join(errs[:30])))
 
@@ -367,6 +378,9 @@ EXTRA_TESTS = [
     ("memory_program_write", t_mem.test_program_write_host_read),
     ("memory_pointer_modes", t_mem.test_pointer_modes_and_thread_isolation),
     ("memory_four_threads", t_mem.test_four_threads_write_and_read_together),
+    ("memory_all_pages", t_mem.test_host_writes_all_pages),
+    ("memory_host_while_streaming", t_mem.test_host_access_while_threads_stream),
+    ("memory_program_write_while_running", t_mem.test_program_write_while_another_thread_runs),
 ]
 
 for _name, _t in EXTRA_TESTS:
@@ -409,6 +423,70 @@ async def test_late_flag_alignment_sweep(dut):
             await ClockCycles(dut.clk, 2500)
             await pw.stat()
     await check(dut, "late flag sweep", pw)
+
+
+# ============ one port per memory: host accesses take it from running threads
+HAMMER = """
+        csrr r7, TID
+        shli r7, 4
+        csrw r7, DADDR
+        csrr r6, TID
+        ldi  r2, 0
+loop:
+        csrw r7, DADDR
+        csrr r1, DATA
+        xori r2, 1
+        csrw r2, POUT              ; the pin shows when this thread got through
+        csrw r1, DATAN
+        addi r1, 1
+        csrw r1, DATA
+        xori r2, 1
+        csrw r2, POUT
+        csrr r3, DATAN
+        jmp  loop
+"""
+
+
+@cocotb.test(**skip_gl)
+async def test_port_collisions_show_in_pin_timing(dut):
+    """Four threads hammer the data memory and toggle a pin each, while the host mixes RAMW,
+    RAMR, RAMP and WRI at random.  A dropped data access or fetch costs its thread 4 clocks, which
+    moves that thread's pin edges, so the pins show every collision."""
+    pw = RecPw(dut)
+    await pw.start()
+    rng = random.Random(42)
+    await pw.own_pins({p: p % 4 for p in range(8, 12)})
+    # the memory starts undefined: define the words the threads use (and a few more)
+    await pw.load_asm(0, """
+        ldi r1, 0
+        csrw r1, DADDR
+        ldi r2, 80
+fill:   csrw r2, DATA
+        djnz r2, fill
+        halt""", base=100)
+    await pw.run(1)
+    await pw.wait_halt(1, limit=200)
+    words, _ = pwasm.assemble(HAMMER)
+    await pw.write_prog(words, 0)
+    await pw.frame(0x03, 0, 0)
+    for t in range(4):
+        await pw.frame(0x0C, t, 0)
+    await pw.frame(0x0C, 0, 0)
+    await pw.frame(0x03, 0, 0xF)
+    for _ in range(40):
+        k = rng.random()
+        if k < 0.35:
+            await pw.ram_write(rng.randrange(RAM_WORDS), rng.getrandbits(16))
+        elif k < 0.6:
+            await pw.ram_read(rng.randrange(80))                      # a word that is defined
+        elif k < 0.8:
+            await pw.frame(0x01, 150 + rng.randrange(40), 0x0000)       # WRI into unused words
+        else:
+            i = rng.randrange(len(words))
+            await pw.frame(0x01, i, words[i])                            # rewrite the same code
+        if rng.random() < 0.3:
+            await ClockCycles(dut.clk, rng.randrange(1, 30))
+    await check(dut, "port collisions", pw)
 
 
 # ======================================== random whole-chip lockstep against the model
@@ -493,8 +571,14 @@ class ChipProgram:
     def body_item(self):
         g, L = self.rng, self.lines
         x = g.random()
-        if x < 0.28:
+        if x < 0.22:
             L.append(self.alu())
+        elif x < 0.28:
+            # data memory access, now and then followed by a pin write that shows its timing
+            k = self.r()
+            L.append(g.choice(["csrr r%d, DATA", "csrr r%d, DATAN", "csrw r%d, DATA", "csrw r%d, DATAN"]) % k)
+            if g.random() < 0.5:
+                L.append("csrw r%d, %s" % (k, g.choice(["POUT", "TOUT"])))
         elif x < 0.36:
             L.append(self.test_instr())
             l = self.lab()
@@ -598,9 +682,9 @@ async def chaos_host(pw, rng, nwords, ncmds):
         elif k < 0.50:
             await pw.read(0x0A, t)                               # RDPC
         elif k < 0.58:
-            await pw.frame(0x0D, rng.randrange(RAM_WORDS), rng.getrandbits(16))   # RAMW
+            await pw.ram_write(rng.randrange(RAM_WORDS), rng.getrandbits(16))     # RAMP, RAMW
         elif k < 0.64:
-            await pw.read(0x0E, rng.randrange(RAM_WORDS))        # RAMR
+            await pw.ram_read(rng.randrange(RAM_WORDS))          # RAMP, RAMR
         elif k < 0.70:
             await pw.frame(0x0B, 0, rng.randrange(16))           # CLRLATE
         elif k < 0.77:
@@ -623,8 +707,21 @@ async def random_chip(dut, seed, iterations):
     pw = RecPw(dut)
     await pw.start()
     # program memory and data memory start undefined in the RTL: define what the run may touch
-    for a in range(RAM_WORDS):
-        await pw.frame(0x0D, a, rng.getrandbits(16))
+    # (a thread does it: a host frame per word would take 400 clocks each)
+    fill = """
+        ldi  r1, 0
+        csrw r1, DADDR
+        li   r2, %d
+        li   r3, %d
+fill:
+        csrw r3, DATA
+        addi r3, 29
+        djnz r2, fill
+        halt
+""" % (RAM_WORDS, rng.getrandbits(16))
+    await pw.load_asm(0, fill)
+    await pw.run(1)
+    await pw.wait_halt(1, limit=400)
     stop = [False]
     cocotb.start_soon(chaos_inputs(pw, rng, stop))
     for it in range(iterations):
@@ -647,7 +744,7 @@ async def random_chip(dut, seed, iterations):
                 await pw.mbx_send(t, rng.getrandbits(16))
         nwords = [40 * t + i for t in range(4) for i in range(len(progs[t]))]
         await pw.run(rng.choice([0xF, 0xF, 0xF, rng.randrange(1, 16)]))
-        await chaos_host(pw, rng, nwords, 14)
+        await chaos_host(pw, rng, nwords, 20)
         await ClockCycles(dut.clk, 1500)
     stop[0] = True
     return pw

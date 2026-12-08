@@ -61,9 +61,11 @@ DEFAULT_CLOCK_HZ = 66_666_667
 
 # ---- host commands (docs/info.md)
 H_WRI, H_RUN, H_PCRST, H_PINOWN, H_MBXW, H_MBXR, H_STAT, H_RDREG, H_RDPC, H_CLRLATE, \
-    H_SETPC, H_RAMW, H_RAMR = (0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A,
-                               0x0B, 0x0C, 0x0D, 0x0E)
-HOST_READS = (H_MBXR, H_STAT, H_RDREG, H_RAMR, H_RDPC)
+    H_SETPC, H_RAMW, H_RAMR, H_RAMP = (0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A,
+                                       0x0B, 0x0C, 0x0D, 0x0E, 0x0F)
+# Reads that are answered in the clock the command takes effect.  RAMR is answered three
+# clocks later, by the late strobe.
+HOST_READS = (H_MBXR, H_STAT, H_RDREG, H_RDPC)
 
 SCK, MOSI, CSN = 5, 6, 7            # host link pins on ui_in
 HALF = 6                            # clocks per half SCK period in Host(link=True)
@@ -208,7 +210,7 @@ class HostLink:
     def miso(self):
         return (self.shout >> 31) & 1
 
-    def clock(self, sck, mosi, csn, rdata, rd_valid):
+    def clock(self, sck, mosi, csn, rdata, rd_valid, late=False):
         sck_s1, csn_s1, mosi_s1 = self.sck_s[1], self.csn_s[1], self.mosi_s[1]
         sck_rise = sck_s1 and not self.sck_p
         sck_fall = (not sck_s1) and self.sck_p
@@ -220,7 +222,7 @@ class HostLink:
         self.mosi_s = [mosi, self.mosi_s[0]]
         self.csn_s = [csn, self.csn_s[0]]
         self.pulse = 0
-        if pulse and rd_valid:
+        if (pulse and rd_valid) or late:
             self.result = rdata
         if csn_s1:
             self.cnt = 0
@@ -260,7 +262,8 @@ class Thread:
         self.res = 0
         self.npc = 0
         self.we = self.setf = self.fval = self.setlr = False
-        self.halt = self.csrw = self.dinc = False
+        self.halt = self.csrw = False
+        self.fetched = None     # the program word read for this thread's next fetch
 
 
 # ======================================================================= lane
@@ -273,7 +276,6 @@ class Lane:
         self.tick_cons = self.mbx_cons = self.rxd_cons = False   # set by the execute stage
         self.wr_csr = -1                                         # set by the commit stage
         self.wr_val = 0
-        self.dinc = False
         self.reset()
 
     def reset(self):
@@ -329,8 +331,6 @@ class Lane:
 
     def csr_read(self, csr, pins_s):
         """The value of a CSR as the read stage sees it (CRC state is read later)."""
-        if csr == C_DATA or csr == C_DATAN:
-            return self.chip.ram_read(self.daddr)
         if csr == C_STEPL:
             return self.step & M16
         if csr == C_STEPH:
@@ -383,7 +383,7 @@ class Lane:
         if csr == C_SCFG:
             return self.scfg
         if csr == C_DADDR:
-            return self.daddr & self.chip.ram_mask
+            return self.daddr
         return 0
 
     # ------------------------------------------------------------- one clock
@@ -393,8 +393,8 @@ class Lane:
         or None.  Everything below reads the state from before the edge; where two
         statements write the same register the later one wins."""
         cons, mcons, rcons = self.tick_cons, self.mbx_cons, self.rxd_cons
-        wr_csr, wr_val, dinc = self.wr_csr, self.wr_val, self.dinc
-        self.tick_cons = self.mbx_cons = self.rxd_cons = self.dinc = False
+        wr_csr, wr_val = self.wr_csr, self.wr_val
+        self.tick_cons = self.mbx_cons = self.rxd_cons = False
         self.wr_csr = -1
 
         tcfg0 = self.tcfg
@@ -449,8 +449,6 @@ class Lane:
 
         if wr_csr >= 0:
             self._csr_write(wr_csr, wr_val, tcfg0)
-        if dinc:
-            self.daddr = (self.daddr + 1) & self.chip.daddr_mask
 
         # host reset of this thread's timing state
         if hc is not None and hc[0] == H_PCRST and (hc[2] >> self.tid) & 1:
@@ -637,8 +635,6 @@ class Lane:
             self.scfg = v & 15
         elif csr == C_DADDR:
             self.daddr = v & self.chip.daddr_mask
-        elif csr == C_DATA:
-            self.daddr = (self.daddr + 1) & self.chip.daddr_mask
 
 
 # ======================================================================= chip
@@ -647,11 +643,19 @@ class Chip:
     step(), read the output pins with uo_out / uio_out / uio_oe, or use the recorded
     trace.  Pin numbers P0..P15: P0..P4 are ui_in[4:0], P8..P15 are uio[7:0].
 
-    Parameters follow the RTL's memory sizes: imem_words program words, ram_words data
-    words (a power of two), daddr_bits is the width of each thread's data pointer
-    register (the pointer is masked to ram_words when it is used)."""
+    Parameters follow the RTL's memory sizes: imem_words program words (at most 256, the
+    PC is 8 bits), ram_words data words (a power of two), daddr_bits is the width of each
+    thread's data pointer register (the pointer is masked to ram_words when it is used).
+    The defaults are the RTL's: one 256 x 16 and one 1024 x 16 SRAM macro.
 
-    def __init__(self, imem_words=160, ram_words=32, daddr_bits=7,
+    Both memories have one port and a registered address, which shows in two places.  A
+    host command that uses a port (WRI for the program memory, RAMW and RAMR for the data
+    memory) takes it for one clock, and the thread whose access falls in that clock does
+    not get it: a fetch or a data access (CSRR / CSRW of DATA or DATAN) is dropped and the
+    thread issues the same instruction again in its next slot, so it is 4 clocks late.
+    The other threads are not affected."""
+
+    def __init__(self, imem_words=256, ram_words=1024, daddr_bits=10,
                  clock_hz=DEFAULT_CLOCK_HZ, power_on=True):
         assert ram_words & (ram_words - 1) == 0, "ram_words must be a power of two"
         self.imem_words = imem_words
@@ -717,8 +721,9 @@ class Chip:
         return v
 
     def host_ram_addr(self, addr, wdata):
-        """Which data word a host RAMW/RAMR addresses.  Override for a bigger memory."""
-        return addr & self.ram_mask
+        """Which data word a host RAMW/RAMR addresses: the page register RAMP gives the
+        upper bits, the command's address field the lower 8."""
+        return ((self.hpage << 8) | addr) & self.ram_mask
 
     def load(self, words, base=0):
         """Back-door program load (no host frames, no clocks)."""
@@ -738,6 +743,12 @@ class Chip:
         self.own_lo = self.own_hi = 0
         self.ph = 0
         self._idle = 0
+        self.hpage = 0                           # RAMP: upper address bits of host RAM accesses
+        self.hr_go = self.hr_we = 0              # host data access takes the data port this clock
+        self.hr_rd2 = self.hr_rd3 = 0            # RAMR: answered, then handed to the host link
+        self.hq = 0                              # RAMR answer waiting for the host link
+        self.dram_q = 0                          # what the data memory last read out
+        self.iw_go = self.iw_d = 0               # host program write: port taken, then fetch dropped
 
     def power_on(self, low=10, high=5):
         """The reset sequence of the testbench: reset low for `low` clocks, then high
@@ -773,6 +784,7 @@ class Chip:
         drained, host link idle."""
         h = self.host
         return (self._idle >= 4 and not h.pulse and h.csn_s == [1, 1] and h.csn_p == 1
+                and not (self.hr_go or self.hr_rd2 or self.hr_rd3 or self.iw_go or self.iw_d)
                 and self.ui_in & (1 << CSN) and self.rst_s == [1, 1]
                 and self.pins_a == self.pins_s == self.pins_d ==
                 (((self.uio_in & 0xFF) << 8) | (self.ui_in & 0xFF))
@@ -827,6 +839,20 @@ class Chip:
             hc = (h.cmd, h.addr, h.wdata)
             if rd_valid:
                 rdata = self._host_read(h.cmd, h.addr)
+        late = self.hr_rd3
+        if late:
+            rdata = self.hq
+        hr_go, iw_go, iw_d = self.hr_go, self.iw_go, self.iw_d
+        if self.hr_rd2:
+            self.hq = self.dram_q                        # the answer to a host RAMR
+
+        # The data port: a host access takes it for this clock.
+        if hr_go:
+            a = self.host_ram_addr(h.addr, h.wdata)
+            if self.hr_we:
+                self.ram[a] = h.wdata
+            else:
+                self.dram_q = self.ram_read(a)
 
         # stage by stage, readers before writers
         if th_b.valid:                                   # read
@@ -834,13 +860,30 @@ class Chip:
             regs = th_b.regs
             th_b.opd = regs[(ir >> 8) & 7]
             th_b.ops = regs[(ir >> 5) & 7]
-            if (ir >> 11) == 30:
-                th_b.csrq = lanes[th_b.tid].csr_read(ir & 31, ps)
+            op = ir >> 11
+            if op == 30 or op == 31:
+                csr = ir & 31
+                if csr == C_DATA or csr == C_DATAN:
+                    # a data access is issued here, and a read is answered in the next stage
+                    if hr_go:
+                        th_b.valid = False               # dropped: the thread issues it again
+                    else:
+                        lane = lanes[th_b.tid]
+                        a = lane.daddr & self.ram_mask
+                        if op == 31:
+                            self.ram[a] = th_b.opd
+                        else:
+                            th_b.csrq = self.dram_q = self.ram_read(a)
+                        if csr == C_DATA:
+                            lane.daddr = (lane.daddr + 1) & self.daddr_mask
+                elif op == 30:
+                    th_b.csrq = lanes[th_b.tid].csr_read(csr, ps)
         if th_c.valid:                                   # execute
             self._execute(th_c, lanes[th_c.tid], ps)
-        if th_a.run:                                     # fetch
-            pc = th_a.pc
-            w = self.imem[pc] if pc < self.imem_words else None
+        # fetch: the word was read from the program memory in the clock before, with the
+        # address the thread's PC has after its commit
+        if th_a.run and not iw_d:
+            w = th_a.fetched
             if w is None:
                 self.undefined_fetches += 1
                 w = 0
@@ -848,9 +891,16 @@ class Chip:
             th_a.valid = True
         else:
             th_a.valid = False
-        core_ramw = False
+        # the program memory read for the next fetch of the thread that commits now
+        if iw_go:                                        # a host write has the port
+            th_d.fetched = None
+            if h.addr < self.imem_words:
+                self.imem[h.addr] = h.wdata
+        else:
+            fpc = th_d.npc if th_d.valid else th_d.pc
+            th_d.fetched = self.imem[fpc] if fpc < self.imem_words else None
         if th_d.valid:                                   # commit
-            core_ramw = self._commit(th_d, lanes[th_d.tid])
+            self._commit(th_d, lanes[th_d.tid])
 
         if any(t.run for t in threads):
             self._idle = 0
@@ -858,7 +908,18 @@ class Chip:
             self._idle += 1
 
         if hc is not None:
-            self._host_effect(hc, core_ramw)
+            self._host_effect(hc)
+        self.hr_rd3 = self.hr_rd2
+        self.hr_rd2 = self.hr_go and not self.hr_we
+        self.hr_go = self.hr_we = 0
+        self.iw_d = iw_go
+        self.iw_go = 0
+        if hc is not None:
+            if hc[0] == H_RAMW or hc[0] == H_RAMR:
+                self.hr_go = 1
+                self.hr_we = int(hc[0] == H_RAMW)
+            elif hc[0] == H_WRI:
+                self.iw_go = 1
 
         for l in lanes:
             l.clock(ps, pd, hc)
@@ -867,7 +928,7 @@ class Chip:
         self.pins_d = ps
         self.pins_s = self.pins_a
         self.pins_a = ((uio & 0xFF) << 8) | (ui & 0xFF)
-        h.clock((ui >> SCK) & 1, (ui >> MOSI) & 1, (ui >> CSN) & 1, rdata, rd_valid)
+        h.clock((ui >> SCK) & 1, (ui >> MOSI) & 1, (ui >> CSN) & 1, rdata, rd_valid, late)
         self.ph = (ph + 1) & 3
 
     # ------------------------------------------------------- pipeline stages
@@ -881,7 +942,7 @@ class Chip:
         npc = (pc + 1) & 255
         opd, ops = th.opd, th.ops
         res = 0
-        we = setf = setlr = halt = csrw = dinc = False
+        we = setf = setlr = halt = csrw = False
         fval = 0
         if op == 0:
             pass
@@ -964,17 +1025,15 @@ class Chip:
                 lane.mbx_cons = True
             elif csr == C_RXD:
                 lane.rxd_cons = True
-            elif csr == C_DATA:
-                dinc = True
         else:                                            # csrw
             res, csrw = opd, True
         th.res, th.npc = res, npc
         th.we, th.setf, th.fval, th.setlr = we, setf, fval, setlr
-        th.halt, th.csrw, th.dinc = halt, csrw, dinc
+        th.halt, th.csrw = halt, csrw
 
     def _commit(self, th, lane):
         """The commit stage: registers, PC, flag, link register and CSR writes change
-        at the end of this clock.  Returns True if the instruction wrote data memory."""
+        at the end of this clock."""
         ir = th.ir
         if th.we:
             th.regs[(ir >> 8) & 7] = th.res
@@ -986,16 +1045,8 @@ class Chip:
             th.lr = (pc + 1) & 255
         if th.halt:
             th.run = 0
-        wrote = False
         if th.csrw:
-            csr = ir & 31
-            lane.wr_csr, lane.wr_val = csr, th.res
-            if csr == C_DATA or csr == C_DATAN:
-                self.ram[lane.daddr & self.ram_mask] = th.res
-                wrote = True
-        if th.dinc:
-            lane.dinc = True
-        return wrote
+            lane.wr_csr, lane.wr_val = ir & 31, th.res
 
     # --------------------------------------------------------- host commands
     def _host_read(self, cmd, addr):
@@ -1007,21 +1058,17 @@ class Chip:
                         for l in ls) | sum(t.run << t.tid for t in self.threads))
         if cmd == H_RDREG:
             return self.threads[(addr >> 3) & 3].regs[addr & 7]
-        if cmd == H_RAMR:
-            return self.ram_read(self.host_ram_addr(addr, 0))
         if cmd == H_RDPC:
             t = self.threads[addr & 3]
             return (t.flag << 8) | t.pc
         return 0
 
-    def _host_effect(self, hc, core_ramw):
+    def _host_effect(self, hc):
         """The parts of a host command that are not per-thread (those are in Lane.clock).
-        They land after the commit stage, so they win over a simultaneous commit."""
+        They land after the commit stage, so they win over a simultaneous commit.  WRI, RAMW
+        and RAMR only claim a memory port here; the access is made in the next clock."""
         cmd, addr, wdata = hc
-        if cmd == H_WRI:
-            if addr < self.imem_words:
-                self.imem[addr] = wdata
-        elif cmd == H_RUN:
+        if cmd == H_RUN:
             for t in self.threads:
                 t.run = (wdata >> t.tid) & 1
         elif cmd == H_PCRST:
@@ -1038,8 +1085,8 @@ class Chip:
             own = self.own_hi << 16 | self.own_lo
             self.own = [sum(1 << p for p in range(16) if (own >> (2 * p)) & 3 == t)
                         for t in range(4)]
-        elif cmd == H_RAMW and not core_ramw:            # a thread's write wins
-            self.ram[self.host_ram_addr(addr, wdata)] = wdata
+        elif cmd == H_RAMP:
+            self.hpage = wdata & 3
 
     # --------------------------------------------------------------- inspection
     def arch_state(self):
@@ -1054,6 +1101,8 @@ class Chip:
             "lanes": [{k: v for k, v in vars(l).items() if k not in ("chip", "tid")}
                       for l in self.lanes],
             "ram": list(self.ram),
+            "imem": list(self.imem),
+            "hpage": self.hpage,
         }
 
 
@@ -1070,6 +1119,7 @@ class Host:
     def __init__(self, chip, link=True):
         self.chip = chip
         self.link = link
+        self._page = 0              # the chip's page register is 0 after reset
 
     def frame(self, cmd, addr=0, wdata=0):
         """One 32-bit frame. Returns the 32 bits shifted out on MISO."""
@@ -1144,11 +1194,19 @@ class Host:
                 return self.read(H_MBXR, thr)
         raise AssertionError("no mailbox data")
 
+    def ram_page(self, page):
+        """Select the page (address bits 9:8) of host RAM accesses with RAMP, if needed."""
+        if self._page != page:
+            self.frame(H_RAMP, 0, page)
+            self._page = page
+
     def ram_write(self, addr, value):
-        self.frame(H_RAMW, addr, value)
+        self.ram_page(addr >> 8)
+        self.frame(H_RAMW, addr & 255, value)
 
     def ram_read(self, addr):
-        return self.read(H_RAMR, addr)
+        self.ram_page(addr >> 8)
+        return self.read(H_RAMR, addr & 255)
 
     def own_pins(self, owners):
         """owners: dict pin -> thread; unlisted pins stay with thread 0."""
