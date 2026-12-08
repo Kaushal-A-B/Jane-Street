@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="118" viewBox="0 0 940 118" font-family="Helvetica,Arial,sans-serif" font-size="12">
+<rect width="940" height="118" fill="#ffffff"/>
+<text x="10" y="20" font-size="14" font-weight="bold" fill="#1a1a1a">DShot frame: throttle 1046, 16 bits of 8 ticks</text>
+<line x1="130.0" y1="38" x2="130.0" y2="78" stroke="#e3e3e3"/>
+<text x="130.0" y="94" text-anchor="middle" fill="#555">0</text>
+<line x1="253.0" y1="38" x2="253.0" y2="78" stroke="#e3e3e3"/>
+<text x="253.0" y="94" text-anchor="middle" fill="#555">10</text>
+<line x1="376.0" y1="38" x2="376.0" y2="78" stroke="#e3e3e3"/>
+<text x="376.0" y="94" text-anchor="middle" fill="#555">20</text>
+<line x1="499.0" y1="38" x2="499.0" y2="78" stroke="#e3e3e3"/>
+<text x="499.0" y="94" text-anchor="middle" fill="#555">30</text>
+<line x1="622.0" y1="38" x2="622.0" y2="78" stroke="#e3e3e3"/>
+<text x="622.0" y="94" text-anchor="middle" fill="#555">40</text>
+<line x1="745.0" y1="38" x2="745.0" y2="78" stroke="#e3e3e3"/>
+<text x="745.0" y="94" text-anchor="middle" fill="#555">50</text>
+<line x1="868.0" y1="38" x2="868.0" y2="78" stroke="#e3e3e3"/>
+<text x="868.0" y="94" text-anchor="middle" fill="#555">60</text>
+<text x="920" y="110" text-anchor="end" fill="#555">us at 35 MHz</text>
+<text x="122" y="64.0" text-anchor="end" fill="#1a1a1a">ESC signal (P0)</text>
+<polyline points="130.0,70 137.0,70 137.0,50 170.8,50 170.8,70 182.0,70 182.0,50 198.9,50 198.9,70 227.0,70 227.0,50 243.9,50 243.9,70 272.0,70 272.0,50 288.8,50 288.8,70 317.0,70 317.0,50 333.8,50 333.8,70 361.9,70 361.9,50 378.8,50 378.8,70 406.9,70 406.9,50 440.7,50 440.7,70 451.9,70 451.9,50 468.8,50 468.8,70 496.9,70 496.9,50 530.6,50 530.6,70 541.9,70 541.9,50 575.6,50 575.6,70 586.9,70 586.9,50 603.7,50 603.7,70 631.8,70 631.8,50 648.7,50 648.7,70 676.8,70 676.8,50 693.7,50 693.7,70 721.8,70 721.8,50 755.5,50 755.5,70 766.8,70 766.8,50 800.5,50 800.5,70 811.8,70 811.8,50 828.6,50 828.6,70 920,70" fill="none" stroke="#0b6bcb" stroke-width="1.6"/>
+</svg>

@@ -1,0 +1,167 @@
+; USB low-speed packet receiver. D+ = P8, D- = P9, both inputs.
+; Every D+ edge reloads the bit clock to mid-bit, so the receiver follows the
+; sender's clock. The serial unit does NRZI decoding and removes stuffed bits.
+;
+; For every packet the host reads five mailbox words:
+;   status = ok << 15 | bits after the PID << 8 | PID
+;   then the first four 16-bit words that followed the PID byte
+; ok means the PID check bits are valid and the CRC is good (a handshake
+; packet has no CRC).
+; Defs: STEP_LO, STEP_HI, RES16_HI, RES16_LO, RES5 (CRC residues)
+
+.equ RXCFG_USB, 15 | (8 << 4) | (9 << 8)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, 0x8000         ; half a bit
+        csrw r0, INIT
+arm:
+        ldi  r0, 8 | T_RISE | T_FALL | T_RSRUN
+        csrw r0, TCFG           ; wait for an edge on D+
+        li   r0, RXCFG_USB
+        csrw r0, RXCFG          ; NRZI, destuff, differential; resets the receiver
+        ldi  r2, 0
+        ldi  r3, 0
+        ldi  r4, 0
+        ldi  r5, 0
+        ldi  r6, 0              ; full words after the PID word
+wait0:
+        csrr r0, SUS
+        tbit r0, 2
+        bf   wait0
+        csrr r1, RXD            ; SYNC, then the PID byte
+        shri r1, 8
+        mov  r0, r1
+        shri r0, 4
+        xor  r0, r1
+        andi r0, 15
+        teqi r0, 15             ; check bits must complement the PID
+        ldi  r7, 0
+        bf   pid_bad
+        ldi  r7, 16             ; ok flag lives in bit 4 of r1
+pid_bad:
+        andi r1, 15
+        or   r1, r7
+        mov  r0, r1
+        andi r0, 3
+        teqi r0, 1              ; PID bits 1:0 = 01 is a token (CRC5)
+        bt   crc5_setup
+        li   r0, 0xA001
+        csrw r0, CRCPL
+        ldi  r0, 0
+        csrw r0, CRCPH
+        li   r0, 0xFFFF
+        csrw r0, CRCSL
+        ldi  r0, 0
+        csrw r0, CRCSH
+        jmp  crc_n
+crc5_setup:
+        ldi  r0, 0x14
+        csrw r0, CRCPL
+        ldi  r0, 0
+        csrw r0, CRCPH
+        ldi  r0, 0x1F
+        csrw r0, CRCSL
+        ldi  r0, 0
+        csrw r0, CRCSH
+crc_n:
+        ldi  r0, 16
+        csrw r0, CRCN
+collect:
+        csrr r0, SUS
+        tbit r0, 2
+        bf   no_word
+        csrr r0, RXD
+        csrw r0, CRCIN
+        teqi r6, 0
+        bt   keep0
+        teqi r6, 1
+        bt   keep1
+        teqi r6, 2
+        bt   keep2
+        teqi r6, 3
+        bt   keep3
+        jmp  kept
+keep0:
+        mov  r2, r0
+        jmp  kept
+keep1:
+        mov  r3, r0
+        jmp  kept
+keep2:
+        mov  r4, r0
+        jmp  kept
+keep3:
+        mov  r5, r0
+kept:
+        addi r6, 1
+        jmp  collect
+no_word:
+        tbit r0, 3
+        bf   collect            ; neither a word nor the end of the packet yet
+
+        csrr r0, SUS            ; end of packet, n bits left in the top of RXD
+        shri r0, 8
+        andi r0, 31
+        shli r6, 4
+        add  r6, r0             ; bits after the PID
+        tz   r0
+        bt   no_tail
+        csrw r0, CRCN
+        csrr r7, RXD
+        xori r0, 255
+        addi r0, 1
+        andi r0, 15             ; 16 - n
+tail_shift:
+        shri r7, 1
+        djnz r0, tail_shift
+        csrw r7, CRCIN
+no_tail:
+        tz   r6
+        bt   crc_done           ; no payload: handshake
+        mov  r0, r1
+        andi r0, 3
+        teqi r0, 1
+        bt   chk5
+        csrr r0, CRCSL
+        shri r0, 8
+        teqi r0, RES16_HI
+        bf   crc_bad
+        csrr r0, CRCSL
+        andi r0, 255
+        teqi r0, RES16_LO
+        bf   crc_bad
+        jmp  crc_done
+chk5:
+        csrr r0, CRCSL
+        teqi r0, RES5
+        bt   crc_done
+crc_bad:
+        andi r1, 15             ; clear ok
+crc_done:
+        mov  r0, r1
+        shri r0, 4
+        shli r0, 15
+        shli r6, 8
+        or   r0, r6
+        andi r1, 15
+        or   r0, r1
+        call send
+        mov  r0, r2
+        call send
+        mov  r0, r3
+        call send
+        mov  r0, r4
+        call send
+        mov  r0, r5
+        call send
+        jmp  arm
+
+send:
+        csrr r6, MBXS
+        tbit r6, 1
+        bt   send
+        csrw r0, MBXO
+        ret

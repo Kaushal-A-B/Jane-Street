@@ -1,0 +1,114 @@
+; SPI flash device emulation (like a Winbond W25Q128), SPI mode 0, MSB first.
+; The chip is the device and a host somewhere else is the master.
+;   SCK = P2 (ui[2]), MOSI = P3 (ui[3]), CS = P4 (ui[4]), MISO = P8 (uio[0]).
+; MISO is driven only while CS is low, like the output of a real device.
+;
+;   0x9F             JEDEC ID: EF 40 18, then zeros
+;   0x05             status register: 00, repeated
+;   0x03 a2 a1 a0    read data from a 24-bit address, auto-increment. The byte at an
+;                    address is  a0 ^ a1 ^ 0xA5, which a test can compute without a table
+; Any other command is ignored until CS rises. A command cut short by CS rising
+; starts over. The program polls the pins, so SCK can run at up to about 250 kHz
+; with a 36 MHz clock (each half period has to be at least 64 clocks).
+
+        .equ SCK,  2
+        .equ MOSI, 3
+        .equ CS,   4
+        li   r7, 0x100          ; MISO bit in POUT and POE
+        ldi  r0, 0
+        csrw r0, POUT
+idle:
+        ldi  r0, 0
+        csrw r0, POE            ; MISO released while not selected
+        tpin CS, 0
+        bf   idle
+        csrw r7, POE            ; selected: drive MISO
+        call rxbyte
+        teqi r1, 0x9F
+        bt   jedec
+        teqi r1, 0x05
+        bt   status
+        teqi r1, 0x03
+        bt   readcmd
+ignore:
+        tpin CS, 1
+        bf   ignore
+        jmp  idle
+
+jedec:
+        ldi  r2, 0xEF
+        call txbyte
+        ldi  r2, 0x40
+        call txbyte
+        ldi  r2, 0x18
+        call txbyte
+        jmp  ignore
+
+status:
+        ldi  r2, 0x00
+        call txbyte
+        jmp  status
+
+readcmd:
+        call rxbyte             ; a2 is not used, the array is 64 KiB
+        call rxbyte
+        mov  r6, r1
+        shli r6, 8
+        call rxbyte
+        or   r6, r1             ; r6 = a1 << 8 | a0
+rdloop:
+        mov  r2, r6
+        andi r2, 255
+        mov  r0, r6
+        shri r0, 8
+        xor  r2, r0
+        xori r2, 0xA5
+        call txbyte
+        addi r6, 1
+        jmp  rdloop
+
+; r1 = next byte from MOSI, sampled on rising SCK. Falls back to idle if CS rises.
+rxbyte:
+        ldi  r4, 8
+        ldi  r1, 0
+rb:
+        tpin CS, 1
+        bt   idle
+        tpin SCK, 1
+        bf   rb
+        tpin MOSI, 1
+        shli r1, 1
+        bf   rzero
+        ori  r1, 1
+rzero:
+rf:
+        tpin CS, 1
+        bt   idle
+        tpin SCK, 0
+        bf   rf
+        djnz r4, rb
+        ret
+
+; r2 = byte to send on MISO, MSB first, changing on falling SCK
+txbyte:
+        ldi  r4, 8
+tb:
+        ldi  r0, 0
+        tbit r2, 7
+        bf   tb0
+        mov  r0, r7
+tb0:
+        csrw r0, POUT
+        shli r2, 1
+tr:
+        tpin CS, 1
+        bt   idle
+        tpin SCK, 1
+        bf   tr
+tf:
+        tpin CS, 1
+        bt   idle
+        tpin SCK, 0
+        bf   tf
+        djnz r4, tb
+        ret

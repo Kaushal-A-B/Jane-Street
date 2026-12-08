@@ -1,0 +1,143 @@
+; 1-Wire master (Dallas/Maxim), standard speed.
+; The bus is pin P8 (uio[0]), open drain: POUT stays 0 and the output enable pulls
+; the line low. One tick is 3 us, so every time in the standard is a whole number
+; of ticks:
+;   reset      low 160 ticks (480 us), presence sampled 23 ticks after release
+;   write 1    low 2 ticks (6 us),  slot 24 ticks (72 us)
+;   write 0    low 20 ticks (60 us), slot 24 ticks
+;   read       low 2 ticks, sampled 4 ticks after the falling edge (12 us)
+; The CRC unit is set up for the Dallas CRC-8 (x^8 + x^5 + x^4 + 1) and takes every
+; byte that is read, so reading a ROM code followed by its own CRC leaves 0.
+;
+; Mailbox command word: bits 15:8 command, bits 7:0 data
+;   1 reset, returns 1 when a device answers with a presence pulse
+;   2 write byte, LSB first
+;   3 read byte, returns it and feeds it to the CRC
+;   4 clear the CRC state
+;   5 return the CRC state
+; The work between two slots has to fit in one tick (about 16 instructions), so the
+; tick must be at least 64 clocks; at 36 MHz it is 108.
+; Defs: STEP_LO, STEP_HI = 3 us as a bit-clock step
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r2, 0x100          ; output enable of P8
+        ldi  r0, 0
+        csrw r0, POUT
+        csrw r0, POE
+        ldi  r0, 0x8C
+        csrw r0, CRCPL          ; Dallas CRC-8, reflected; the upper bits stay 0
+        ldi  r0, 8
+        csrw r0, CRCN
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r0, MBXI
+        mov  r3, r0
+        andi r3, 255            ; data
+        shri r0, 8              ; command
+        ldi  r6, T_RUN
+        csrw r6, TCFG           ; start the tick clock
+        teqi r0, 1
+        bt   do_reset
+        teqi r0, 2
+        bt   do_write
+        teqi r0, 3
+        bt   do_read
+        teqi r0, 4
+        bt   do_clear
+        csrr r3, CRCSL          ; command 5
+        jmp  done
+do_clear:
+        ldi  r0, 0
+        csrw r0, CRCSL
+        csrw r0, CRCSH
+        jmp  done
+
+done:
+        ldi  r0, 0
+        csrw r0, TCFG           ; tick clock off while idle
+        csrw r3, MBXO
+        jmp  main
+
+do_reset:
+        csrw r2, TOE
+        sync                    ; the line goes low on this tick
+        ldi  r5, 159
+rlow:
+        sync
+        djnz r5, rlow
+        ldi  r0, 0
+        csrw r0, TOE
+        sync                    ; released, 160 ticks after it went low
+        ldi  r5, 23
+rwait:
+        sync
+        djnz r5, rwait
+        csrr r0, SMP            ; the line as it was on that tick
+        tbit r0, 8
+        ldi  r3, 1              ; presence: a device holds the line low
+        bf   rpres
+        ldi  r3, 0
+rpres:
+        ldi  r5, 136            ; the rest of the 960 us reset slot
+rrest:
+        sync
+        djnz r5, rrest
+        jmp  done
+
+do_write:
+        ldi  r4, 8
+wbit:
+        ldi  r6, 20             ; a 0: low for 60 us
+        tbit r3, 0
+        bf   wlow
+        ldi  r6, 2              ; a 1: low for 6 us
+wlow:
+        csrw r2, TOE
+        sync                    ; the line goes low on this tick
+        mov  r5, r6
+        addi r5, -1
+wl:
+        sync
+        djnz r5, wl
+        ldi  r0, 0
+        csrw r0, TOE
+        sync                    ; released after r6 ticks
+        ldi  r5, 23
+        sub  r5, r6
+wrest:
+        sync
+        djnz r5, wrest         ; the rest of the 72 us slot
+        shri r3, 1
+        djnz r4, wbit
+        jmp  done
+
+do_read:
+        ldi  r4, 8
+        ldi  r3, 0
+rbit:
+        csrw r2, TOE
+        sync                    ; falling edge
+        sync
+        ldi  r0, 0
+        csrw r0, TOE
+        sync                    ; released after 2 ticks
+        sync
+        sync                    ; 4 ticks after the falling edge
+        csrr r0, SMP
+        shri r3, 1
+        tbit r0, 8
+        bf   rzero
+        ori  r3, 0x80           ; the device left the line high: a 1
+rzero:
+        ldi  r5, 19
+rrem:
+        sync
+        djnz r5, rrem           ; the rest of the 72 us slot
+        djnz r4, rbit
+        csrw r3, CRCIN
+        jmp  done

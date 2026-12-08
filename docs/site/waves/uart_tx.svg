@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="118" viewBox="0 0 940 118" font-family="Helvetica,Arial,sans-serif" font-size="12">
+<rect width="940" height="118" fill="#ffffff"/>
+<text x="10" y="20" font-size="14" font-weight="bold" fill="#1a1a1a">UART transmit: 55 A3 00 FF 7E, 8N1, 64 clocks per bit</text>
+<line x1="130.0" y1="38" x2="130.0" y2="78" stroke="#e3e3e3"/>
+<text x="130.0" y="94" text-anchor="middle" fill="#555">0</text>
+<line x1="296.6" y1="38" x2="296.6" y2="78" stroke="#e3e3e3"/>
+<text x="296.6" y="94" text-anchor="middle" fill="#555">20</text>
+<line x1="463.1" y1="38" x2="463.1" y2="78" stroke="#e3e3e3"/>
+<text x="463.1" y="94" text-anchor="middle" fill="#555">40</text>
+<line x1="629.7" y1="38" x2="629.7" y2="78" stroke="#e3e3e3"/>
+<text x="629.7" y="94" text-anchor="middle" fill="#555">60</text>
+<line x1="796.3" y1="38" x2="796.3" y2="78" stroke="#e3e3e3"/>
+<text x="796.3" y="94" text-anchor="middle" fill="#555">80</text>
+<text x="920" y="110" text-anchor="end" fill="#555">us at 35 MHz</text>
+<text x="10" y="110" fill="#555">every edge is a multiple of 64 clocks from the start bit</text>
+<text x="122" y="64.0" text-anchor="end" fill="#1a1a1a">TX  (P0)</text>
+<polyline points="130.0,70 134.8,70 134.8,50 246.1,50 246.1,70 261.3,70 261.3,50 276.6,50 276.6,70 291.8,70 291.8,50 307.0,50 307.0,70 322.3,70 322.3,50 337.5,50 337.5,70 352.7,70 352.7,50 368.0,50 368.0,70 383.2,70 383.2,50 554.5,50 554.5,70 569.7,70 569.7,50 600.2,50 600.2,70 645.9,70 645.9,50 661.1,50 661.1,70 676.3,70 676.3,50 862.9,50 862.9,70 920,70" fill="none" stroke="#0b6bcb" stroke-width="1.6"/>
+</svg>

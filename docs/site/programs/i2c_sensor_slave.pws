@@ -1,0 +1,192 @@
+; I2C device emulation: a temperature sensor like the TMP102, 7-bit address 0x48.
+; The chip is the slave and a host somewhere else is the bus master.
+; SCL = P8 (uio[0]), SDA = P9 (uio[1]), SDA is open drain: POUT stays 0 and the
+; output enable pulls the line low. The chip never stretches the clock.
+;
+;   write: pointer byte, then for pointer 1 two bytes into the config register
+;   read:  two bytes of the register the pointer selects, repeated while the master
+;          acknowledges
+;   register 0  temperature, starts at 0x1900 (25.0 C), 0.0625 C more after every
+;               complete read, so a host can see the device change
+;   register 1  config, read and write, starts at 0x60A0
+;   register 2  low limit 0x4B00,  register 3  high limit 0x5000 (read only)
+; START and STOP are recognised in the middle of a byte, and a repeated START
+; works. The program polls the pins, so SCL can run at up to about 100 kHz at 36 MHz.
+
+        .equ SCL, 8
+        .equ SDA, 9
+        li   r7, 0x200          ; SDA bit in POE
+        ldi  r0, 0
+        csrw r0, POUT
+        ldi  r2, 0              ; pointer, bit 2 = second config byte
+        li   r3, 0x60A0         ; config
+        li   r6, 0x1900         ; temperature
+idle:
+        ldi  r0, 0
+        csrw r0, POE            ; SDA released
+i1:
+        tpin SCL, 1
+        bf   i1
+        tpin SDA, 1
+        bf   i1                 ; the bus is idle: both lines high
+i2:
+        tpin SCL, 0
+        bt   idle
+        tpin SDA, 0
+        bf   i2                 ; SDA fell while SCL stayed high: START
+start:
+        call rxbyte
+        mov  r5, r1
+        shri r5, 1
+        teqi r5, 0x48
+        bf   idle               ; not our address: stay off the bus
+        call ack
+        tbit r1, 0
+        bt   readmode
+        call rxbyte             ; write: the pointer
+        mov  r2, r1
+        andi r2, 3
+        call ack
+wloop:
+        call rxbyte
+        call ack
+        mov  r0, r2
+        andi r0, 3
+        teqi r0, 1
+        bf   wloop              ; other registers ignore writes
+        tbit r2, 2
+        bt   wlow
+        andi r3, 255            ; first byte: high half of the config
+        mov  r5, r1
+        shli r5, 8
+        or   r3, r5
+        ori  r2, 4
+        jmp  wloop
+wlow:
+        shri r3, 8              ; second byte: low half
+        shli r3, 8
+        or   r3, r1
+        xori r2, 4
+        jmp  wloop
+
+readmode:
+        mov  r0, r2
+        andi r0, 3
+        teqi r0, 0
+        bt   rd0
+        teqi r0, 1
+        bt   rd1
+        teqi r0, 2
+        bt   rd2
+        li   r1, 0x5000
+        jmp  rdsend
+rd0:
+        mov  r1, r6
+        jmp  rdsend
+rd1:
+        mov  r1, r3
+        jmp  rdsend
+rd2:
+        li   r1, 0x4B00
+rdsend:
+        mov  r5, r1
+        shri r5, 8
+        call txbyte
+        tbit r0, 0
+        bf   idle               ; NACK: the master is done
+        mov  r5, r1
+        andi r5, 255
+        call txbyte
+        tbit r0, 0
+        bf   rdone
+        mov  r0, r2
+        andi r0, 3
+        teqi r0, 0
+        bf   readmode
+        addi r6, 16             ; the temperature moves after a full read
+        jmp  readmode
+rdone:
+        mov  r0, r2
+        andi r0, 3
+        teqi r0, 0
+        bf   idle
+        addi r6, 16
+        jmp  idle
+
+; r1 = next byte, sampled on rising SCL. A START or a STOP inside the byte ends it.
+rxbyte:
+        ldi  r4, 8
+        ldi  r1, 0
+rlow0:
+        tpin SCL, 0
+        bf   rlow0
+rbit:
+rrise:
+        tpin SCL, 1
+        bf   rrise
+        tpin SDA, 1
+        shli r1, 1
+        bf   rzero
+        ori  r1, 1
+rhi1:
+        tpin SCL, 0
+        bt   rnext
+        tpin SDA, 0
+        bf   rhi1
+        jmp  start              ; SDA fell with SCL high: repeated START
+rzero:
+rhi0:
+        tpin SCL, 0
+        bt   rnext
+        tpin SDA, 1
+        bf   rhi0
+        jmp  idle               ; SDA rose with SCL high: STOP
+rnext:
+        djnz r4, rbit
+        ret
+
+; acknowledge the byte just received. SCL is low on entry and on return.
+ack:
+        csrw r7, POE            ; pull SDA low
+a1:
+        tpin SCL, 1
+        bf   a1
+a2:
+        tpin SCL, 0
+        bf   a2
+        ldi  r0, 0
+        csrw r0, POE
+        ret
+
+; r5 = byte to send, MSB first, SDA changes while SCL is low.
+; On return r0 = 1 when the master acknowledged.
+txbyte:
+        ldi  r4, 8
+tb:
+        ldi  r0, 0
+        tbit r5, 7
+        bt   tb1
+        mov  r0, r7             ; a 0: pull SDA low
+tb1:
+        csrw r0, POE
+        shli r5, 1
+t2:
+        tpin SCL, 1
+        bf   t2
+t3:
+        tpin SCL, 0
+        bf   t3
+        djnz r4, tb
+        ldi  r0, 0
+        csrw r0, POE            ; the master answers on SDA
+t4:
+        tpin SCL, 1
+        bf   t4
+        tpin SDA, 0             ; low = ACK
+        ldi  r0, 1
+        bt   t5
+        ldi  r0, 0
+t5:
+        tpin SCL, 0
+        bf   t5
+        ret

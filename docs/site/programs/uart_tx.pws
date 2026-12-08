@@ -1,0 +1,31 @@
+; UART transmitter, 8N1.
+; TX is output pin P0. Bytes to send arrive through the thread's mailbox.
+; Defs: STEP_LO, STEP_HI = bit period as a bit-clock step (2^24 / clocks per bit)
+
+        li   r1, STEP_LO
+        csrw r1, STEPL
+        ldi  r1, STEP_HI
+        csrw r1, STEPH
+        ldi  r1, 1
+        csrw r1, POUT           ; idle high
+        li   r4, 0x200          ; stop bit position in the frame
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI
+        shli r3, 1              ; bit 0 is the start bit (0)
+        or   r3, r4             ; bit 9 is the stop bit (1)
+        ldi  r5, 10
+        ldi  r6, T_RUN
+        csrw r6, TCFG           ; start the bit clock
+bit:
+        mov  r6, r3
+        andi r6, 1
+        csrw r6, TOUT           ; takes effect on the next tick
+        shri r3, 1
+        sync                    ; that tick
+        djnz r5, bit
+        ldi  r6, 0
+        csrw r6, TCFG           ; stop the bit clock, line stays high
+        jmp  main

@@ -1,0 +1,82 @@
+; MIDI 1.0 output (31250 baud, 8N1) with running status.
+; A channel message is a status byte followed by one or two data bytes. When the next
+; message has the same status as the last one, the status byte is left out, which
+; is what real sequencers do to save bandwidth on the slow serial link.
+; Output pin is P0, idle high. Mailbox: word 0 = status << 8 | data 1. Unless the
+; status is Program Change (0xC0..0xCF) or Channel Pressure (0xD0..0xDF), a second
+; word holds data 2. Status 0 means "forget the running status".
+; Characters follow each other without a gap. The clock stops between messages.
+; Defs: STEP_LO, STEP_HI = bit period as a bit-clock step (2^24 / clocks per bit)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle high
+        ldi  r0, 0
+        csrw r0, TXCFG          ; plain levels on pin P0
+        ldi  r7, 0              ; running status
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI
+        mov  r1, r3
+        shri r1, 8              ; status
+        andi r3, 255            ; data 1
+        tz   r1
+        bf   msg
+        ldi  r7, 0              ; status 0 only clears the running status
+        jmp  main
+msg:
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        teq  r1, r7
+        bt   same
+        mov  r7, r1             ; a new status goes out first
+        mov  r4, r1
+        call send
+same:
+        mov  r4, r3
+        call send
+        mov  r2, r1
+        shri r2, 4              ; high nibble of the status
+        teqi r2, 12
+        bt   done               ; program change has one data byte
+        teqi r2, 13
+        bt   done               ; so has channel pressure
+get2:
+        csrr r0, MBXS
+        tbit r0, 0
+        bt   have2
+        sync
+        jmp  get2
+have2:
+        csrr r4, MBXI
+        call send
+done:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   done
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+; r4 = byte. Queues the 10-bit character stop(1) byte start(0).
+send:
+        andi r4, 255
+        shli r4, 1
+        ldi  r6, 2              ; 0x200, the stop bit
+        shli r6, 8
+        or   r4, r6
+room:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   room
+        csrw r4, TXD
+        ldi  r0, 10
+        csrw r0, TXN
+        ret
