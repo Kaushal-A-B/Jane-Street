@@ -219,6 +219,7 @@
     renderEditor();
     var msg = res.error || "unknown error", box = $("errbox"), html = "<b>" + (res.kind === "internal" ? "Assembler exception" : "Error") + ":</b> " + ISA.esc(msg);
     if (res.line) html += ' &nbsp; <button type="button" id="goto-err">Go to line ' + res.line + "</button>";
+    if (/not enough values to unpack/.test(msg)) html += "<br><span class=\"small muted\">The assembler expects <code>.equ NAME, expression</code> (with a comma).</span>";
     var nm = /name '(\w+)' is not defined/.exec(msg);
     if (nm) html += "<br><span class=\"small muted\">If <code>" + ISA.esc(nm[1]) + "</code> is meant to be a define, add <code>" + ISA.esc(nm[1]) + "=value</code> in the <code>-D</code> box above.</span>";
     var ov = /program ends at word (\d+), memory holds (\d+)/.exec(msg);

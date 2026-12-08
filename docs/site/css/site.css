@@ -194,7 +194,7 @@ section.block > .wrap > .kicker { color: var(--muted); max-width: 46em; margin-b
 /* figures */
 .figure { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; box-shadow: var(--shadow); }
 .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.scroll-x > svg { display: block; min-width: 760px; width: 100%; height: auto; }
+.scroll-x > svg { display: block; min-width: 900px; width: 100%; height: auto; }
 .figcap { color: var(--muted); font-size: .88rem; margin: 10px 4px 2px; }
 .swipe-hint { display: none; color: var(--muted); font-size: .8rem; margin: 6px 4px 0; }
 
@@ -420,3 +420,12 @@ details.panel[open] > summary { border-bottom: 1px solid var(--line); }
   html { scroll-behavior: auto; }
   .token, .progress > i, .dot.busy { transition: none; animation: none; }
 }
+
+/* viewer toolbar on narrow screens */
+.wv-bar label { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.wv-bar label select { min-width: 0; flex: 1 1 auto; }
+@media (max-width: 600px) {
+  .wv-bar label { flex: 1 1 100%; }
+  .wv-bar .sp { display: none; }
+}
+.panel .pb + .editor { border-top: 1px solid var(--line); }

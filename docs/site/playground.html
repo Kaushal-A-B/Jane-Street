@@ -53,17 +53,17 @@
   <div class="pg-grid">
     <section class="panel" aria-labelledby="ed-h">
       <h2 id="ed-h"><span id="ed-title">Source</span><span class="small muted" id="ed-meta"></span></h2>
+      <div class="pb">
+        <div class="status" role="status" aria-live="polite"><span class="dot busy" id="dot"></span><span id="status">Starting the assembler...</span></div>
+        <div class="progress" id="progress"><i></i></div>
+        <div class="errbox" id="errbox" hidden role="alert"></div>
+      </div>
       <div class="editor" id="editor">
         <div class="gutter" id="gutter" aria-hidden="true"></div>
         <div class="stack">
           <div class="hl-layer" id="hl" aria-hidden="true"></div>
           <textarea class="src" id="src" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Assembly source"></textarea>
         </div>
-      </div>
-      <div class="pb">
-        <div class="status" role="status" aria-live="polite"><span class="dot busy" id="dot"></span><span id="status">Starting the assembler...</span></div>
-        <div class="progress" id="progress"><i></i></div>
-        <div class="errbox" id="errbox" hidden role="alert"></div>
       </div>
     </section>
 
@@ -145,6 +145,7 @@ csrw r1, TOUT           <span class="c">; CSR names are built in, as are T_RISE 
       <div class="wv-read" id="wv-read" aria-live="polite"></div>
       <div class="wv-hint">Drag to pan. <kbd>Ctrl</kbd> or <kbd>Cmd</kbd> + wheel, pinch or the buttons to zoom. Click twice to measure between two cycles.
         Pins <code>P0..P6</code> are <code>uo_out[6:0]</code>, <code>P8..P15</code> are <code>uio[7:0]</code> and show Z while their output enable is off.</div>
+      <div class="wv-hint">The sample traces are pin logs of the RTL test bench, so the cycle counts are exact. The time axis assumes the chip's 66.7 MHz clock, while the tests pick small tick counts for speed, so a rate read off the axis is not the protocol's nominal rate.</div>
       <div class="toolbar" style="margin-bottom:0">
         <label><input type="checkbox" id="wv-pull"> Draw Z as high (external pull-up)</label>
         <label>Grid every <input type="number" id="wv-grid" min="0" step="any" value="0" style="width:5.5em"> cycles from marker A</label>
