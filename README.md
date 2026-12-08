@@ -11,6 +11,7 @@ firmware, all at once, one per thread.
 - `src/` RTL, `test/` cocotb tests (`cd test && make`)
 - `formal/` SymbiYosys proofs of thread isolation and pin timing (`formal/run.sh prove`)
 - `tools/pwasm.py` assembler, `programs/` twenty-two pieces of firmware
+- `tools/pwcheck.py` static timing certifier for firmware, `pwasm.py --check` ([how it works](docs/timing-check.md))
 
 # Tiny Tapeout Verilog Project Template
 
