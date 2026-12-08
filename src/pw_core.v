@@ -70,7 +70,8 @@ module pw_core (
   // ------------------------------------------------------------------ state
   localparam IMEM_WORDS = 160;
   wire [IMEM_WORDS*16-1:0] imem_flat;  // program memory, one latch word per instruction
-  localparam RAM_WORDS = 64;
+  localparam RAM_WORDS = 32;
+  localparam RAM_AW = (RAM_WORDS == 128) ? 7 : (RAM_WORDS == 64) ? 6 : 5;
   localparam [6:0] RAM_MASK = (RAM_WORDS == 128) ? 7'h7F : (RAM_WORDS == 64) ? 7'h3F : 7'h1F;
   wire [RAM_WORDS*16-1:0] ram_flat;    // data memory, one latch word per entry
   reg [6:0]  daddr [0:3];              // data pointer of each thread
@@ -157,14 +158,14 @@ module pw_core (
   wire [1:0] t2 = c2;
   wire [1:0] t3 = c3;
   // The CSR read multiplexer has twenty-odd inputs of 16 bits, all selected by the thread of
-  // stage 2. It gets its own copy of that counter, stored inverted so that synthesis does not
-  // merge it with c2, which keeps the fanout of c2 and of this copy small.
-  reg [1:0] c2q_n;
+  // stage 1, where it is read. It gets its own copy of that counter, stored inverted so
+  // that synthesis does not merge it with c1, which keeps the fanout of both small.
+  reg [1:0] c1q_n;
   always @(posedge clk) begin
-    if (!rst_n) c2q_n <= 2'd1;
-    else        c2q_n <= c2q_n - 2'd1;
+    if (!rst_n) c1q_n <= 2'd0;
+    else        c1q_n <= c1q_n - 2'd1;
   end
-  wire [1:0] t2q = ~c2q_n;
+  wire [1:0] t1q = ~c1q_n;
 
   // ------------------------------------------------------------- S0: fetch
   reg [15:0] ir1;
@@ -177,13 +178,14 @@ module pw_core (
 
   // ------------------------------------------------------ S1: register read
   reg [15:0] ir2;
+  reg [15:0] csr_s1;   // the value of the CSR named by the instruction in stage 1
   reg        v2;
-  reg [15:0] opd2, ops2, ram2;
+  reg [15:0] opd2, ops2, csrq2;
   always @(posedge clk) begin
     ir2  <= ir1;
     opd2 <= regs[{t1, ir1[10:8]}];
     ops2 <= regs[{t1, ir1[7:5]}];
-    ram2 <= ram_flat[{daddr[t1] & RAM_MASK, 4'b0000} +: 16];
+    csrq2 <= csr_s1;
     if (!rst_n) v2 <= 1'b0;
     else v2 <= v1;
   end
@@ -201,43 +203,45 @@ module pw_core (
   wire        plvl = imm8[4];
   wire        phit = (pins_s[psel] == plvl);
 
-  reg [15:0] csr_q;
   always @* begin
-    case (csr)
-      CSR_STEPL: csr_q = step[t2q][15:0];
-      CSR_STEPH: csr_q = {8'h0, step[t2q][23:16]};
-      CSR_INIT:  csr_q = init_r[t2q];
-      CSR_TCFG:  csr_q = {8'h0, tcfg[t2q]};
-      CSR_TSTAT: csr_q = {13'h0, pend[t2q], late[t2q], tickp[t2q]};
-      CSR_TID:   csr_q = {14'h0, t2};
-      CSR_MBXI:  csr_q = mbi[t2q];
-      CSR_MBXO:  csr_q = mbo[t2q];
-      CSR_MBXS:  csr_q = {14'h0, mbo_v[t2q], mbi_v[t2q]};
-      CSR_PINS:  csr_q = pins_s;
-      CSR_SMP:   csr_q = smp[t2q];
-      CSR_POUT:  csr_q = pout[t2q];
-      CSR_POE:   csr_q = poe[t2q];
-      CSR_TOUT:  csr_q = sout[t2q];
-      CSR_TOE:   csr_q = soe[t2q];
-      CSR_TXD:   csr_q = txdn[t2q];
-      CSR_TXN:   csr_q = {11'h0, txcn[t2q]};
-      CSR_TXCFG: csr_q = txcfg[t2q];
-      CSR_RXCFG: csr_q = rxcfg[t2q];
-      CSR_RXD:   csr_q = rxd[t2q];
-      CSR_SUS:   csr_q = {3'h0, rxc[t2q], 3'h0, rx_err[t2q], rx_eop[t2q], rx_full[t2q],
-                          nxt_v[t2q], tx_busy[t2q]};
-      CSR_CRCPL: csr_q = crcp[t2q][15:0];
-      CSR_CRCPH: csr_q = crcp[t2q][31:16];
-      CSR_CRCSL: csr_q = crcs[t2q][15:0];
-      CSR_CRCSH: csr_q = crcs[t2q][31:16];
-      CSR_CRCN:  csr_q = {11'h0, crcn[t2q]};
-      CSR_SCFG:  csr_q = {12'h0, scfg[t2q]};
-      CSR_DADDR: csr_q = {9'h0, daddr[t2q] & RAM_MASK};
-      CSR_DATA:  csr_q = ram2;
-      CSR_DATAN: csr_q = ram2;
-      default:   csr_q = 16'h0;
+    case (ir1[4:0])
+      CSR_STEPL: csr_s1 = step[t1q][15:0];
+      CSR_STEPH: csr_s1 = {8'h0, step[t1q][23:16]};
+      CSR_INIT:  csr_s1 = init_r[t1q];
+      CSR_TCFG:  csr_s1 = {8'h0, tcfg[t1q]};
+      CSR_TSTAT: csr_s1 = {13'h0, pend[t1q], late[t1q], tickp[t1q]};
+      CSR_TID:   csr_s1 = {14'h0, t1};
+      CSR_MBXI:  csr_s1 = mbi[t1q];
+      CSR_MBXO:  csr_s1 = mbo[t1q];
+      CSR_MBXS:  csr_s1 = {14'h0, mbo_v[t1q], mbi_v[t1q]};
+      CSR_PINS:  csr_s1 = pins_s;
+      CSR_SMP:   csr_s1 = smp[t1q];
+      CSR_POUT:  csr_s1 = pout[t1q];
+      CSR_POE:   csr_s1 = poe[t1q];
+      CSR_TOUT:  csr_s1 = sout[t1q];
+      CSR_TOE:   csr_s1 = soe[t1q];
+      CSR_TXD:   csr_s1 = txdn[t1q];
+      CSR_TXN:   csr_s1 = {11'h0, txcn[t1q]};
+      CSR_TXCFG: csr_s1 = txcfg[t1q];
+      CSR_RXCFG: csr_s1 = rxcfg[t1q];
+      CSR_RXD:   csr_s1 = rxd[t1q];
+      CSR_SUS:   csr_s1 = {3'h0, rxc[t1q], 3'h0, rx_err[t1q], rx_eop[t1q], rx_full[t1q],
+                          nxt_v[t1q], tx_busy[t1q]};
+      CSR_CRCPL: csr_s1 = crcp[t1q][15:0];
+      CSR_CRCPH: csr_s1 = crcp[t1q][31:16];
+      CSR_CRCN:  csr_s1 = {11'h0, crcn[t1q]};
+      CSR_SCFG:  csr_s1 = {12'h0, scfg[t1q]};
+      CSR_DADDR: csr_s1 = {9'h0, daddr[t1q] & RAM_MASK};
+      CSR_DATA:  csr_s1 = ram_flat[{daddr[t1q][RAM_AW-1:0], 4'b0000} +: 16];
+      CSR_DATAN: csr_s1 = ram_flat[{daddr[t1q][RAM_AW-1:0], 4'b0000} +: 16];
+      default:   csr_s1 = 16'h0;
     endcase
   end
+
+  // CRC state is read in stage 2, because the last piece of a CRCIN is stored just before.
+  wire        crc_rd   = (csr == CSR_CRCSL) | (csr == CSR_CRCSH);
+  wire [15:0] crc_word = (csr == CSR_CRCSL) ? crcs[t2][15:0] : crcs[t2][31:16];
+  wire [15:0] csr_q    = crc_rd ? crc_word : csrq2;
 
   reg [15:0] res;
   reg        we, setf, fval, setlr, halt, csrw;
@@ -458,7 +462,7 @@ module pw_core (
       H_MBXR:  cmd_rdata = mbo[cmd_addr[1:0]];
       H_STAT:  cmd_rdata = {mbo_v, mbi_v, late, run};
       H_RDREG: cmd_rdata = regs[cmd_addr[4:0]];
-      H_RAMR:  cmd_rdata = ram_flat[{cmd_addr[6:0] & RAM_MASK, 4'b0000} +: 16];
+      H_RAMR:  cmd_rdata = ram_flat[{cmd_addr[RAM_AW-1:0], 4'b0000} +: 16];
       H_RDPC:  cmd_rdata = {7'h0, flag[cmd_addr[1:0]], pc[cmd_addr[1:0]]};
       default: cmd_rd = 1'b0;
     endcase

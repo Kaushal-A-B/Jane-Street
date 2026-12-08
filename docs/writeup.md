@@ -61,7 +61,7 @@ What we think is worth looking at is the combination and the details:
   commit) in strict rotation. Each thread issues one instruction every four
   clocks and has one instruction in flight, so there are no hazards and no
   interlocks.
-- 16-bit instructions, 160 words of program memory and 64 words of data memory shared by all threads, eight
+- 16-bit instructions, 160 words of program memory and 32 words of data memory shared by all threads, eight
   16-bit registers and one condition flag per thread. 32 opcodes. The full
   reference is `docs/isa.md`.
 - Timing unit per thread: phase accumulator, step, reload value, and the tick
@@ -103,7 +103,7 @@ All numbers are from the simulation tests. "Words" is the program size.
 | LIN master | 107 | protected identifier parity against the standard's vectors, enhanced and classic checksums with carry, break 13 bit times, header-only frames |
 | NEC infrared remote | 80 | 9 ms burst, 4.5 ms space, all 32 bits with the inverted bytes, closing burst, repeat code |
 | CAN 2.0A transmit | 95 | six frames (data, remote, all-ones and all-zeros payloads) against an independent CRC-15 and stuffing model, the unstuffed 14-bit tail, bit grid exact |
-| HDLC transmit | 84 | seven payloads up to 64 bytes from data memory, FCS equals the CRC-16/X.25 check value for "123456789", flags are not stuffed |
+| HDLC transmit | 84 | seven payloads up to 32 bytes from data memory, FCS equals the CRC-16/X.25 check value for "123456789", flags are not stuffed |
 | SPI flash (device) | 77 | JEDEC ID, status, sequential read, unknown command ignored, command cut short by CS, MISO released while CS is high |
 | I2C temperature sensor (device) | 142 | pointer and registers, config write and read back, read-only registers, repeated START, wrong address not acknowledged, temperature moves after each read |
 
@@ -186,7 +186,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   transmit loop keeps up with a tick every 24 clocks and reports a missed
   deadline at 20. Faster protocols use the serial unit, which needs no
   instructions per bit.
-- Ticks are exact to the system clock. At the 50 MHz clock one clock is 20 ns, so a
+- Ticks are exact to the system clock. At the 62.5 MHz clock one clock is 16 ns, so a
   fractional period has up to that much jitter on a single edge.
 
 ## Verification
@@ -272,7 +272,7 @@ all four pipeline stages and so had a very large fanout. Each stage now has its
 own small thread counter, started at the right offset, which removes that
 fanout.
 
-Result of the final build at 28 ns (commit 3a002e4): the GDS job, the gate-level
+Result of the first version's build at 28 ns (commit 3a002e4): the GDS job, the gate-level
 test and the precheck all pass. There are no setup or hold violations in any of
 the three corners; the worst setup slack is 5.1 ns in the slowest corner and the
 worst hold slack is 0.10 ns in the fastest. Routing finishes with 0 DRC errors,
@@ -280,34 +280,39 @@ Magic DRC and Netgen LVS report no differences, and there are no antenna
 violations. The design has 31,625 standard cells, of which 4,933 are sequential
 (2,560 of them are the program-memory latches), and the standard cells fill
 41% of the core. A build at 32 ns also passes all three checks, so the clock
-has margin; 28 ns is kept because the build is known to pass there.
+has margin; this was the clock until the second version below.
 
-### Second version: faster CRC, bigger memories, 23 ns
+### Second version: faster clock, data memory, CAN and HDLC
 
 The worst setup path of the first version was the CRC step: sixteen shift-and-xor steps
 chained in one clock. A probe at 20 ns failed by 3.1 ns in the slowest corner, and every
 failing endpoint was a CRC state bit. The CRC step is now done in three pieces of at most
 6, 5 and 5 bits, one per clock, by the same shared logic; the next instruction of the same
 thread reads the state exactly when the last piece has been stored. The reset pin goes
-through two flops before it reaches the design.
+through two flops before it reaches the design. The CSR read multiplexer (27 sources) is
+read one pipeline stage earlier and registered, with its own copy of the thread counter, and
+the CRC state is the one value still read in the later stage. After these changes the worst
+path is that multiplexer, and 14 ns misses by 0.06 ns on one endpoint.
 
-The same version adds a 64-word data memory (latches, reached through CSRs with an
-auto-incrementing pointer per thread) and CAN and HDLC bit-stuffing modes. Memory is what
-limits the design here, not logic: with 256 program words and 128 data words the placer
-reached 57% utilisation, Metal3 was 90% full, and detailed routing failed. Every build that
-kept 160 program words with 32 or 64 data words routed, except one 64-word build at 18 ns,
-which failed in detailed routing with the same error on a 47%-utilised die.
+The version adds a 32-word data memory (latches, reached through CSRs with an
+auto-incrementing pointer per thread, written through a falling-edge register so that the
+latch data never changes at the instant its enable closes) and CAN and HDLC bit-stuffing
+modes. Memory is what limits the design: with 256 program words and 128 data words the placer
+reached 57% utilisation, Metal3 was 90% full, and detailed routing failed; 256 and 64 failed
+the same way. With 160 program words and 64 data words the design routes and closes at 20 ns
+(+1.3 ns) and 23 ns (+3.8 ns), but at 16 ns it misses by 2.2 ns, which is why the final design
+has 32 data words.
 
-Result of the 20 ns build of this version (branch `c64-20`, the clock of this repository): the
-GDS job, the gate-level test, the precheck, the viewer and the 40 RTL tests all pass. Worst
-setup slack is +1.3 ns in the slowest corner, worst hold slack +0.09 ns in the fastest. There
-are 38,574 standard cells, 6,109 of them sequential, filling 50% of the core, and 0 DRC, LVS or
-antenna violations. The same design also passes at 23 ns with +3.8 ns of slack.
+Result of the 16 ns build of this version (commit 9d8a622): the GDS job, the gate-level test,
+the precheck, the viewer, the docs build and the 40 RTL tests all pass. Worst setup slack is
++2.56 ns in the slowest corner (1.08 V, 125 C), +7.4 ns in the fastest and +7.1 ns in the
+typical one; worst hold slack is +0.10 ns in the fastest. There are 36,260 standard cells, 5,591
+of them sequential, filling 47% of the core, with 0 DRC, LVS or antenna violations.
 
 ## Limits
 
-- No data RAM. Protocol data comes from the program or through the mailbox, so
-  a long frame at line rate has to be generated by the firmware.
+- The data memory is 32 words, so a long frame at line rate has to be generated by the
+  firmware or fit in 64 bytes.
 - I2C runs in standard mode (100 kHz). Fast mode needs tighter firmware.
 - Ethernet is transmit only, without link pulses or idle pulses, and with no
   analog front end. The pins are logic level.

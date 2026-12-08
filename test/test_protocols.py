@@ -2,11 +2,15 @@
 Each one is firmware only."""
 
 import os
+import re
 
 import cocotb
 from cocotb.triggers import ClockCycles, RisingEdge
 
 from pwtb import Pw, step_defs, load_source  # sets up sys.path
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "pw_core.v")) as f:
+    RAM_WORDS = int(re.search(r"localparam RAM_WORDS = (\d+);", f.read()).group(1))
 
 GL = os.environ.get("GATES") == "yes"
 skip_gl = {"skip": GL}
@@ -981,7 +985,7 @@ async def test_hdlc_frames(dut):
     import random
     rnd = random.Random(11)
     payloads = [list(b"123456789"), [0x7E] * 4, [0xFF] * 10, [0x00], [0x7D, 0x7E, 0x7F, 0xFC, 0xF8],
-                [rnd.getrandbits(8) for _ in range(40)], [rnd.getrandbits(8) for _ in range(64)]]
+                [rnd.getrandbits(8) for _ in range(min(40, RAM_WORDS))], [rnd.getrandbits(8) for _ in range(RAM_WORDS)]]
     for payload in payloads:
         mark = len(pw.log)
         for i, byte in enumerate(payload):
