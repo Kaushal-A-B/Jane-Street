@@ -189,7 +189,7 @@ values it lists, and the assumptions below.
 
 ## How it was validated
 
-- `test/test_pwcheck.py`: 44 pure Python tests (about 5 s): bounds and verdicts on small programs
+- `test/test_pwcheck.py` (`cd test && make unit`): 44 pure Python tests (about 5 s): bounds and verdicts on small programs
   (loops, counted loops, branches, call/ret, `wpin`, `halt`, stop/start of the clock, `INIT`,
   declarations and the STEP rounding), hazards, the command line and `pwasm --check`, mutations of
   the bundled firmware that must change the verdict (an added instruction, a removed `sync`, a clock
