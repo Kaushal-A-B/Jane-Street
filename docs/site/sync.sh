@@ -12,3 +12,5 @@ if [ -f "$root/tools/pwsim.py" ]; then              # full-chip model, when it e
   cp "$root/tools/pwsim.py" "$here/py/pwsim.py"
 fi
 echo "synced from $root"
+# waves/ws2812.svg, waves/jtag_master.svg and waves/onewire_master.svg are not in docs/waves: they were rendered
+# with tools/waves.py from RTL dumps of the current design and live only here; cp above leaves them alone.
