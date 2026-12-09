@@ -83,5 +83,6 @@
       121
     ]
   ],
-  "DRT_OPT_ITERS": 20
+  "DRT_OPT_ITERS": 20,
+  "RUN_IRDROP_REPORT": false
 }
