@@ -69,9 +69,9 @@ module pw_core (
   end
 
   // ------------------------------------------------------------------ state
-  localparam IMEM_WORDS = 256;         // program memory: one SRAM macro, 256 x 16
-  localparam RAM_WORDS = 1024;         // data memory: one SRAM macro, 1024 x 16
-  localparam RAM_AW = 10;
+  localparam IMEM_WORDS = 160;         // program memory: latch array, 160 x 16
+  localparam RAM_WORDS = 256;          // data memory: one SRAM macro, 256 x 16
+  localparam RAM_AW = 8;
   reg [RAM_AW-1:0] daddr [0:3];        // data pointer of each thread
   wire        d_repl1;                 // a host access takes the data port from a thread's data access
   wire [15:0] dram_q;                  // data memory output, one clock after the access
@@ -407,7 +407,7 @@ module pw_core (
     else v1 <= run[t0] & ~iw_d;
   end
 
-  // Data memory (SRAM macro, 1024 words). A data access of a thread is issued in stage 1,
+  // Data memory (SRAM macro, 256 words). A data access of a thread is issued in stage 1,
   // where the instruction, the pointer and (for a write) the register are all at hand, and
   // a read is answered in stage 2. Stage 1 holds one instruction per clock, so the threads
   // never collide. A host access (RAMW, RAMR) takes the port for a clock: a thread data
@@ -439,7 +439,7 @@ module pw_core (
   end
   assign cmd_rdl = hr_rd3;
 
-  wire [RAM_AW-1:0] d_addr = hr_go ? {hpage, cmd_addr} : daddr[t1];
+  wire [RAM_AW-1:0] d_addr = hr_go ? cmd_addr[RAM_AW-1:0] : daddr[t1];
   wire d_we = hr_go ? hr_we : d_wr1;
   wire d_en = hr_go | d_op1;
   pw_dram #(.WORDS(RAM_WORDS)) dram (

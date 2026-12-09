@@ -51,37 +51,9 @@
         ]
       },
       "instances": {
-        "core.imem.sram": {
-          "location": [
-            3.36,
-            3.78
-          ],
-          "orientation": "FS"
-        }
-      }
-    },
-    "RM_IHPSG13_1P_1024x16_c2_bm_bist": {
-      "gds": [
-        "pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_1024x16_c2_bm_bist.gds"
-      ],
-      "lef": [
-        "pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_1024x16_c2_bm_bist.lef"
-      ],
-      "lib": {
-        "*_typ_*": [
-          "pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x16_c2_bm_bist_typ_1p20V_25C.lib"
-        ],
-        "*_fast_*": [
-          "pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x16_c2_bm_bist_fast_1p32V_m55C.lib"
-        ],
-        "*_slow_*": [
-          "pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x16_c2_bm_bist_slow_1p08V_125C.lib"
-        ]
-      },
-      "instances": {
         "core.dram.sram": {
           "location": [
-            250.64,
+            3.36,
             3.78
           ],
           "orientation": "FS"
@@ -90,8 +62,6 @@
     }
   },
   "PDN_MACRO_CONNECTIONS": [
-    "core.imem.sram VPWR VGND VDD! VSS!",
-    "core.imem.sram VPWR VGND VDDARRAY! VSS!",
     "core.dram.sram VPWR VGND VDD! VSS!",
     "core.dram.sram VPWR VGND VDDARRAY! VSS!"
   ],
@@ -103,5 +73,15 @@
   "FP_PDN_VPITCH": 44.96,
   "FP_PDN_VWIDTH": 2.1,
   "FP_PDN_VSPACING": 3.52,
-  "FP_PDN_VOFFSET": 6.15
+  "FP_PDN_VOFFSET": 6.15,
+  "ROUTING_OBSTRUCTIONS": [
+    [
+      "Metal4",
+      5.36,
+      5,
+      238.16,
+      121
+    ]
+  ],
+  "DRT_OPT_ITERS": 20
 }
