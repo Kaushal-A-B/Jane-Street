@@ -103,5 +103,22 @@
   "FP_PDN_VPITCH": 44.96,
   "FP_PDN_VWIDTH": 2.1,
   "FP_PDN_VSPACING": 3.52,
-  "FP_PDN_VOFFSET": 6.15
+  "FP_PDN_VOFFSET": 6.15,
+  "ROUTING_OBSTRUCTIONS": [
+    [
+      "Metal4",
+      758,
+      5,
+      992,
+      121
+    ],
+    [
+      "Metal4",
+      1005,
+      5,
+      1239,
+      339
+    ]
+  ],
+  "DRT_OPT_ITERS": 40
 }
