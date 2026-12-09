@@ -1,6 +1,6 @@
 {
   "//": "Pinwheel: 66.7 MHz clock, two IHP SRAM macros (program 256x16, data 1024x16). Macro integration follows Tiny Tapeout's ttihp-cmos5l-sram-example.",
-  "PL_TARGET_DENSITY_PCT": 60,
+  "PL_TARGET_DENSITY_PCT": 45,
   "EXTRA_EXCLUDED_CELLS": [
     "sg13cmos5l_IOPad*"
   ],
@@ -53,7 +53,7 @@
       "instances": {
         "core.dram.sram": {
           "location": [
-            3.36,
+            857.6,
             3.78
           ],
           "orientation": "FS"
@@ -77,9 +77,9 @@
   "ROUTING_OBSTRUCTIONS": [
     [
       "Metal4",
-      5.36,
+      859.6,
       5,
-      238.16,
+      1092.4,
       121
     ]
   ],
