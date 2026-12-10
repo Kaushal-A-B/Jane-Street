@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="118" viewBox="0 0 940 118" font-family="Helvetica,Arial,sans-serif" font-size="12">
+<rect width="940" height="118" fill="#ffffff"/>
+<text x="10" y="20" font-size="14" font-weight="bold" fill="#1a1a1a">CAN frame ID 0x123, data DE AD BE: bit stuffing and CRC-15 by hardware</text>
+<line x1="130.0" y1="38" x2="130.0" y2="78" stroke="#e3e3e3"/>
+<text x="130.0" y="94" text-anchor="middle" fill="#555">0</text>
+<line x1="367.7" y1="38" x2="367.7" y2="78" stroke="#e3e3e3"/>
+<text x="367.7" y="94" text-anchor="middle" fill="#555">50</text>
+<line x1="605.4" y1="38" x2="605.4" y2="78" stroke="#e3e3e3"/>
+<text x="605.4" y="94" text-anchor="middle" fill="#555">100</text>
+<line x1="843.1" y1="38" x2="843.1" y2="78" stroke="#e3e3e3"/>
+<text x="843.1" y="94" text-anchor="middle" fill="#555">150</text>
+<text x="920" y="110" text-anchor="end" fill="#555">us at 35 MHz</text>
+<text x="10" y="110" fill="#555">500 kbit/s, 14-bit tail is not stuffed</text>
+<text x="122" y="64.0" text-anchor="end" fill="#1a1a1a">CAN_TX (P0)</text>
+<polyline points="130.0,50 132.7,50 132.7,70 162.1,70 162.1,50 171.8,50 171.8,70 191.4,70 191.4,50 201.2,50 201.2,70 230.5,70 230.5,50 250.1,50 250.1,70 299.0,70 299.0,50 347.9,50 347.9,70 367.4,70 367.4,50 406.6,50 406.6,70 416.3,70 416.3,50 426.1,50 426.1,70 435.9,70 435.9,50 445.7,50 445.7,70 455.5,70 455.5,50 475.0,50 475.0,70 484.8,70 484.8,50 504.4,50 504.4,70 514.1,70 514.1,50 563.0,50 563.0,70 582.6,70 582.6,50 631.5,50 631.5,70 651.1,70 651.1,50 680.4,50 680.4,70 719.5,70 719.5,50 729.3,50 729.3,70 739.1,70 739.1,50 920,50" fill="none" stroke="#0b6bcb" stroke-width="1.6"/>
+</svg>

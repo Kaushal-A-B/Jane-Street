@@ -1,0 +1,104 @@
+; USB low-speed transmitter. D+ = P8, D- = P9.
+; The serial unit does NRZI, bit stuffing and the differential pins; this
+; program only feeds it 16-bit chunks and computes the CRCs with the CRC unit.
+; On every mailbox word it sends a SETUP token and then a DATA0 packet.
+; Defs: STEP_LO, STEP_HI (tick = one bit time, 1.5 Mbit/s)
+
+.equ TXCFG_USB, 1 | 4 | 8 | (8 << 4) | (9 << 8) | (1 << 14)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, TXCFG_USB
+        csrw r0, TXCFG          ; NRZI, stuffing, differential, drive D+/D-
+        ldi  r2, 16
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r0, MBXI
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+
+        ; SETUP token, address 0x15, endpoint 0xE, CRC5
+        li   r1, 0x2D80         ; SYNC, then PID byte
+        call put
+        li   r0, 0x14
+        csrw r0, CRCPL
+        ldi  r0, 0
+        csrw r0, CRCPH
+        ldi  r0, 0x1F
+        csrw r0, CRCSL
+        ldi  r0, 0
+        csrw r0, CRCSH
+        ldi  r0, 11
+        csrw r0, CRCN
+        li   r6, 0x715          ; address | endpoint << 7
+        csrw r6, CRCIN
+        csrr r0, CRCSL
+        xori r0, 0x1F
+        shli r0, 11
+        or   r6, r0
+        mov  r1, r6
+        call put
+        call eop
+
+        ; DATA0 packet, 8 byte payload, CRC16
+        li   r0, 0xA001
+        csrw r0, CRCPL
+        li   r0, 0xFFFF
+        csrw r0, CRCSL
+        ldi  r0, 0
+        csrw r0, CRCSH
+        ldi  r0, 16
+        csrw r0, CRCN
+        li   r1, 0xC380         ; SYNC, DATA0 PID byte
+        call put
+        li   r1, 0x06FF         ; payload: FF 06 FF 7F 00 FF 12 00
+        csrw r1, CRCIN
+        call put
+        li   r1, 0x7FFF
+        csrw r1, CRCIN
+        call put
+        li   r1, 0xFF00
+        csrw r1, CRCIN
+        call put
+        li   r1, 0x0012
+        csrw r1, CRCIN
+        call put
+        csrr r1, CRCSL
+        li   r3, 0xFFFF
+        xor  r1, r3             ; transmitted CRC16 is the complement
+        call put
+        call eop
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+; queue r1 as a chunk of r2 bits once the transmit queue has room
+put:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   put
+        csrw r1, TXD
+        csrw r2, TXN
+        ret
+
+; end of packet: wait for the last bit, then SE0 for two bit times, then J
+eop:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   eop
+        ldi  r0, 0
+        csrw r0, TOUT           ; SE0
+        sync
+        sync
+        li   r0, 0x200
+        csrw r0, TOUT           ; J
+        sync
+        ldi  r0, 0
+        csrw r0, POE            ; release the bus
+        ret

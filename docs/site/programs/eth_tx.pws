@@ -1,0 +1,85 @@
+; 10BASE-T style frame transmitter: Manchester coding, IEEE 802.3 polarity
+; (1 = low to high), differential TX+ = P0, TX- = P1. One tick is a half bit.
+; On every mailbox word it sends the preamble, the start frame delimiter, a
+; 60 byte frame and the CRC-32 frame check sequence.
+; Defs: STEP_LO, STEP_HI
+
+.equ TXCFG_ETH, 2 | 8 | (0 << 4) | (1 << 8)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, TXCFG_ETH
+        csrw r0, TXCFG
+        li   r0, 0x8320         ; CRC-32 polynomial 0xEDB88320, reflected
+        csrw r0, CRCPL
+        li   r0, 0xEDB8
+        csrw r0, CRCPH
+        ldi  r2, 16
+        li   r4, 0xFFFF
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r0, MBXI
+        csrw r4, CRCSL          ; CRC state starts at all ones
+        csrw r4, CRCSH
+        ldi  r0, 16
+        csrw r0, CRCN
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+
+        li   r1, 0x5555         ; preamble, not covered by the CRC
+        call put
+        call put
+        call put
+        li   r1, 0xD555         ; last preamble byte, then the SFD
+        call put
+
+        li   r1, 0xFFFF         ; destination ff:ff:ff:ff:ff:ff
+        call putc
+        call putc
+        call putc
+        li   r1, 0x0002         ; source 02:00:00:00:00:01
+        call putc
+        li   r1, 0x0000
+        call putc
+        li   r1, 0x0100
+        call putc
+        li   r1, 0xB588         ; type 0x88B5
+        call putc
+        li   r3, 0x0100         ; payload 00 01 02 03 ...
+        li   r5, 0x0202
+        ldi  r6, 23
+payload:
+        mov  r1, r3
+        call putc
+        add  r3, r5
+        djnz r6, payload
+
+        csrr r1, CRCSL          ; frame check sequence, complemented CRC
+        xor  r1, r4
+        call put
+        csrr r1, CRCSH
+        xor  r1, r4
+        call put
+drain:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   drain
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+putc:
+        csrw r1, CRCIN
+put:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   put
+        csrw r1, TXD
+        csrw r2, TXN
+        ret

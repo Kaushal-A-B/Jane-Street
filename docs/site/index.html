@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinwheel: a protocol processor ASIC</title>
+<meta name="description" content="Pinwheel is a four-thread barrel processor whose pin I/O is timed by hardware. Software decides what a pin does, hardware decides when.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 16V3a8 8 0 0 1 8 8z' fill='%230b6bcb'/%3E%3Cpath d='M16 16h13a8 8 0 0 1-8 8z' fill='%23d9480f'/%3E%3Cpath d='M16 16v13a8 8 0 0 1-8-8z' fill='%232b8a3e'/%3E%3Cpath d='M16 16H3a8 8 0 0 1 8-8z' fill='%239c36b5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/theme.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Pinwheel home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 16V3a8 8 0 0 1 8 8z" fill="var(--t0)"/><path d="M16 16h13a8 8 0 0 1-8 8z" fill="var(--t1)"/><path d="M16 16v13a8 8 0 0 1-8-8z" fill="var(--t2)"/><path d="M16 16H3a8 8 0 0 1 8-8z" fill="var(--t3)"/></svg>
+      <span class="keep">Pinwheel</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#idea">Idea</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#gallery">Protocols</a>
+      <a href="#verification">Verification</a>
+      <a href="playground.html">Playground</a>
+      <a href="https://github.com/Kaushal-A-B/Jane-Street">Source</a>
+      <button class="icon-btn" id="theme-toggle" type="button" title="Toggle light and dark theme" aria-label="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ============================================================ hero -->
+<section class="hero">
+  <div class="wrap grid">
+    <div>
+      <div class="eyebrow">Jane Street protocol-emulator ASIC competition</div>
+      <h1>Pinwheel</h1>
+      <p class="lede">A four-thread barrel processor whose pin I/O is timed by hardware.
+        <strong>Software decides what a pin does, hardware decides when.</strong>
+        UART, SPI and I2C run as firmware, all at once, one per thread.</p>
+      <div class="cta">
+        <a class="btn primary" href="playground.html">Open the assembly playground</a>
+        <a class="btn" href="#gallery">Browse 22 protocols</a>
+        <a class="btn" href="https://github.com/Kaushal-A-B/Jane-Street/blob/main/docs/writeup.md">Read the writeup</a>
+      </div>
+      <p class="byline">Kaushal Aditya Bhooshan and Divyaansh Dhingra, IIT Dharwad.
+        Tiny Tapeout IHP, 8x4 tiles, <a href="https://github.com/Kaushal-A-B/Jane-Street">source on GitHub</a>.</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 360 268" role="img" aria-label="Four threads sharing one pipeline">
+        <g transform="translate(95 106)">
+          <path d="M0 0V-92a58 58 0 0 1 58 58z" fill="var(--t0)"/>
+          <path d="M0 0H92a58 58 0 0 1-58 58z" fill="var(--t1)"/>
+          <path d="M0 0V92a58 58 0 0 1-58-58z" fill="var(--t2)"/>
+          <path d="M0 0H-92a58 58 0 0 1 58-58z" fill="var(--t3)"/>
+          <circle r="9" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+          <g class="tokt" font-size="12" text-anchor="middle">
+            <text x="30" y="-40" fill="#fff" font-weight="700" font-family="var(--sans)">T0</text>
+            <text x="40" y="44" fill="#fff" font-weight="700" font-family="var(--sans)">T1</text>
+            <text x="-30" y="48" fill="#fff" font-weight="700" font-family="var(--sans)">T2</text>
+            <text x="-42" y="-34" fill="#fff" font-weight="700" font-family="var(--sans)">T3</text>
+          </g>
+        </g>
+        <g font-family="var(--mono)" font-size="12">
+          <text x="212" y="64" fill="var(--muted)">one pipeline</text>
+          <text x="212" y="84" fill="var(--ink)" font-weight="700">4 threads</text>
+          <text x="212" y="104" fill="var(--muted)">1 instruction</text>
+          <text x="212" y="122" fill="var(--muted)">per thread</text>
+          <text x="212" y="140" fill="var(--muted)">every 4 clocks</text>
+        </g>
+        <g fill="none" stroke="var(--wave-hi)" stroke-width="2.2">
+          <polyline points="20,256 70,256 70,238 130,238 130,256 160,256 160,238 190,238 190,256 250,256 250,238 280,238 280,256 340,256"/>
+        </g>
+        <text x="20" y="226" font-size="10.5" font-family="var(--mono)" fill="var(--muted)">edges land on the bit clock</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ numbers -->
+<section class="block" id="numbers" aria-labelledby="num-h">
+  <div class="wrap">
+    <h2 id="num-h">The design in numbers</h2>
+    <p class="kicker">All figures are from the project writeup, for the build of this repository.</p>
+    <div class="stats">
+      <div class="stat"><div class="n">66.7<small>MHz</small></div><div class="l">Clock, 15 ns</div><div class="d">Worst setup slack +1.63 ns in the slowest corner (1.08 V, 125 C)</div></div>
+      <div class="stat"><div class="n">8x4<small>tiles</small></div><div class="l">Tiny Tapeout IHP</div><div class="d">36,251 standard cells filling 47% of the core</div></div>
+      <div class="stat"><div class="n">22</div><div class="l">Firmware programs</div><div class="d">Buses, industrial and hobby protocols, and two device emulations</div></div>
+      <div class="stat"><div class="n">40</div><div class="l">RTL tests</div><div class="d">cocotb, including a lockstep run of random programs against a Python model</div></div>
+      <div class="stat"><div class="n">5</div><div class="l">Formal property groups</div><div class="d">Proved for every program by k-induction; 3 of 3 injected faults caught</div></div>
+      <div class="stat"><div class="n">6</div><div class="l">Gate-level tests pass</div><div class="d">On the final netlist, in the Tiny Tapeout flow and locally</div></div>
+      <div class="stat"><div class="n">0</div><div class="l">DRC, LVS, antenna violations</div><div class="d">Magic DRC and Netgen LVS report no differences</div></div>
+      <div class="stat"><div class="n">4</div><div class="l">Threads, 32 opcodes</div><div class="d">160 program words and 32 data words, 16-bit instructions</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ idea -->
+<section class="block" id="idea" aria-labelledby="idea-h">
+  <div class="wrap">
+    <h2 id="idea-h">Software decides what, hardware decides when</h2>
+    <p class="kicker">A thread queues a pin value and it appears on the next tick of that thread's own bit clock, to the clock,
+      however long the instructions around it took and whatever the other threads are doing. Inputs are sampled on the same ticks.</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 820 250" role="img" aria-labelledby="ww-t ww-d" style="width:100%;height:auto;display:block">
+        <title id="ww-t">Timed writes</title>
+        <desc id="ww-d">Instructions finish at irregular times, but each queued pin value appears exactly on the next tick of the bit clock.</desc>
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow-head"/></marker></defs>
+        <text class="s" x="8" y="22">instructions (variable time)</text>
+        <g>
+          <rect class="box hl" x="70" y="30" width="72" height="30" rx="5"/><text class="m" x="106" y="49" text-anchor="middle">TOUT = 0</text>
+          <rect class="box" x="146" y="30" width="26" height="30" rx="5"/>
+          <rect class="box hl" x="214" y="30" width="72" height="30" rx="5"/><text class="m" x="250" y="49" text-anchor="middle">TOUT = 1</text>
+          <rect class="box" x="290" y="30" width="50" height="30" rx="5"/><rect class="box" x="344" y="30" width="16" height="30" rx="5"/>
+          <rect class="box hl" x="372" y="30" width="72" height="30" rx="5"/><text class="m" x="408" y="49" text-anchor="middle">TOUT = 1</text>
+          <rect class="box" x="448" y="30" width="52" height="30" rx="5"/>
+          <rect class="box hl" x="508" y="30" width="72" height="30" rx="5"/><text class="m" x="544" y="49" text-anchor="middle">TOUT = 0</text>
+          <rect class="box" x="584" y="30" width="36" height="30" rx="5"/>
+          <rect class="box hl" x="660" y="30" width="72" height="30" rx="5"/><text class="m" x="696" y="49" text-anchor="middle">TOUT = 1</text>
+        </g>
+        <text class="s" x="8" y="96">bit-clock ticks (fixed grid)</text>
+        <g stroke="var(--t1)" stroke-width="1.6" stroke-dasharray="4 3">
+          <line x1="160" y1="104" x2="160" y2="214"/><line x1="310" y1="104" x2="310" y2="214"/>
+          <line x1="460" y1="104" x2="460" y2="214"/><line x1="610" y1="104" x2="610" y2="214"/><line x1="760" y1="104" x2="760" y2="214"/>
+        </g>
+        <g fill="var(--t1)"><circle cx="160" cy="108" r="4"/><circle cx="310" cy="108" r="4"/><circle cx="460" cy="108" r="4"/><circle cx="610" cy="108" r="4"/><circle cx="760" cy="108" r="4"/></g>
+        <g class="conn" marker-end="url(#ah)">
+          <path d="M106 62 V84 H152" /><path d="M250 62 V84 H302" /><path d="M408 62 V84 H452" /><path d="M544 62 V84 H602" /><path d="M696 62 V84 H752" />
+        </g>
+        <text class="s" x="8" y="152">pin P0</text>
+        <polyline points="30,168 160,168 160,196 310,196 310,168 610,168 610,196 760,196 760,168 800,168" fill="none" stroke="var(--wave-hi)" stroke-width="2.4"/>
+        <text class="s" x="8" y="238">The value is queued when the instruction runs; the pin changes only on the next tick, so edges are as regular as the clock.</text>
+      </svg>
+    </div>
+
+    <div class="cols" style="margin-top:16px">
+      <div class="card"><h3>Timed writes</h3><p><code>csrw rN, TOUT</code> queues a pin value. It appears exactly on the next tick. The program only has to finish before that tick.</p></div>
+      <div class="card"><h3>Timed samples</h3><p>On every tick the input pins are latched into <code>SMP</code>. The program reads the value after <code>sync</code>, and it is the value at the tick edge.</p></div>
+      <div class="card"><h3>Hard resync</h3><p>A chosen pin edge reloads the bit clock, so a UART receiver needs one <code>sync</code> to land in the middle of the start bit. The same mechanism recovers the clock for USB.</p></div>
+      <div class="card"><h3>Any bit rate</h3><p>Each thread's bit clock is a 24-bit phase accumulator, so the tick period can be any ratio of the system clock. A tick every 433.33 clocks is as natural as one every 64.</p></div>
+    </div>
+
+    <div class="cols" style="margin-top:16px">
+      <div>
+        <h3>The whole UART transmit loop</h3>
+        <pre class="code" aria-label="UART transmit inner loop"><span class="tk-l">bit:</span>
+        <span class="tk-o">mov</span>  <span class="tk-r">r6</span>, <span class="tk-r">r3</span>
+        <span class="tk-o">andi</span> <span class="tk-r">r6</span>, <span class="tk-n">1</span>
+        <span class="tk-o">csrw</span> <span class="tk-r">r6</span>, <span class="tk-s">TOUT</span>      <span class="tk-c">; the new level shows up on the next tick</span>
+        <span class="tk-o">shri</span> <span class="tk-r">r3</span>, <span class="tk-n">1</span>
+        <span class="tk-o">sync</span>               <span class="tk-c">; that tick has happened</span>
+        <span class="tk-o">djnz</span> <span class="tk-r">r5</span>, bit</pre>
+        <p class="small muted" style="margin-top:8px">Six instructions per bit. It keeps up with a tick every 24 clocks and reports a missed deadline at 20.
+          <a href="playground.html?prog=uart_tx">Open it in the playground</a>.</p>
+      </div>
+      <div>
+        <h3>Four threads, one pipeline</h3>
+        <div class="figure" style="padding:10px 12px">
+          <div class="barrel" id="barrel" aria-live="off">
+            <div class="stage"><b>Fetch</b><span class="token t0" data-s="0">T0</span></div>
+            <div class="stage"><b>Register read</b><span class="token t3" data-s="1">T3</span></div>
+            <div class="stage"><b>Execute</b><span class="token t2" data-s="2">T2</span></div>
+            <div class="stage"><b>Commit</b><span class="token t1" data-s="3">T1</span></div>
+          </div>
+          <div class="barrel-ctl">
+            <button class="btn sm" id="bar-step" type="button">Step one clock</button>
+            <button class="btn sm" id="bar-play" type="button" aria-pressed="false">Play</button>
+            <span class="clk" id="bar-clk">clock 0</span>
+          </div>
+          <p class="figcap">Threads take strict turns, so each has one instruction in flight: no hazards, no interlocks, and a thread's timing never depends on its neighbours.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ architecture -->
+<section class="block" id="architecture" aria-labelledby="arch-h">
+  <div class="wrap">
+    <h2 id="arch-h">Architecture</h2>
+    <p class="kicker">One four-stage pipeline shared by four threads. Each thread owns a ticker, a pin engine and a serial unit; the CRC unit is shared.
+      The host microcontroller loads programs and moves data over a four-wire SPI link.</p>
+    <div class="figure">
+      <div class="scroll-x">
+<svg viewBox="0 0 1120 700" role="img" aria-labelledby="ar-t ar-d">
+  <title id="ar-t">Pinwheel block diagram</title>
+  <desc id="ar-d">A host microcontroller talks over SPI to the host link. The host link writes program and data memory and controls threads, mailboxes and pin ownership. A four-stage barrel pipeline fetches from program memory and reaches per-thread tickers, pin engines and serial units, and a shared CRC unit, over the CSR bus. Pin engines and serial units drive the pins through the ownership table.</desc>
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow-head"/></marker>
+  </defs>
+
+  <!-- host -->
+  <rect class="box" x="20" y="20" width="170" height="56" rx="8"/>
+  <text class="t" x="105" y="44" text-anchor="middle">Host microcontroller</text>
+  <text class="s" x="105" y="62" text-anchor="middle">RP2040 on the demo board</text>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M105 76V118"/>
+  <text class="m" x="113" y="100">SCK MOSI CS_N / MISO</text>
+
+  <rect class="box hl" x="20" y="120" width="170" height="400" rx="8"/>
+  <text class="t" x="105" y="144" text-anchor="middle">Host link</text>
+  <text class="s" x="105" y="160" text-anchor="middle">SPI slave, mode 0, 32-bit frames</text>
+  <text class="m" x="34" y="190">WRI    program word</text>
+  <text class="m" x="34" y="372">RAMW RAMR  data word</text>
+  <text class="m" x="34" y="436">RUN PCRST SETPC STAT</text>
+  <text class="m" x="34" y="454">RDREG RDPC CLRLATE</text>
+  <text class="m" x="34" y="472">MBXW MBXR  mailboxes</text>
+  <text class="m" x="34" y="506">PINOWN  pin ownership</text>
+
+  <!-- program memory -->
+  <rect class="box" x="250" y="20" width="250" height="62" rx="8"/>
+  <text class="t" x="375" y="46" text-anchor="middle">Program memory</text>
+  <text class="s" x="375" y="64" text-anchor="middle">160 x 16-bit words, latches, shared</text>
+  <path class="conn" marker-end="url(#a1)" d="M190 190H222V51H250"/>
+  <path class="conn" marker-end="url(#a1)" d="M300 82V150"/>
+  <text class="m" x="308" y="112">instruction</text>
+
+  <!-- barrel pipeline -->
+  <rect class="group" x="236" y="130" width="470" height="150" rx="10"/>
+  <text class="t" x="546" y="124">Barrel pipeline</text>
+  <g>
+    <rect class="box pipe" x="250" y="150" width="100" height="56" rx="7"/><text class="t" x="300" y="174" text-anchor="middle">Fetch</text><text class="s" x="300" y="192" text-anchor="middle">PC to memory</text>
+    <rect class="box pipe" x="364" y="150" width="100" height="56" rx="7"/><text class="t" x="414" y="174" text-anchor="middle">Reg read</text><text class="s" x="414" y="192" text-anchor="middle">8 regs per thread</text>
+    <rect class="box pipe" x="478" y="150" width="100" height="56" rx="7"/><text class="t" x="528" y="174" text-anchor="middle">Execute</text><text class="s" x="528" y="192" text-anchor="middle">ALU, CSRs</text>
+    <rect class="box pipe" x="592" y="150" width="100" height="56" rx="7"/><text class="t" x="642" y="174" text-anchor="middle">Commit</text><text class="s" x="642" y="192" text-anchor="middle">write back, PC</text>
+    <path class="conn" marker-end="url(#a1)" d="M350 178H364"/><path class="conn" marker-end="url(#a1)" d="M464 178H478"/><path class="conn" marker-end="url(#a1)" d="M578 178H592"/>
+    <circle class="tok0" cx="300" cy="226" r="11"/><text class="tokt" x="300" y="230">T0</text>
+    <circle class="tok3" cx="414" cy="226" r="11"/><text class="tokt" x="414" y="230">T3</text>
+    <circle class="tok2" cx="528" cy="226" r="11"/><text class="tokt" x="528" y="230">T2</text>
+    <circle class="tok1" cx="642" cy="226" r="11"/><text class="tokt" x="642" y="230">T1</text>
+    <path class="conn" marker-end="url(#a1)" d="M642 242V258H300V242" />
+    <text class="s" x="471" y="274" text-anchor="middle">threads rotate one stage every clock</text>
+  </g>
+  <text class="s" x="250" y="302">Per thread: 8 x 16-bit registers, 8-bit PC, link register, flag F.</text>
+  <text class="s" x="250" y="318">One instruction in flight per thread, so no hazards.</text>
+
+  <!-- data memory -->
+  <rect class="box" x="478" y="340" width="214" height="56" rx="8"/>
+  <text class="t" x="585" y="364" text-anchor="middle">Data memory</text>
+  <text class="s" x="585" y="382" text-anchor="middle">32 x 16-bit words, latches</text>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M528 206V340"/>
+  <text class="m" x="536" y="332">DATA</text>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M190 368H478"/>
+
+  <!-- run control + mailboxes -->
+  <rect class="box" x="250" y="420" width="250" height="66" rx="8"/>
+  <text class="t" x="375" y="444" text-anchor="middle">Run control and mailboxes</text>
+  <text class="s" x="375" y="462" text-anchor="middle">run, set PC, late flags, mailbox pair per thread</text>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M190 453H250"/>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M500 453H726"/>
+  <text class="m" x="520" y="447">MBXI MBXO MBXS</text>
+
+  <!-- CSR bus -->
+  <path class="conn bus" d="M726 96V490"/>
+  <text class="m" x="738" y="92">CSR bus (csrr / csrw)</text>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M528 150V108H726" />
+
+  <!-- per-thread units -->
+  <rect class="group" x="750" y="100" width="290" height="270" rx="10"/>
+  <text class="t" x="764" y="120">Per thread (x4)</text>
+  <rect class="box hl" x="764" y="130" width="262" height="64" rx="7"/>
+  <text class="t" x="776" y="152">Ticker</text><text class="s" x="776" y="170">24-bit phase accumulator, STEP, INIT</text><text class="s" x="776" y="185">carry = tick; a pin edge can resync it</text>
+  <rect class="box hl" x="764" y="204" width="262" height="64" rx="7"/>
+  <text class="t" x="776" y="226">Pin engine</text><text class="s" x="776" y="244">timed TOUT and TOE, SMP sampled on tick</text><text class="s" x="776" y="259">tpin, wpin, missed-deadline flag</text>
+  <rect class="box hl" x="764" y="278" width="262" height="80" rx="7"/>
+  <text class="t" x="776" y="300">Serial unit</text><text class="s" x="776" y="318">TX shifter and queue, 16-bit RX</text><text class="s" x="776" y="333">NRZI, stuffing, Manchester,</text><text class="s" x="776" y="347">differential pairs, end of packet</text>
+  <path class="conn tick" marker-end="url(#a1)" d="M1008 194V204"/>
+  <path class="conn tick" marker-end="url(#a1)" d="M990 268V278"/>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M726 162H764"/>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M726 236H764"/>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M726 318H764"/>
+
+  <rect class="box" x="764" y="392" width="262" height="56" rx="8"/>
+  <text class="t" x="776" y="414">CRC unit (shared)</text><text class="s" x="776" y="430">reflected, up to 32 bits wide</text><text class="s" x="776" y="442">CRC-5, CRC-16, CRC-32: one datapath</text>
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M726 420H764"/>
+
+  <!-- pin mux -->
+  <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M1070 232V520"/>
+  <path class="conn" d="M1026 232H1070"/><path class="conn" d="M1026 318H1070"/>
+  <text class="m" x="1090" y="400" text-anchor="middle" transform="rotate(90 1090 400)">pin values out, input pins in</text>
+
+  <rect class="box hl" x="250" y="520" width="840" height="56" rx="8"/>
+  <text class="t" x="670" y="544" text-anchor="middle">Pin multiplexer and ownership table</text>
+  <text class="s" x="670" y="562" text-anchor="middle">every pin shows its owner thread's POUT bit and, for P8 to P15, its POE output enable; every thread can read every input</text>
+  <path class="conn" marker-end="url(#a1)" d="M105 520V548H250"/>
+
+  <!-- pins -->
+  <g>
+    <rect class="pin" x="250" y="620" width="256" height="58" rx="8"/>
+    <text class="t" x="378" y="644" text-anchor="middle">ui[4:0]  inputs P0 to P4</text><text class="s" x="378" y="662" text-anchor="middle">synchronised, ui[7:5] = host SCK, MOSI, CS_N</text>
+    <rect class="pin" x="530" y="620" width="256" height="58" rx="8"/>
+    <text class="t" x="658" y="644" text-anchor="middle">uo[6:0]  outputs P0 to P6</text><text class="s" x="658" y="662" text-anchor="middle">uo[7] = host MISO</text>
+    <rect class="pin" x="810" y="620" width="280" height="58" rx="8"/>
+    <text class="t" x="950" y="644" text-anchor="middle">uio[7:0]  P8 to P15</text><text class="s" x="950" y="662" text-anchor="middle">bidirectional, per-pin enable: open drain works</text>
+    <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M378 576V620"/>
+    <path class="conn" marker-end="url(#a1)" d="M658 576V620"/>
+    <path class="conn" marker-end="url(#a1)" marker-start="url(#a1)" d="M950 576V620"/>
+  </g>
+</svg>
+      </div>
+      <p class="swipe-hint">Swipe sideways to see the whole diagram.</p>
+      <p class="figcap">Blue bus: <code>csrr</code> and <code>csrw</code> from the Execute stage reach every unit. Dashed orange: the tick from a thread's ticker drives its pin engine and serial unit.</p>
+    </div>
+
+    <div class="cols" style="margin-top:16px">
+      <div class="card"><h3>Ticker</h3><p>Phase accumulator, step, reload value and tick flag per thread. A sticky late flag says a program could not keep up, instead of silently corrupting the stream.</p></div>
+      <div class="card"><h3>Serial unit</h3><p>Hands the hardware a chunk of bits at a time. A queue slot makes streaming gapless, and an end-of-packet pattern can be queued for the very next tick.</p></div>
+      <div class="card"><h3>CRC unit</h3><p>Width follows the polynomial, so one datapath serves CRC-5, CRC-16 and CRC-32 for USB, Modbus, Ethernet, HDLC and more.</p></div>
+      <div class="card"><h3>Host link</h3><p>An SPI slave loads the program, starts threads, assigns pins and moves data through per-thread mailboxes. The demo board's microcontroller is the natural host.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ gallery -->
+<section class="block" id="gallery" aria-labelledby="gal-h">
+  <div class="wrap">
+    <h2 id="gal-h">Protocol gallery</h2>
+    <p class="kicker">Twenty-two programs run on the same silicon, none of them known to the hardware. Waveforms are drawn from the pin values of the RTL simulation.
+      Open any program in the playground to assemble it, or open its recorded trace in the pin viewer.</p>
+    <div class="chips" role="group" aria-label="Filter protocols" id="chips"></div>
+    <div class="gallery" id="gallery-grid"></div>
+    <p class="small muted" style="margin-top:14px">Diagrams are drawn at the 35 MHz axis of the stored dumps (<code>tools/waves.py</code>); tick counts, not microseconds, are what the tests check.
+      Program sizes are from the writeup.</p>
+  </div>
+</section>
+
+<!-- ============================================================ verification -->
+<section class="block" id="verification" aria-labelledby="ver-h">
+  <div class="wrap">
+    <h2 id="ver-h">Verification</h2>
+    <ul class="checks">
+      <li><div><b>40 cocotb tests on the RTL</b><span>About three and a half minutes. A lockstep test runs 24 random programs, six on each thread at once, and compares every register, the flag and the PC with a Python model of the instruction set.</span></div></li>
+      <li><div><b>Every protocol against an independent model of the other end</b><span>Bit-level encoders and decoders for USB and Ethernet, device models for UART, SPI, I2C, PS/2, and a JTAG state machine. The CRC unit is checked against published CRC-32 and CRC-16/USB check values.</span></div></li>
+      <li><div><b>Negative tests</b><span>A program that is too slow must set the late flag; bad CRC, bad PID, bad parity and framing errors must be rejected.</span></div></li>
+      <li><div><b>Gate-level simulation passes</b><span>6 tests on the final netlist in the Tiny Tapeout flow, and the same 6 pass locally. The first run found a real problem that RTL simulation had hidden: a register file with no reset. It is now cleared by the flops' asynchronous reset.</span></div></li>
+      <li><div><b>Formal proofs with SymbiYosys</b><span>Proved by k-induction (depth 3, Z3) in about a minute and a half, with the program memory unconstrained so the result holds for every program: the pipeline always holds four different threads in rotation; threads are isolated from each other; a pin or output enable changes only on its owner's tick or its owner's <code>POUT</code> or <code>POE</code> write; the phase moves by exactly <code>STEP</code> per clock; serial counters stay in range and the late flag is set only when it should be. Two cover points are reachable, and three injected faults are all caught.</span></div></li>
+      <li><div><b>Physical checks pass</b><span>GDS job, precheck, antenna, Magic DRC and Netgen LVS: 0 violations. Worst hold slack +0.10 ns in the fastest corner. The same design also passes at 16 ns with +2.56 ns of slack.</span></div></li>
+    </ul>
+    <p class="small muted" style="margin-top:12px">What is not claimed: the proofs cover the timing and isolation machinery, not that a protocol is right or the CRC and serial unit arithmetic, which the simulation tests check. An FPGA prototype is not done yet.
+      Limits are listed in the <a href="https://github.com/Kaushal-A-B/Jane-Street/blob/main/docs/writeup.md#limits">writeup</a>.</p>
+  </div>
+</section>
+
+<!-- ============================================================ reproduce -->
+<section class="block" id="reproduce" aria-labelledby="rep-h">
+  <div class="wrap">
+    <h2 id="rep-h">Reproduce it</h2>
+    <div class="cols">
+      <div>
+        <h3>Run the tests and proofs</h3>
+        <pre class="code">git clone https://github.com/Kaushal-A-B/Jane-Street
+cd Jane-Street
+pip install -r test/requirements.txt   <span class="c"># cocotb; needs Icarus Verilog</span>
+cd test && make                        <span class="c"># 40 tests on the RTL</span>
+cd ../formal && SBY=sby ./run.sh prove <span class="c"># needs SymbiYosys and Z3</span></pre>
+      </div>
+      <div>
+        <h3>Assemble firmware</h3>
+        <pre class="code">python tools/pwasm.py programs/uart_tx.pws \
+    -DSTEP_LO=... -DSTEP_HI=... -o uart_tx.hex
+
+<span class="c"># the step for a tick every N clocks is round(2^24 / N)</span></pre>
+        <p class="small muted">Or do it in the <a href="playground.html">playground</a>, which runs that same script.</p>
+      </div>
+      <div>
+        <h3>Use the chip</h3>
+        <pre class="code"><span class="c"># from the host microcontroller, over SPI</span>
+1. assemble a program
+2. write every word with WRI
+3. PINOWN to assign pins, SETPC to start
+4. RUN, then talk through the mailbox</pre>
+        <p class="small muted">Datasheet: <a href="https://github.com/Kaushal-A-B/Jane-Street/blob/main/docs/info.md">docs/info.md</a>. Instruction set: <a href="https://github.com/Kaushal-A-B/Jane-Street/blob/main/docs/isa.md">docs/isa.md</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>Pinwheel: entry for the Jane Street protocol emulator ASIC competition. Kaushal Aditya Bhooshan and Divyaansh Dhingra, IIT Dharwad.</span>
+    <span><a href="playground.html">Playground</a> &middot; <a href="https://github.com/Kaushal-A-B/Jane-Street">Source</a> &middot; <a href="https://github.com/Kaushal-A-B/Jane-Street/blob/main/docs/writeup.md">Writeup</a></span>
+  </div>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-labelledby="lb-title">
+  <header><strong id="lb-title"></strong><button class="btn sm" id="lb-close" type="button">Close</button></header>
+  <div class="lb-body"><img id="lb-img" alt="" class="invert-dark"></div>
+  <footer id="lb-foot"></footer>
+</dialog>
+
+<script src="js/programs.js"></script>
+<script src="js/index.js"></script>
+</body>
+</html>

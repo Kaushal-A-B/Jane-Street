@@ -1,0 +1,96 @@
+; NEC infrared remote protocol, baseband (the 38 kHz carrier is added outside).
+; One tick is 562.5 us. A frame is a 9 ms leading burst (16 ticks), a 4.5 ms space
+; (8 ticks), 32 bits LSB first (address, inverted address, command, inverted
+; command) and a closing burst of one tick. A 0 is one tick high and one low, a 1
+; is one tick high and three low. Output pin is P0, the line idles low.
+; Mailbox: address << 8 | command. The word 0xFFFF sends a repeat code instead (a
+; 9 ms burst, a 2.25 ms space and a closing burst), what a remote sends while a
+; key is held down.
+; Defs: STEP_LO, STEP_HI = tick as a bit-clock step (2^24 / clocks per tick)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT           ; idle low
+        csrw r0, TXCFG          ; plain levels on pin P0
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI
+        li   r0, 0xFFFF
+        teq  r3, r0
+        bt   repeat
+        mov  r2, r3
+        shri r2, 8              ; address
+        andi r3, 255            ; command
+        mov  r4, r2
+        xori r4, 255
+        shli r4, 8
+        or   r2, r4             ; address, then its complement
+        mov  r4, r3
+        xori r4, 255
+        shli r4, 8
+        or   r3, r4             ; command, then its complement
+        li   r0, 0xFFFF
+        csrw r0, TXD
+        ldi  r0, 16
+        csrw r0, TXN            ; the leading burst, queued before the clock runs
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r1, 0
+        ldi  r6, 8
+        call put                ; the 4.5 ms space
+        ldi  r5, 32
+bit:
+        teqi r5, 16
+        bf   same
+        mov  r2, r3             ; the second half goes out from the other word
+same:
+        ldi  r6, 2
+        tbit r2, 0
+        bf   zero
+        ldi  r6, 4
+zero:
+        ldi  r1, 1
+        call put
+        shri r2, 1
+        djnz r5, bit
+        jmp  closing
+repeat:
+        li   r0, 0xFFFF
+        csrw r0, TXD
+        ldi  r0, 16
+        csrw r0, TXN
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r1, 0
+        ldi  r6, 4
+        call put                ; the 2.25 ms space
+closing:
+        ldi  r1, 1
+        ldi  r6, 1
+        call put                ; the closing burst
+drain:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   drain
+        ldi  r0, 0
+        csrw r0, TOUT           ; the closing burst is over after one more tick
+        sync
+        csrw r0, POUT           ; the line goes back to the idle level
+        csrw r0, TCFG
+        jmp  main
+
+; r1 = bits (LSB first), r6 = how many. Waits for the holding slot, then fills it.
+put:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   put
+        csrw r1, TXD
+        csrw r6, TXN
+        ret

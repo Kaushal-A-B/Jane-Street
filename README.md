@@ -13,6 +13,20 @@ firmware, all at once, one per thread.
 - `tools/pwasm.py` assembler, `programs/` twenty-two pieces of firmware
 - `tools/pwcheck.py` static timing certifier for firmware, `pwasm.py --check` ([how it works](docs/timing-check.md))
 
+## Project site
+
+`docs/site/` is a static project site (plain HTML, CSS and JavaScript, no build step): an overview with the
+architecture and a gallery of the protocols and their waveforms, an assembly playground that runs
+`tools/pwasm.py` unmodified in the browser (Pyodide), and a pin waveform viewer. The intended address is
+https://kaushal-a-b.github.io/Jane-Street/. To look at it locally:
+
+```
+cd docs/site && python3 -m http.server 8000     # then open http://localhost:8000/
+```
+
+The site folder holds its own copies of `programs/*.pws`, `docs/waves/*.svg` and `tools/pwasm.py`;
+`docs/site/sync.sh` refreshes them.
+
 # Tiny Tapeout Verilog Project Template
 
 ## What is Tiny Tapeout?

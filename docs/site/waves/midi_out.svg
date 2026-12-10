@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="118" viewBox="0 0 940 118" font-family="Helvetica,Arial,sans-serif" font-size="12">
+<rect width="940" height="118" fill="#ffffff"/>
+<text x="10" y="20" font-size="14" font-weight="bold" fill="#1a1a1a">MIDI with running status: 90 3C 64, then 3E 64 (status left out)</text>
+<line x1="130.0" y1="38" x2="130.0" y2="78" stroke="#e3e3e3"/>
+<text x="130.0" y="94" text-anchor="middle" fill="#555">0</text>
+<line x1="245.2" y1="38" x2="245.2" y2="78" stroke="#e3e3e3"/>
+<text x="245.2" y="94" text-anchor="middle" fill="#555">100</text>
+<line x1="360.4" y1="38" x2="360.4" y2="78" stroke="#e3e3e3"/>
+<text x="360.4" y="94" text-anchor="middle" fill="#555">200</text>
+<line x1="475.6" y1="38" x2="475.6" y2="78" stroke="#e3e3e3"/>
+<text x="475.6" y="94" text-anchor="middle" fill="#555">300</text>
+<line x1="590.8" y1="38" x2="590.8" y2="78" stroke="#e3e3e3"/>
+<text x="590.8" y="94" text-anchor="middle" fill="#555">400</text>
+<line x1="706.0" y1="38" x2="706.0" y2="78" stroke="#e3e3e3"/>
+<text x="706.0" y="94" text-anchor="middle" fill="#555">500</text>
+<line x1="821.2" y1="38" x2="821.2" y2="78" stroke="#e3e3e3"/>
+<text x="821.2" y="94" text-anchor="middle" fill="#555">600</text>
+<text x="920" y="110" text-anchor="end" fill="#555">us at 35 MHz</text>
+<text x="10" y="110" fill="#555">31.25 kbit/s</text>
+<text x="122" y="64.0" text-anchor="end" fill="#1a1a1a">MIDI OUT (P0)</text>
+<polyline points="130.0,70 130.7,70 130.7,50 193.9,50 193.9,70 226.8,70 226.8,50 233.4,50 233.4,70 246.6,70 246.6,50 259.7,50 259.7,70 279.5,70 279.5,50 305.8,50 305.8,70 319.0,70 319.0,50 325.6,50 325.6,70 345.3,70 345.3,50 351.9,50 351.9,70 365.1,70 365.1,50 378.2,50 378.2,70 384.8,70 384.8,50 430.8,50 430.8,70 443.9,70 443.9,50 476.8,50 476.8,70 490.0,70 490.0,50 549.3,50 549.3,70 569.0,70 569.0,50 575.6,50 575.6,70 588.8,70 588.8,50 601.9,50 601.9,70 608.5,70 608.5,50 667.9,50 667.9,70 714.0,70 714.0,50 720.6,50 720.6,70 727.1,70 727.1,50 786.4,50 786.4,70 845.6,70 845.6,50 904.6,50 904.6,70 920,70" fill="none" stroke="#0b6bcb" stroke-width="1.6"/>
+</svg>

@@ -1,0 +1,67 @@
+; DShot digital motor-speed command, as sent to a drone ESC. 16 bits, MSB first:
+; 11-bit throttle, 1 telemetry-request bit, 4-bit checksum
+;   crc = (v ^ v >> 4 ^ v >> 8) & 15  with v = throttle << 1 | telemetry
+; Every bit lasts eight ticks, high for 3 ticks for a 0 and for 6 for a 1, so a
+; tick is 1/8 of the bit time (for DShot600, 1.67 us, a tick is 208 ns). The
+; serial unit makes the pulses; the program only hands over 8-bit patterns.
+; Output pin is DSPIN. The line idles low. The shortest tick that keeps the
+; program on time is 8 clocks (two instructions per tick in the idle loop).
+; The mailbox word is v (12 bits). A frame goes out for each word received.
+; Defs: STEP_LO, STEP_HI = tick as a bit-clock step, DSPIN = output pin
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, DSPIN << 4
+        csrw r0, TXCFG          ; plain levels on pin DSPIN
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI           ; v
+        mov  r4, r3
+        shri r4, 4
+        xor  r4, r3
+        mov  r5, r3
+        shri r5, 8
+        xor  r4, r5
+        andi r4, 15             ; checksum
+        shli r3, 4
+        or   r3, r4             ; the 16-bit frame
+        ldi  r5, 15
+        call pattern
+        csrw r1, TXD            ; the first pattern is queued before the clock starts,
+        ldi  r0, 8              ; so that it goes out on the very first tick
+        csrw r0, TXN
+        shli r3, 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+bit:
+        call pattern
+room:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   room
+        csrw r1, TXD
+        ldi  r0, 8
+        csrw r0, TXN
+        shli r3, 1
+        djnz r5, bit
+        ldi  r5, 34             ; the last pattern (8 ticks), then 3 bit times of idle
+gap:
+        sync
+        djnz r5, gap
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+; r1 = pattern for the top bit of r3
+pattern:
+        tbit r3, 15
+        ldi  r1, 0x07           ; a 0: high for 3 ticks, low for 5
+        bf   pattern_done
+        ldi  r1, 0x3F           ; a 1: high for 6 ticks, low for 2
+pattern_done:
+        ret
