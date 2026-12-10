@@ -202,6 +202,16 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   values.
 - Negative tests: a program that is too slow must set the late flag; bad CRC,
   bad PID, bad parity and framing errors must be rejected.
+- Cycle model: `tools/pwsim.py` is a second, independently written description of the
+  whole chip in plain Python (threads and pipeline timing, bit clocks, timed writes,
+  pin ownership, serial unit, CRC unit, mailboxes, data memory, host link), described in
+  `docs/model.md`. `test/test_model_match.py` runs the tests of all 22 programs and the rest
+  of the suite on the RTL while recording every input pin at every clock, feeds the same
+  inputs to the model, and requires the pin traces (output values and output enables, MISO
+  included) to be identical at every clock and the final register, timer, serial, CRC and
+  memory state to be identical. A random test adds programs that use every CSR, with random
+  input pins, pin ownership and host traffic. The model needs no HDL simulator, so it can
+  also draw the waveform of a program in a browser.
 - Gate-level simulation: a short subset runs in the Tiny Tapeout flow. The
   first run found a real problem that RTL simulation had hidden: the register
   file had no reset and the RTL test bench started it at zero, so on the
@@ -234,6 +244,22 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   the bounded check must find (all three are caught). These are properties of the timing
   and isolation machinery. They do not prove that a protocol is right, or the CRC
   and serial unit arithmetic, which the simulation tests check.
+- Static timing certification: `tools/pwcheck.py` (`docs/timing-check.md`) reads a firmware source
+  and proves, from the instructions and the declared or programmed tick spacing alone, that a thread
+  cannot set `late` (every path between two `sync`s fits in the tick at four clocks an instruction),
+  and that each `TOUT`/`TOE` write lands on the tick of the `sync` that follows it. It refuses what it
+  cannot prove, and says which of three things it is: a path too long, a loop or an external wait
+  without `sync` while the clock runs, or something it cannot decide. The output is a report and a JSON
+  certificate with every checked path and its bound, and `pwasm.py --check` will not write a hex
+  file for a program that is rejected. The model comes from `src/pw_core.v`. It was validated three
+  ways: fast unit tests with mutations of the bundled firmware (an added instruction, a removed
+  `sync`, a clock left running); a randomised test in which 220 random programs run on an
+  independent cycle model, and every certified one must stay free of `late`; and RTL simulation,
+  where loops of 3 and 6 slots are accepted at exactly 4 clocks per slot and raise `late` just
+  below, and `uart_tx`, `spi_master` and `uart_rx` run at the smallest certified tick without `late`
+  while slower ticks are rejected and raise it. The check is sufficient, not exact: firmware that
+  leans on the hardware's silence of `late` while the serial transmitter is busy is rejected
+  or needs a longer tick than it really does (`docs/timing-check.md` lists what is not covered).
 - FPGA prototype: not done yet.
 
 ## Area and timing

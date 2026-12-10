@@ -1,0 +1,81 @@
+; DMX512-A lighting controller output (the "master" side of a stage lighting link).
+; A packet is: a break (line low, at least 88 us), a mark after break (line high, at
+; least 8 us), a start code of 0 and then up to 512 channel bytes. Every slot is an
+; 8N2 character at 250 kbit/s: start bit 0, 8 data bits LSB first, two stop bits 1.
+; The break and the mark are timed with TOUT, the slots go out through the serial
+; unit. One tick is one bit (4 us on the real link). The break lasts 24 ticks (96 us)
+; and the mark 3 ticks (12 us).
+; Output pin is P0, idle high. Mailbox: word 0 = number of channels N (1 to 512),
+; then N words, one channel level each. The host may be slow between channels,
+; the line just stays at the mark level (DMX allows up to a second).
+; Shortest tick that keeps the program on time: 24 clocks.
+; Defs: STEP_LO, STEP_HI = bit period as a bit-clock step (2^24 / clocks per bit)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle high
+        ldi  r0, 0
+        csrw r0, TXCFG          ; plain levels on pin P0
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI           ; r1 = number of channels
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r0, 0
+        csrw r0, TOUT
+        sync                    ; the break begins on this tick
+        ldi  r5, 23
+brk:
+        sync
+        djnz r5, brk
+        ldi  r0, 1
+        csrw r0, TOUT
+        sync                    ; mark after break begins
+        ldi  r5, 2
+mab:
+        sync
+        djnz r5, mab
+        ldi  r4, 0              ; start code
+        call slot
+chan:
+        csrr r0, MBXS           ; wait for the next level, one look per tick
+        tbit r0, 0
+        bt   have
+        sync
+        jmp  chan
+have:
+        csrr r4, MBXI
+        call slot
+        djnz r1, chan
+drain:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   drain
+        ldi  r5, 3
+tail:
+        sync                    ; the line stays high for a few bit times
+        djnz r5, tail
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+
+; r4 = channel byte. Queues the 11-bit slot: start 0, byte LSB first, stop 1 1.
+slot:
+        shli r4, 1
+        li   r6, 0x600          ; two stop bits
+        or   r4, r6
+room:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   room               ; the holding slot is still full
+        csrw r4, TXD
+        ldi  r0, 11
+        csrw r0, TXN
+        ret

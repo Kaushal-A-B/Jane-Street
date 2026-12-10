@@ -1,0 +1,86 @@
+; JTAG master: reads the 32-bit IDCODE of the first device in the chain.
+; TCK = output P0, TMS = P1, TDI = P2, TDO = input pin TDOPIN.
+; Two ticks per TCK cycle: lower TCK and set TMS/TDI, then raise TCK. TDO is
+; sampled by hardware on the rising edge.
+; The host gets two mailbox words: IDCODE low half, then high half.
+; Defs: STEP_LO, STEP_HI, TDOPIN
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r0, MBXI
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r5, 5              ; five clocks with TMS high: Test-Logic-Reset
+tlr:
+        ldi  r6, 2
+        call clk
+        djnz r5, tlr
+        ldi  r6, 0
+        call clk                ; Run-Test/Idle
+        ldi  r6, 2
+        call clk                ; Select-DR-Scan
+        ldi  r6, 0
+        call clk                ; Capture-DR
+        ldi  r6, 0
+        call clk                ; Shift-DR
+        ldi  r3, 0
+        ldi  r4, 0
+        ldi  r5, 16
+lowhalf:
+        ldi  r6, 0
+        call clk
+        shri r3, 1
+        shli r7, 15
+        or   r3, r7
+        djnz r5, lowhalf
+        ldi  r5, 15
+highhalf:
+        ldi  r6, 0
+        call clk
+        shri r4, 1
+        shli r7, 15
+        or   r4, r7
+        djnz r5, highhalf
+        ldi  r6, 2              ; last bit with TMS high: Exit1-DR
+        call clk
+        shri r4, 1
+        shli r7, 15
+        or   r4, r7
+        ldi  r6, 2
+        call clk                ; Update-DR
+        ldi  r6, 0
+        call clk                ; Run-Test/Idle
+        ldi  r0, 0
+        csrw r0, TCFG
+wait1:
+        csrr r0, MBXS
+        tbit r0, 1
+        bt   wait1
+        csrw r3, MBXO
+wait2:
+        csrr r0, MBXS
+        tbit r0, 1
+        bt   wait2
+        csrw r4, MBXO
+        jmp  main
+
+; one TCK cycle. In: r6 = TMS/TDI bits. Out: r7 = TDO at the rising edge.
+clk:
+        csrw r6, TOUT           ; TCK low
+        sync
+        mov  r0, r6
+        ori  r0, 1
+        csrw r0, TOUT           ; TCK high
+        sync
+        csrr r7, SMP
+        shri r7, TDOPIN
+        andi r7, 1
+        ret

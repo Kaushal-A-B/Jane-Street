@@ -1,0 +1,44 @@
+; Philips RC5 infrared remote control, baseband (the 36 kHz carrier is added outside).
+; A frame is 14 bits, MSB first: two start bits, a toggle bit, 5 address bits and 6
+; command bits. Every bit is Manchester coded and lasts 1.778 ms: a 1 is low then
+; high, a 0 is high then low. The serial unit does the coding, so one tick is half a
+; bit time (889 us) and the program only hands over the 14 bits.
+; Output pin is P0. The mailbox word holds the 14-bit frame as a number, S1 first
+; in bit 13. The line idles low.
+; Defs: STEP_LO, STEP_HI = 889 us as a bit-clock step
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 2              ; Manchester, output pin P0
+        csrw r0, TXCFG
+        ldi  r0, 0
+        csrw r0, POUT
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI
+        ldi  r2, 0              ; the serial unit sends the least significant bit
+        ldi  r4, 14             ; first, so the frame goes in reversed
+rev:
+        shli r2, 1
+        mov  r0, r3
+        andi r0, 1
+        or   r2, r0
+        shri r3, 1
+        djnz r4, rev
+        csrw r2, TXD
+        ldi  r0, 14
+        csrw r0, TXN            ; queued before the clock runs, so it starts on tick 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r5, 30             ; 28 ticks for the frame, and a little more
+wait:
+        sync
+        djnz r5, wait
+        ldi  r0, 0
+        csrw r0, POUT           ; back to the idle level
+        csrw r0, TCFG
+        jmp  main

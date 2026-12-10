@@ -1,0 +1,40 @@
+; UART receiver, 8N1.
+; RX is input pin RXPIN. The bit clock is armed by the falling start edge,
+; which reloads the phase to half a bit, so every tick lands mid-bit.
+; Received bytes go to the mailbox out register.
+; Defs: STEP_LO, STEP_HI, RXPIN
+
+        li   r1, STEP_LO
+        csrw r1, STEPL
+        ldi  r1, STEP_HI
+        csrw r1, STEPH
+        li   r1, 0x8000         ; half a bit
+        csrw r1, INIT
+wait:
+        ldi  r6, RXPIN | T_FALL | T_RSRUN
+        csrw r6, TCFG           ; arm, clock stays stopped until the edge
+        sync                    ; middle of the start bit
+        csrr r1, SMP
+        shri r1, RXPIN
+        andi r1, 1
+        tz   r1
+        bf   wait               ; start bit not low: glitch
+        ldi  r5, 8
+        ldi  r3, 0
+rxbit:
+        sync
+        csrr r1, SMP
+        shri r1, RXPIN
+        andi r1, 1
+        shri r3, 1
+        shli r1, 7
+        or   r3, r1
+        djnz r5, rxbit
+        sync                    ; middle of the stop bit
+        csrr r1, SMP
+        shri r1, RXPIN
+        andi r1, 1
+        tz   r1
+        bt   wait               ; stop bit low: framing error, drop the byte
+        csrw r3, MBXO
+        jmp  wait

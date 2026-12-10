@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="118" viewBox="0 0 940 118" font-family="Helvetica,Arial,sans-serif" font-size="12">
+<rect width="940" height="118" fill="#ffffff"/>
+<text x="10" y="20" font-size="14" font-weight="bold" fill="#1a1a1a">1-Wire master: reset, Read ROM command 33h (master side)</text>
+<line x1="130.0" y1="38" x2="130.0" y2="78" stroke="#e3e3e3"/>
+<text x="130.0" y="94" text-anchor="middle" fill="#555">0</text>
+<line x1="239.2" y1="38" x2="239.2" y2="78" stroke="#e3e3e3"/>
+<text x="239.2" y="94" text-anchor="middle" fill="#555">100</text>
+<line x1="348.4" y1="38" x2="348.4" y2="78" stroke="#e3e3e3"/>
+<text x="348.4" y="94" text-anchor="middle" fill="#555">200</text>
+<line x1="457.6" y1="38" x2="457.6" y2="78" stroke="#e3e3e3"/>
+<text x="457.6" y="94" text-anchor="middle" fill="#555">300</text>
+<line x1="566.8" y1="38" x2="566.8" y2="78" stroke="#e3e3e3"/>
+<text x="566.8" y="94" text-anchor="middle" fill="#555">400</text>
+<line x1="676.0" y1="38" x2="676.0" y2="78" stroke="#e3e3e3"/>
+<text x="676.0" y="94" text-anchor="middle" fill="#555">500</text>
+<line x1="785.2" y1="38" x2="785.2" y2="78" stroke="#e3e3e3"/>
+<text x="785.2" y="94" text-anchor="middle" fill="#555">600</text>
+<line x1="894.4" y1="38" x2="894.4" y2="78" stroke="#e3e3e3"/>
+<text x="894.4" y="94" text-anchor="middle" fill="#555">700</text>
+<text x="920" y="110" text-anchor="end" fill="#555">us at 35 MHz</text>
+<text x="10" y="110" fill="#555">the device's presence pulse and data come from the test bench model and are not in this trace</text>
+<text x="122" y="64.0" text-anchor="end" fill="#1a1a1a">DQ (P8)</text>
+<polyline points="130.0,50 130.6,50 130.6,70 430.2,70 430.2,50 854.2,50 854.2,70 858.0,70 858.0,50 899.2,50 899.2,70 902.9,70 902.9,50 920,50" fill="none" stroke="#0b6bcb" stroke-width="1.6"/>
+</svg>

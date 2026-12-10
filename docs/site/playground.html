@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinwheel Playground</title>
+<meta name="description" content="Assemble Pinwheel firmware in the browser with the repository's own assembler, and look at pin waveforms.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 16V3a8 8 0 0 1 8 8z' fill='%230b6bcb'/%3E%3Cpath d='M16 16h13a8 8 0 0 1-8 8z' fill='%23d9480f'/%3E%3Cpath d='M16 16v13a8 8 0 0 1-8-8z' fill='%232b8a3e'/%3E%3Cpath d='M16 16H3a8 8 0 0 1 8-8z' fill='%239c36b5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/theme.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Pinwheel home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 16V3a8 8 0 0 1 8 8z" fill="var(--t0)"/><path d="M16 16h13a8 8 0 0 1-8 8z" fill="var(--t1)"/><path d="M16 16v13a8 8 0 0 1-8-8z" fill="var(--t2)"/><path d="M16 16H3a8 8 0 0 1 8-8z" fill="var(--t3)"/></svg>
+      <span class="keep">Pinwheel</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html">Overview</a>
+      <a href="index.html#architecture">Architecture</a>
+      <a href="index.html#gallery">Protocols</a>
+      <a href="playground.html" aria-current="page">Playground</a>
+      <a href="https://github.com/Kaushal-A-B/Jane-Street">Source</a>
+      <button class="icon-btn" id="theme-toggle" type="button" title="Toggle light and dark theme" aria-label="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="pg-head">
+    <h1>Assembly playground</h1>
+    <p class="muted">Pick one of the 22 firmware programs or write your own. It is assembled in your browser by the
+      repository's <code>tools/pwasm.py</code>, unmodified, running under Pyodide. Nothing is sent anywhere.</p>
+  </div>
+
+  <div class="toolbar" role="group" aria-label="Program and assembler options">
+    <label>Program
+      <select id="prog" aria-label="Program"></select>
+    </label>
+    <label id="period-label">Tick every
+      <input type="number" id="period" min="1" step="any" inputmode="decimal" aria-describedby="period-info"> clocks
+    </label>
+    <label class="grow">More <code>-D</code>
+      <input type="text" class="defs" id="extra" placeholder="NAME=VALUE, NAME=VALUE" spellcheck="false" autocomplete="off" aria-label="Extra assembler defines">
+    </label>
+    <button class="btn primary" id="assemble" type="button" disabled>Assemble</button>
+  </div>
+  <p class="small muted" id="period-info" style="margin:-4px 0 12px"></p>
+
+  <div class="pg-grid">
+    <section class="panel" aria-labelledby="ed-h">
+      <h2 id="ed-h"><span id="ed-title">Source</span><span class="small muted" id="ed-meta"></span></h2>
+      <div class="pb">
+        <div class="status" role="status" aria-live="polite"><span class="dot busy" id="dot"></span><span id="status">Starting the assembler...</span></div>
+        <div class="progress" id="progress"><i></i></div>
+        <div class="errbox" id="errbox" hidden role="alert"></div>
+      </div>
+      <div class="editor" id="editor">
+        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <div class="stack">
+          <div class="hl-layer" id="hl" aria-hidden="true"></div>
+          <textarea class="src" id="src" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Assembly source"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="out-h">
+      <h2 id="out-h">Result <span class="small muted" id="out-meta"></span></h2>
+      <div class="pb">
+        <div class="memmeter" id="meter" aria-label="Program memory use">
+          <div class="bar"><i id="meter-bar" style="width:0"></i></div>
+          <div class="txt"><span id="meter-txt">No program assembled yet.</span><span id="meter-free"></span></div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Output view">
+          <button class="tab" role="tab" id="tab-listing" aria-selected="true" aria-controls="pane-listing" type="button">Listing</button>
+          <button class="tab" role="tab" id="tab-hex" aria-selected="false" aria-controls="pane-hex" type="button">Hex</button>
+          <button class="tab" role="tab" id="tab-syms" aria-selected="false" aria-controls="pane-syms" type="button">Symbols</button>
+        </div>
+        <div id="pane-listing" role="tabpanel" aria-labelledby="tab-listing">
+          <div class="listing-wrap"><table class="listing" id="listing"><thead><tr><th>addr</th><th>word</th><th>instruction</th><th>source</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div id="pane-hex" role="tabpanel" aria-labelledby="tab-hex" hidden>
+          <div class="toolbar" style="margin-top:0">
+            <button class="btn sm" id="copy-hex" type="button">Copy hex</button>
+            <button class="btn sm" id="dl-hex" type="button">Download .hex</button>
+            <span class="small muted">Same format as <code>pwasm.py -o</code>: one 16-bit word per line.</span>
+          </div>
+          <pre class="hexout" id="hexout" tabindex="0"></pre>
+        </div>
+        <div id="pane-syms" role="tabpanel" aria-labelledby="tab-syms" hidden>
+          <div class="listing-wrap"><table class="listing" id="symtab"><thead><tr><th>name</th><th>value</th><th>hex</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <details class="panel" style="margin-top:16px" id="isa-ref">
+    <summary>ISA quick reference</summary>
+    <div class="pb">
+      <div class="tabs" role="tablist" aria-label="Reference">
+        <button class="tab" role="tab" id="rtab-ops" aria-selected="true" aria-controls="rpane-ops" type="button">Instructions</button>
+        <button class="tab" role="tab" id="rtab-csr" aria-selected="false" aria-controls="rpane-csr" type="button">System registers</button>
+        <button class="tab" role="tab" id="rtab-syn" aria-selected="false" aria-controls="rpane-syn" type="button">Assembler syntax</button>
+      </div>
+      <div id="rpane-ops" role="tabpanel" aria-labelledby="rtab-ops">
+        <div class="isa-wrap"><table class="isa" id="isa-ops"><thead><tr><th>op</th><th>mnemonic</th><th>meaning</th></tr></thead><tbody></tbody></table></div>
+        <p class="small muted" style="margin-top:8px">Encoding: <code>[15:11]</code> opcode, <code>[10:8]</code> rd (or the source for <code>csrw</code> and the tests), <code>[7:5]</code> rs, <code>[7:0]</code> imm8 or branch target, <code>[4:0]</code> csr number.
+          4 threads in strict rotation, one instruction every 4 clocks per thread, 8 registers r0 to r7, one flag F.
+          <code>li rd, imm16</code> is the assembler's shortcut for <code>ldi</code> plus <code>ldh</code>. Full reference: <a href="https://github.com/Kaushal-A-B/Jane-Street/blob/main/docs/isa.md">docs/isa.md</a>.</p>
+      </div>
+      <div id="rpane-csr" role="tabpanel" aria-labelledby="rtab-csr" hidden>
+        <div class="isa-wrap"><table class="isa" id="isa-csr"><thead><tr><th>#</th><th>name</th><th>access and meaning</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div id="rpane-syn" role="tabpanel" aria-labelledby="rtab-syn" hidden>
+        <pre class="code">label:                  <span class="c">; defines a label (its word address)</span>
+.equ NAME, expr         <span class="c">; defines a constant</span>
+mnemonic operands       <span class="c">; ; or # starts a comment</span>
+li   r1, 0x1234         <span class="c">; two words: ldi + ldh</span>
+ldi  r2, lo(0x1234)     <span class="c">; lo(x) = x &amp; 0xFF, hi(x) = (x &gt;&gt; 8) &amp; 0xFF</span>
+csrw r1, TOUT           <span class="c">; CSR names are built in, as are T_RISE T_FALL T_RUN T_RSRUN</span></pre>
+        <p class="small muted" style="margin-top:8px">Expressions may use <code>+ - * | &amp; &lt;&lt; &gt;&gt; ~</code>, numbers (<code>0x</code>, <code>0b</code>), labels, constants and defines.
+          The bit-clock step for a tick every N system clocks is <code>round(2^24 / N)</code>; the tick-period box above turns that into <code>STEP_LO</code> and <code>STEP_HI</code> for you. Branch targets are absolute 8-bit word addresses.</p>
+      </div>
+    </div>
+  </details>
+
+  <section class="panel wave-panel" id="viewer" aria-labelledby="wv-h">
+    <h2 id="wv-h">Pin waveform viewer <span class="small muted" id="wv-title"></span></h2>
+    <div class="pb">
+      <div class="wv-bar">
+        <label class="small muted">Sample trace <select id="trace" aria-label="Sample trace"></select></label>
+        <span class="sp"></span>
+        <button class="btn sm" id="wv-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+        <button class="btn sm" id="wv-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+        <button class="btn sm" id="wv-fit" type="button" title="Show the whole trace">Fit</button>
+        <button class="btn sm" id="wv-left" type="button" aria-label="Pan left" title="Pan left">&larr;</button>
+        <button class="btn sm" id="wv-right" type="button" aria-label="Pan right" title="Pan right">&rarr;</button>
+        <button class="btn sm" id="wv-clear" type="button" title="Remove markers A and B">Clear markers</button>
+      </div>
+      <div class="wv-pins" id="wv-pins" aria-label="Pins shown"></div>
+      <div class="wv-canvas-wrap"><canvas id="wv-canvas" aria-label="Pin waveforms. Drag to pan, Ctrl and wheel to zoom, click to place markers." role="img"></canvas></div>
+      <div class="wv-read" id="wv-read" aria-live="polite"></div>
+      <div class="wv-hint">Drag to pan. <kbd>Ctrl</kbd> or <kbd>Cmd</kbd> + wheel, pinch or the buttons to zoom. Click twice to measure between two cycles.
+        Pins <code>P0..P6</code> are <code>uo_out[6:0]</code>, <code>P8..P15</code> are <code>uio[7:0]</code> and show Z while their output enable is off.</div>
+      <div class="wv-hint">The sample traces are pin logs of the RTL test bench, so the cycle counts are exact. The time axis assumes the chip's 66.7 MHz clock, while the tests pick small tick counts for speed, so a rate read off the axis is not the protocol's nominal rate.</div>
+      <div class="toolbar" style="margin-bottom:0">
+        <label><input type="checkbox" id="wv-pull"> Draw Z as high (external pull-up)</label>
+        <label>Grid every <input type="number" id="wv-grid" min="0" step="any" value="0" style="width:5.5em"> cycles from marker A</label>
+        <button class="btn sm" id="wv-dl" type="button">Download JSON</button>
+      </div>
+      <details class="wv-load">
+        <summary class="small">Load your own trace</summary>
+        <p class="small muted" style="margin:8px 0 6px">JSON of the form <code>{"clock_hz":66666667,"changes":[[cycle,uo_out,uio_out,uio_oe],...]}</code>:
+          each record is the state of the pins from that cycle on. This is what the RTL test bench log and the chip model record.</p>
+        <input type="file" id="wv-file" accept=".json,application/json" aria-label="Trace file">
+        <textarea id="wv-text" spellcheck="false" aria-label="Trace JSON" placeholder='{"clock_hz":66666667,"changes":[[0,0,0,0],[100,1,0,0],[164,0,0,0]]}'></textarea>
+        <button class="btn sm" id="wv-draw" type="button" style="margin-top:6px">Draw</button>
+        <div class="wv-msg" id="wv-msg" role="status"></div>
+      </details>
+
+      <!-- PWSIM HOOK: the controls below drive tools/pwsim.py once it is deployed (see js/sim-glue.js). -->
+      <div class="sim-hook" id="sim">
+        <div class="row">
+          <strong>Simulate on the chip model</strong>
+          <span class="small muted" id="sim-state">pwsim.py is not part of this build yet.</span>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label class="small muted">Thread <select id="sim-thread" disabled><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+          <label class="small muted">Clocks <input type="number" id="sim-cycles" value="20000" min="1" step="1" disabled></label>
+          <label class="small muted">Mailbox words <input type="text" class="defs" id="sim-mbx" placeholder="0x55, 0xA3" disabled style="width:11em"></label>
+          <button class="btn sm" id="sim-run" type="button" disabled>Simulate</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>Pinwheel playground. Assembler: <code>tools/pwasm.py</code> under Pyodide <span id="pyver">0.27.7</span>.</span>
+    <span><a href="index.html">Overview</a> &middot; <a href="https://github.com/Kaushal-A-B/Jane-Street">Source</a></span>
+  </div>
+</footer>
+
+<script src="js/programs.js"></script>
+<script src="js/isa.js"></script>
+<script src="js/wave.js"></script>
+<script src="js/playground.js"></script>
+</body>
+</html>

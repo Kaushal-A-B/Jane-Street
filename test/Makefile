@@ -49,7 +49,12 @@ VERILOG_SOURCES += $(PWD)/tb.v
 TOPLEVEL = tb
 
 # List test modules to run, separated by commas and without the .py suffix:
-COCOTB_TEST_MODULES = test,test_serial,test_protocols,test_memory
+COCOTB_TEST_MODULES = test,test_serial,test_protocols,test_memory,test_timing_check,test_model_match
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim
+
+# Fast unit tests of tools/pwcheck.py, no simulator needed
+.PHONY: unit
+unit:
+	python -m unittest test_pwcheck

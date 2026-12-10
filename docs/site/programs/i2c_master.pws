@@ -1,0 +1,167 @@
+; I2C master with clock stretching, standard mode.
+; SCL = P8, SDA = P9. Both are open drain: the output value stays 0 and the
+; output enable pulls the line low. One tick is a quarter SCL period.
+;
+; Mailbox command word: bits 15:8 command, bits 7:0 data
+;   1 START (also repeated START)   2 WRITE byte, returns 0 if acked
+;   3 READ byte, then ACK           4 READ byte, then NACK, returns the byte
+;   5 STOP
+; Defs: STEP_LO, STEP_HI
+
+        li   r1, 0x200          ; pull SDA low
+        li   r2, 0x100          ; pull SCL low
+        ldi  r4, 0              ; bus state: both released
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT
+        csrw r0, POE
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r0, MBXI
+        mov  r3, r0
+        andi r3, 255            ; data
+        shri r0, 8              ; command
+        ldi  r6, T_RUN
+        csrw r6, TCFG           ; start the tick clock
+        teqi r0, 1
+        bt   do_start
+        teqi r0, 2
+        bt   do_write
+        teqi r0, 3
+        bt   do_read_ack
+        teqi r0, 4
+        bt   do_read_nack
+        jmp  do_stop
+
+done:
+        ldi  r0, 0
+        csrw r0, TCFG           ; tick clock off while idle
+        csrw r3, MBXO
+        jmp  main
+
+; --- one SCL clock. In: r6 = SDA pull word (0 or r1). SCL must be low.
+; Out: SCL high, r7 = pins sampled mid-high.
+clkbit:
+        mov  r0, r6
+        or   r0, r2
+        csrw r0, TOE            ; SCL low, data
+        sync
+        sync                    ; hold
+        csrw r6, TOE            ; release SCL
+        sync
+        tpin 8, 1
+        bt   cb_ok
+        ldi  r0, 0
+        csrw r0, TCFG           ; a slave is stretching the clock: stop ticks
+        wpin 8, 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG           ; restart ticks from the real rising edge
+cb_ok:
+        sync                    ; middle of SCL high, sample taken here
+        csrr r7, SMP
+        ret
+
+do_start:
+        mov  r0, r4
+        and  r0, r2             ; release SDA, keep SCL as it is
+        csrw r0, TOE
+        sync
+        ldi  r0, 0
+        csrw r0, TOE            ; release SCL
+        sync
+        tpin 8, 1
+        bt   st_ok
+        ldi  r0, 0
+        csrw r0, TCFG
+        wpin 8, 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+st_ok:
+        csrw r1, TOE            ; SDA falls while SCL is high
+        sync
+        mov  r4, r1
+        or   r4, r2
+        csrw r4, TOE            ; SCL low
+        sync
+        ldi  r3, 0
+        jmp  done
+
+do_write:
+        ldi  r5, 8
+wr_loop:
+        mov  r6, r3
+        shri r6, 7
+        andi r6, 1
+        tz   r6
+        ldi  r6, 0
+        bf   wr_go              ; bit is 1: leave SDA released
+        mov  r6, r1             ; bit is 0: pull SDA low
+wr_go:
+        call clkbit
+        shli r3, 1
+        djnz r5, wr_loop
+        ldi  r6, 0              ; slave drives the ACK bit
+        call clkbit
+        mov  r3, r7
+        shri r3, 9
+        andi r3, 1              ; 0 = acked
+        mov  r4, r2
+        csrw r4, TOE            ; SCL low, SDA released
+        sync
+        jmp  done
+
+do_read_ack:
+        ldi  r5, 1
+        jmp  rd_go
+do_read_nack:
+        ldi  r5, 0
+rd_go:
+        ldi  r3, 0
+        ldi  r4, 8
+rd_loop:
+        ldi  r6, 0
+        call clkbit
+        shli r3, 1
+        mov  r0, r7
+        shri r0, 9
+        andi r0, 1
+        or   r3, r0
+        djnz r4, rd_loop
+        ldi  r6, 0
+        tz   r5
+        bt   rd_ack_go          ; NACK: leave SDA released
+        mov  r6, r1             ; ACK: pull SDA low
+rd_ack_go:
+        call clkbit
+        mov  r4, r2
+        csrw r4, TOE
+        sync
+        jmp  done
+
+do_stop:
+        mov  r0, r1
+        or   r0, r2
+        csrw r0, TOE            ; SCL and SDA low
+        sync
+        csrw r1, TOE            ; release SCL
+        sync
+        tpin 8, 1
+        bt   sp_ok
+        ldi  r0, 0
+        csrw r0, TCFG
+        wpin 8, 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+sp_ok:
+        sync
+        ldi  r0, 0
+        csrw r0, TOE            ; SDA rises while SCL is high
+        sync
+        ldi  r4, 0
+        ldi  r3, 0
+        jmp  done
