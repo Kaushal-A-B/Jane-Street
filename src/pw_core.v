@@ -158,14 +158,31 @@ module pw_core (
   wire [1:0] t2 = c2;
   wire [1:0] t3 = c3;
   // The CSR read multiplexer has twenty-odd inputs of 16 bits, all selected by the thread of
-  // stage 1, where it is read. It gets its own copy of that counter, stored inverted so
-  // that synthesis does not merge it with c1, which keeps the fanout of both small.
-  reg [1:0] c1q_n;
+  // stage 1, where it is read. One counter driving all of them would send its select over
+  // the whole die through a chain of buffers, so the multiplexer is split in four groups and
+  // each gets its own copy of the counter. The copies are stored in different encodings
+  // (bit inversions M, a Gray code), so that synthesis cannot merge them with each other or
+  // with c1.
+  reg [1:0] c1q_n;                     // M = 2'b11
+  reg [1:0] c1q_a, c1q_b, c1q_c;       // M = 2'b01, 2'b10, and the Gray code
+  wire [1:0] t1c   = {c1q_c[1], c1q_c[1] ^ c1q_c[0]};   // Gray code decoded
+  wire [1:0] t1c_n = t1c + 2'd1;
   always @(posedge clk) begin
-    if (!rst_n) c1q_n <= 2'd0;
-    else        c1q_n <= c1q_n - 2'd1;
+    if (!rst_n) begin
+      c1q_n <= 2'd0;                   // t = 3
+      c1q_a <= 2'd3 ^ 2'b01;
+      c1q_b <= 2'd3 ^ 2'b10;
+      c1q_c <= 2'b10;                  // Gray code of 3
+    end else begin
+      c1q_n <= c1q_n - 2'd1;
+      c1q_a <= ((c1q_a ^ 2'b01) + 2'd1) ^ 2'b01;
+      c1q_b <= ((c1q_b ^ 2'b10) + 2'd1) ^ 2'b10;
+      c1q_c <= {t1c_n[1], t1c_n[1] ^ t1c_n[0]};
+    end
   end
   wire [1:0] t1q = ~c1q_n;
+  wire [1:0] t1a = c1q_a ^ 2'b01;
+  wire [1:0] t1b = c1q_b ^ 2'b10;
 
   // ------------------------------------------------------------- S0: fetch
   // The program memory is a macro with a registered address. The thread that fetches in a
@@ -204,32 +221,32 @@ module pw_core (
   always @* begin
     case (ir1[4:0])
       CSR_STEPL: csr_s1 = step[t1q][15:0];
-      CSR_STEPH: csr_s1 = {8'h0, step[t1q][23:16]};
-      CSR_INIT:  csr_s1 = init_r[t1q];
-      CSR_TCFG:  csr_s1 = {8'h0, tcfg[t1q]};
+      CSR_STEPH: csr_s1 = {8'h0, step[t1a][23:16]};
+      CSR_INIT:  csr_s1 = init_r[t1b];
+      CSR_TCFG:  csr_s1 = {8'h0, tcfg[t1c]};
       CSR_TSTAT: csr_s1 = {13'h0, pend[t1q], late[t1q], tickp[t1q]};
       CSR_TID:   csr_s1 = {14'h0, t1};
-      CSR_MBXI:  csr_s1 = mbi[t1q];
-      CSR_MBXO:  csr_s1 = mbo[t1q];
-      CSR_MBXS:  csr_s1 = {14'h0, mbo_v[t1q], mbi_v[t1q]};
+      CSR_MBXI:  csr_s1 = mbi[t1a];
+      CSR_MBXO:  csr_s1 = mbo[t1b];
+      CSR_MBXS:  csr_s1 = {14'h0, mbo_v[t1c], mbi_v[t1c]};
       CSR_PINS:  csr_s1 = pins_s;
       CSR_SMP:   csr_s1 = smp[t1q];
-      CSR_POUT:  csr_s1 = pout[t1q];
-      CSR_POE:   csr_s1 = poe[t1q];
-      CSR_TOUT:  csr_s1 = sout[t1q];
+      CSR_POUT:  csr_s1 = pout[t1a];
+      CSR_POE:   csr_s1 = poe[t1b];
+      CSR_TOUT:  csr_s1 = sout[t1c];
       CSR_TOE:   csr_s1 = soe[t1q];
-      CSR_TXD:   csr_s1 = txdn[t1q];
-      CSR_TXN:   csr_s1 = {11'h0, txcn[t1q]};
-      CSR_TXCFG: csr_s1 = txcfg[t1q];
+      CSR_TXD:   csr_s1 = txdn[t1a];
+      CSR_TXN:   csr_s1 = {11'h0, txcn[t1b]};
+      CSR_TXCFG: csr_s1 = txcfg[t1c];
       CSR_RXCFG: csr_s1 = rxcfg[t1q];
-      CSR_RXD:   csr_s1 = rxd[t1q];
-      CSR_SUS:   csr_s1 = {3'h0, rxc[t1q], 3'h0, rx_err[t1q], rx_eop[t1q], rx_full[t1q],
-                          nxt_v[t1q], tx_busy[t1q]};
-      CSR_CRCPL: csr_s1 = crcp[t1q][15:0];
+      CSR_RXD:   csr_s1 = rxd[t1a];
+      CSR_SUS:   csr_s1 = {3'h0, rxc[t1b], 3'h0, rx_err[t1b], rx_eop[t1b], rx_full[t1b],
+                          nxt_v[t1b], tx_busy[t1b]};
+      CSR_CRCPL: csr_s1 = crcp[t1c][15:0];
       CSR_CRCPH: csr_s1 = crcp[t1q][31:16];
-      CSR_CRCN:  csr_s1 = {11'h0, crcn[t1q]};
-      CSR_SCFG:  csr_s1 = {12'h0, scfg[t1q]};
-      CSR_DADDR: csr_s1 = {6'h0, daddr[t1q]};
+      CSR_CRCN:  csr_s1 = {11'h0, crcn[t1a]};
+      CSR_SCFG:  csr_s1 = {12'h0, scfg[t1b]};
+      CSR_DADDR: csr_s1 = {6'h0, daddr[t1c]};
       default:   csr_s1 = 16'h0;
     endcase
   end

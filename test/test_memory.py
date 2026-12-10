@@ -180,7 +180,9 @@ async def test_host_access_while_threads_stream(dut):
     """Host RAM accesses take the port from running threads for a clock: the threads repeat the
     dropped access, so neither side loses or corrupts a word."""
     pw = await start(dut)
-    blk = 96
+    quarter = RAM_WORDS // 4
+    sh = quarter.bit_length() - 1
+    blk = min(96, quarter // 2)          # the other half of the last quarter is the host's
     src = f"""
         csrr r7, TID
         shli r7, {sh}
@@ -213,11 +215,12 @@ check:
     for t in range(1, 4):
         await pw.frame(0x0C, t, 0)
     await pw.run(0xF)
-    # the host keeps hammering the last page (768..1023, beyond the threads' words) meanwhile
+    # the host keeps hammering the top words (beyond the threads' words) meanwhile
     rnd = random.Random(3)
     seen = {}
+    hbase, hspan = 3 * quarter + blk, quarter - blk
     for _ in range(40):
-        a = 768 + 200 + rnd.randrange(50)
+        a = hbase + rnd.randrange(hspan)
         v = rnd.getrandbits(16)
         await pw.ram_write(a, v)
         seen[a] = v
