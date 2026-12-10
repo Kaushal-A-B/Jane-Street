@@ -234,6 +234,22 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   the bounded check must find (all three are caught). These are properties of the timing
   and isolation machinery. They do not prove that a protocol is right, or the CRC
   and serial unit arithmetic, which the simulation tests check.
+- Static timing certification: `tools/pwcheck.py` (`docs/timing-check.md`) reads a firmware source
+  and proves, from the instructions and the declared or programmed tick spacing alone, that a thread
+  cannot set `late` (every path between two `sync`s fits in the tick at four clocks an instruction),
+  and that each `TOUT`/`TOE` write lands on the tick of the `sync` that follows it. It refuses what it
+  cannot prove, and says which of three things it is: a path too long, a loop or an external wait
+  without `sync` while the clock runs, or something it cannot decide. The output is a report and a JSON
+  certificate with every checked path and its bound, and `pwasm.py --check` will not write a hex
+  file for a program that is rejected. The model comes from `src/pw_core.v`. It was validated three
+  ways: fast unit tests with mutations of the bundled firmware (an added instruction, a removed
+  `sync`, a clock left running); a randomised test in which 220 random programs run on an
+  independent cycle model, and every certified one must stay free of `late`; and RTL simulation,
+  where loops of 3 and 6 slots are accepted at exactly 4 clocks per slot and raise `late` just
+  below, and `uart_tx`, `spi_master` and `uart_rx` run at the smallest certified tick without `late`
+  while slower ticks are rejected and raise it. The check is sufficient, not exact: firmware that
+  leans on the hardware's silence of `late` while the serial transmitter is busy is rejected
+  or needs a longer tick than it really does (`docs/timing-check.md` lists what is not covered).
 - FPGA prototype: not done yet.
 
 ## Area and timing
