@@ -1,5 +1,6 @@
-"""Data memory: 1024 words reached through DADDR, DATA (auto-increment) and DATAN, and by the
-host with RAMW (0x0D), RAMR (0x0E) and the page register RAMP (0x0F)."""
+"""Data memory (RAM_WORDS words, read from src/pw_core.v) reached through DADDR, DATA (auto-increment)
+and DATAN, and by the host with RAMW (0x0D) and RAMR (0x0E). Addresses above 255 use the page
+register RAMP (0x0F) when the RAM is larger than one page."""
 
 import os
 import random
@@ -82,7 +83,8 @@ sum:
     assert await pw.reg(0, 4) == 0, "the pointer wraps from the last word to 0"
     assert await pw.reg(0, 5) == sum(vals) & 0xFFFF
     rnd = random.Random(5)
-    probe = [0, 1, 255, 256, 257, 511, 512, RAM_WORDS - 1] + [rnd.randrange(RAM_WORDS) for _ in range(24)]
+    probe = [a for a in (0, 1, 255, 256, 257, 511, 512) if a < RAM_WORDS] + [RAM_WORDS - 1]
+    probe += [rnd.randrange(RAM_WORDS) for _ in range(24)]
     for a in probe:
         assert await pw.ram_read(a) == vals[a], f"word {a}"
 
@@ -92,16 +94,18 @@ async def test_host_writes_all_pages(dut):
     """RAMP selects the page: words written through every page are distinct and read back."""
     pw = await start(dut)
     rnd = random.Random(8)
-    addrs = [0, 1, 255, 256, 511, 512, 767, 768, RAM_WORDS - 1] + [rnd.randrange(RAM_WORDS) for _ in range(12)]
+    addrs = [a for a in (0, 1, 255, 256, 511, 512, 767, 768) if a < RAM_WORDS] + [RAM_WORDS - 1]
+    addrs += [rnd.randrange(RAM_WORDS) for _ in range(12)]
     want = {}
     for a in addrs:
         want[a] = rnd.getrandbits(16)
         await pw.ram_write(a, want[a])
     for a in addrs:
         assert await pw.ram_read(a) == want[a], f"word {a}"
-    await pw.ram_write(768, 0xABCD)
-    await pw.ram_write(769, 0x1234)
-    await pw.load_asm(0, "ldi r1, 0\nldh r1, 3\ncsrw r1, DADDR\ncsrr r2, DATA\ncsrr r3, DATA\nhalt")
+    top = RAM_WORDS - 2
+    await pw.ram_write(top, 0xABCD)
+    await pw.ram_write(top + 1, 0x1234)
+    await pw.load_asm(0, f"ldi r1, {top & 255}\nldh r1, {top >> 8}\ncsrw r1, DADDR\ncsrr r2, DATA\ncsrr r3, DATA\nhalt")
     await pw.run(1)
     await pw.wait_halt(1, limit=400)
     assert [await pw.reg(0, 2), await pw.reg(0, 3)] == [0xABCD, 0x1234], "a thread reaches the top page"
@@ -130,12 +134,14 @@ async def test_pointer_modes_and_thread_isolation(dut):
 
 @cocotb.test(**skip_gl)
 async def test_four_threads_write_and_read_together(dut):
-    """All four threads stream writes and then reads at full rate into their own 256-word page."""
+    """All four threads stream writes and then reads at full rate into their own quarter of the RAM."""
     pw = await start(dut)
-    blk = 128
+    quarter = RAM_WORDS // 4
+    sh = quarter.bit_length() - 1
+    blk = min(128, quarter)
     src = f"""
         csrr r7, TID
-        shli r7, 8
+        shli r7, {sh}
         csrw r7, DADDR
         csrr r6, TID
         shli r6, 12
@@ -166,7 +172,7 @@ check:
         want = sum((t << 12) | i for i in range(blk)) & 0xFFFF
         assert await pw.reg(t, 5) == want, f"thread {t}"
         for i in (0, 1, blk // 2, blk - 1):
-            assert await pw.ram_read(256 * t + i) == (t << 12) | i
+            assert await pw.ram_read(quarter * t + i) == (t << 12) | i
 
 
 @cocotb.test(**skip_gl)
@@ -177,7 +183,7 @@ async def test_host_access_while_threads_stream(dut):
     blk = 96
     src = f"""
         csrr r7, TID
-        shli r7, 8
+        shli r7, {sh}
         csrw r7, DADDR
         csrr r6, TID
         shli r6, 12
