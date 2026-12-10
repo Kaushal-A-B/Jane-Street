@@ -53,7 +53,7 @@
       "instances": {
         "core.dram.sram": {
           "location": [
-            3.36,
+            857.6,
             3.78
           ],
           "orientation": "FS"
@@ -77,9 +77,9 @@
   "ROUTING_OBSTRUCTIONS": [
     [
       "Metal4",
-      5.36,
+      859.6,
       5,
-      238.16,
+      1092.4,
       121
     ]
   ],
