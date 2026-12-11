@@ -9,9 +9,9 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install iverilog
+      - name: Install iverilog and the sigrok decoders
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog sigrok-cli
 
       # Set Python up and install cocotb
       - name: Setup python
@@ -24,6 +24,8 @@ jobs:
         run: pip install -r test/requirements.txt
 
       - name: Run tests
+        env:
+          REQUIRE_SIGROK: "1"   # the protocol decoder checks must run, not skip
         run: |
           cd test
           make clean
