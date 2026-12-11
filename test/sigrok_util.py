@@ -62,10 +62,10 @@ def samples(pw, channels, start=0, end=None):
     return bytes(out)
 
 
-def decode(pw, channels, spec, ann, start=0, end=None, rate=CLOCK_HZ):
+def decode(pw, channels, spec, ann, start=0, end=None, rate=CLOCK_HZ, extra=b""):
     """Run sigrok-cli. spec is the -P string (the decoder chain, channels numbered from 0 in the
     order of `channels`), ann the -A string. Returns the output lines."""
-    data = samples(pw, channels, start, end)
+    data = samples(pw, channels, start, end) + extra
     with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
         f.write(data)
         name = f.name
@@ -80,7 +80,7 @@ def decode(pw, channels, spec, ann, start=0, end=None, rate=CLOCK_HZ):
     return [l.rstrip() for l in r.stdout.splitlines() if l.strip()]
 
 
-def check(dut, pw, name, channels, spec, ann, expect=None, start=None, end=None, strip=None, rate=CLOCK_HZ, contains=None):
+def check(dut, pw, name, channels, spec, ann, expect=None, start=None, end=None, strip=None, rate=CLOCK_HZ, contains=None, extra=b""):
     """Decode and compare with the expected list of annotation texts (after the 'decoder-n: ' prefix).
     Missing sigrok-cli skips the check unless REQUIRE_SIGROK is set."""
     if not available():
@@ -90,7 +90,7 @@ def check(dut, pw, name, channels, spec, ann, expect=None, start=None, end=None,
         return None
     if start is None:
         start = getattr(pw, "t_run", 0) + 150  # after the program has set its pins to idle
-    lines = decode(pw, channels, spec, ann, start, end, rate)
+    lines = decode(pw, channels, spec, ann, start, end, rate, extra)
     if expect is None and contains is None:
         dut._log.warning("SIGROK-PROBE %s: %r", name, lines)
         return lines

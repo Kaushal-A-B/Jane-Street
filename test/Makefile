@@ -49,7 +49,7 @@ VERILOG_SOURCES += $(PWD)/tb.v
 TOPLEVEL = tb
 
 # List test modules to run, separated by commas and without the .py suffix:
-COCOTB_TEST_MODULES = test,test_serial,test_protocols,test_memory,test_timing_check,test_model_match,test_apps
+COCOTB_TEST_MODULES = test,test_serial,test_protocols,test_memory,test_timing_check,test_model_match,test_apps,test_buses
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim

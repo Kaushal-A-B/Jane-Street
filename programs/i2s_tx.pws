@@ -1,0 +1,64 @@
+; I2S transmitter (Philips format), 16 bits per channel, master clock only: BCLK = P1, WS = P2, SD = P3.
+; Mailbox: the left sample, then the right sample, 16 bits each. A frame goes out for every pair; the clock
+; stops between frames. SD changes while BCLK is low and is read on its rising edge; WS changes one BCLK
+; before the first bit of its channel (WS low = left). One tick is half a BCLK period.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 4              ; WS high, BCLK low, SD low
+        csrw r0, POUT
+        ldi  r7, 1              ; 1 until the first frame has gone out
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI           ; left
+w2:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w2
+        csrr r6, MBXI           ; right
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        tz   r7
+        bt   left
+        ldi  r4, 0              ; lead-in clock: WS falls, no data
+        csrw r4, TOUT
+        sync
+        ldi  r4, 2
+        csrw r4, TOUT
+        sync
+        ldi  r7, 0
+left:
+        mov  r5, r1
+        ldi  r2, 0              ; WS for this channel
+        call chan
+        mov  r5, r6
+        ldi  r2, 4
+        call chan
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+chan:
+        ldi  r3, 16
+cbit:
+        mov  r4, r5
+        shri r4, 15
+        shli r4, 3              ; SD
+        mov  r0, r2
+        teqi r3, 1
+        bf   nows
+        xori r0, 4              ; the last bit: WS moves to the other channel
+nows:
+        or   r4, r0
+        csrw r4, TOUT           ; BCLK low, new data
+        sync
+        ori  r4, 2
+        csrw r4, TOUT           ; BCLK high
+        sync
+        shli r5, 1
+        djnz r3, cbit
+        ret

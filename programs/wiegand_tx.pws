@@ -1,0 +1,66 @@
+; Wiegand card reader output: D0 = P1, D1 = P2, both idle high. A 0 is a low pulse on D0, a 1 a low pulse on D1.
+; Mailbox: word 0 = number of bits (1..32), word 1 = bits 31..16, word 2 = bits 15..0. The first bit sent is bit N-1.
+; One tick is the pulse width. Pulses are GAP + 2 ticks apart.
+; Defs: STEP_LO, STEP_HI, GAP
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 6
+        csrw r0, POUT
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI
+w1:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w1
+        csrr r1, MBXI
+w2:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w2
+        csrr r2, MBXI
+        ldi  r4, 32
+        sub  r4, r3             ; shift left until bit N-1 is at the top
+al:
+        tz   r4
+        bt   go
+        call shl
+        addi r4, -1
+        jmp  al
+go:
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+bit:
+        tbit r1, 15
+        bt   one
+        ldi  r0, 4              ; a 0: D0 low
+        jmp  pulse
+one:
+        ldi  r0, 2              ; a 1: D1 low
+pulse:
+        csrw r0, TOUT
+        sync
+        ldi  r0, 6
+        csrw r0, TOUT
+        sync
+        ldi  r5, GAP
+gap:
+        sync
+        djnz r5, gap
+        call shl
+        djnz r3, bit
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main
+shl:
+        shli r1, 1
+        mov  r0, r2
+        shri r0, 15
+        or   r1, r0
+        shli r2, 1
+        ret
