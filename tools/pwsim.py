@@ -646,7 +646,7 @@ class Chip:
     Parameters follow the RTL's memory sizes: imem_words program words (at most 256, the
     PC is 8 bits), ram_words data words (a power of two), daddr_bits is the width of each
     thread's data pointer register (the pointer is masked to ram_words when it is used).
-    The defaults are the RTL's: one 256 x 16 and one 1024 x 16 SRAM macro.
+    The defaults are the RTL's: 160 program words (latches) and one 256 x 16 SRAM macro.
 
     Both memories have one port and a registered address, which shows in two places.  A
     host command that uses a port (WRI for the program memory, RAMW and RAMR for the data
@@ -655,7 +655,7 @@ class Chip:
     thread issues the same instruction again in its next slot, so it is 4 clocks late.
     The other threads are not affected."""
 
-    def __init__(self, imem_words=256, ram_words=1024, daddr_bits=10,
+    def __init__(self, imem_words=160, ram_words=256, daddr_bits=8,
                  clock_hz=DEFAULT_CLOCK_HZ, power_on=True):
         assert ram_words & (ram_words - 1) == 0, "ram_words must be a power of two"
         self.imem_words = imem_words

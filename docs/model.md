@@ -55,8 +55,8 @@ modes give the same chip state and the same pin trace apart from the MISO wiggle
 
 ### Parameters
 
-`Chip(imem_words=256, ram_words=1024, daddr_bits=10, clock_hz=66666667)`. They follow the RTL
-memories (one 256 x 16 and one 1024 x 16 SRAM macro): `ram_words` must be a power of two,
+`Chip(imem_words=160, ram_words=256, daddr_bits=8, clock_hz=66666667)`. They follow the RTL
+memories (160 latch words of program memory and one 256 x 16 SRAM macro of data memory): `ram_words` must be a power of two,
 `daddr_bits` is the width of the per-thread data pointer register (the pointer is masked to
 `ram_words` when it is used and wraps at `2**daddr_bits` in the register), and
 `host_ram_addr()` is the one place that maps a `RAMW`/`RAMR` frame to a word: the page

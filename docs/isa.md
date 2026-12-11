@@ -3,8 +3,8 @@
 ## Machine
 
 - 4 threads, round robin. Each thread issues one instruction every 4 clocks.
-- 16-bit instructions, 160 words of program memory shared by all threads, and 32 words
-  of data memory (see Data memory).
+- 16-bit instructions, 160 words of program memory (latches) shared by all threads, and 256 words
+  of data memory (an SRAM macro, see Data memory).
 - Per thread: 8 registers `r0`..`r7` (16 bits), 8-bit PC, 8-bit link register,
   one flag `F`.
 - A thread that executes `sync` or `wpin` and is not ready retries on its next
@@ -89,7 +89,7 @@
 | 25 | `CRCN` | rw | number of bits fed per `CRCIN` write, 1 to 16 (reset value 8) |
 | 26 | `CRCIN` | w | feed the low `CRCN` bits of the value into the CRC, LSB first |
 | 27 | `SCFG` | rw | bit stuffing options: `[0]` transmit after 5 instead of 6, `[1]` transmit identical-bit stuffing (CAN), `[2]` receive after 5, `[3]` receive identical-bit stuffing |
-| 28 | `DADDR` | rw | data pointer, 7 bits, one per thread |
+| 28 | `DADDR` | rw | data pointer, 8 bits, one per thread |
 | 29 | `DATA` | rw | data memory word at the pointer; the pointer goes up by one after each read or write |
 | 30 | `DATAN` | rw | the same word, the pointer stays |
 
@@ -196,13 +196,11 @@ data: `B001` for CRC-16 and `06` for CRC-5 in this reflected register.
 
 ## Data memory
 
-32 words of 16 bits, shared by all threads, kept in latches. Each thread has a pointer,
-`DADDR` (7 bits, reset to 0). `csrr` or `csrw` of `DATA` reads or writes the word at the
-pointer and then adds one to it (wrapping from 31 to 0). `DATAN` does the same without
+256 words of 16 bits, shared by all threads, in one SRAM macro (IHP RM_IHPSG13_1P_256x16). Each thread has a pointer,
+`DADDR` (8 bits, reset to 0). `csrr` or `csrw` of `DATA` reads or writes the word at the
+pointer and then adds one to it (wrapping from 255 to 0). `DATAN` does the same without
 moving the pointer. The word read by an instruction is the one the memory held when
 the previous instruction of the thread finished, so a write can be read back by the next
 instruction. The memory is not cleared by reset and starts with undefined contents.
 
-The host reaches the same memory with `RAMW` (`0D`: addr, wdata) and `RAMR` (`0E`). A host write that
-arrives in the same clock as a thread's write is lost, so the host should write while the
-threads that use the memory are stopped, or before they start.
+The host reaches the same memory with `RAMW` (`0D`: addr, wdata) and `RAMR` (`0E`). The memory has one port: a host access takes it for one clock, and the thread whose own data access falls in that clock repeats the instruction in its next slot (4 clocks late). No access is lost. The page register `RAMP` (`0F`) is accepted but has no effect, because the frame's 8-bit address field already reaches every word.

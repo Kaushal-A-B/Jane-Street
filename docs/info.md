@@ -60,12 +60,12 @@ SCK must be slower than the system clock divided by 10.
 | `0A` RDPC | read `{flag, pc}` of thread addr[1:0] |
 | `0B` CLRLATE | wdata[3:0] = clear the late flags of these threads |
 | `0C` SETPC | set the PC of thread addr[1:0] to wdata[7:0] |
-| `0D` RAMW | write data memory word addr[6:0] = wdata |
-| `0E` RAMR | read data memory word addr[6:0] (result in the next frame) |
+| `0D` RAMW | write data memory word addr[7:0] = wdata |
+| `0E` RAMR | read data memory word addr[7:0] (result in the next frame) |
 
 ### Instruction set
 
-16-bit instructions, 160 words of program memory and 32 words of data memory (both latches) shared by all threads, eight
+16-bit instructions, 160 words of program memory (latches) and 256 words of data memory (SRAM macro) shared by all threads, eight
 16-bit registers per thread, one condition flag per thread. The full reference
 with encodings is in `docs/isa.md`. Branch targets are absolute 8-bit addresses.
 
