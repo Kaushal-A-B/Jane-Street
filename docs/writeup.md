@@ -15,8 +15,8 @@ sender's clock.
 
 On top of that sits a per-thread serial unit (NRZI, bit stuffing, Manchester,
 differential pin pairs, end-of-packet detection) and a shared CRC unit, for the
-protocols that are too fast or too fiddly to bit-bang. Thirty-three pieces of firmware
-run on the same silicon, and thirty-nine protocols and devices are decoded correctly by sigrok, an
+protocols that are too fast or too fiddly to bit-bang. Thirty-four pieces of firmware
+run on the same silicon, and forty protocols and devices are decoded correctly by sigrok, an
 independent open-source logic-analyser toolkit (`docs/decoders.md`). Some programs drive a bus: UART (send and receive), SPI master,
 I2C master with clock stretching, USB low-speed packets (send and receive, CRC-5
 and CRC-16), 10BASE-T frame transmit, WS2812 LEDs, a JTAG master, a PS/2
@@ -114,6 +114,7 @@ All numbers are from the simulation tests. "Words" is the program size.
 | Clocked two-wire engine | 86 | ARM SWD (line reset, JTAG to SWD switch, IDCODE, CTRL/STAT write and read) and Ethernet MDIO (PHY register reads and a write), decoded by sigrok |
 | UART, any frame | 87 | 8N1, 7E1, 8O2, 5N1, 9N1, 8M1 and 6E2 decoded by sigrok without parity or framing errors |
 | Waveform recorder and player | 37 + 27 | record any pin activity into the data memory and play it back with the recorded timing to the tick: an NEC remote, a UART string and an RC5 frame, none of which the programs know, replayed and decoded by sigrok |
+| Bit-stream player | 46 | a bit stream the host built (a FlexRay frame with byte start sequences, CRC-11 and CRC-24) played from the data memory at one bit per 6 clocks, 10 Mbit/s at 60 MHz; sigrok reports both CRCs OK |
 | I2S audio | 53 | left and right 16-bit words decoded by sigrok |
 | Wiegand card reader | 52 | a 26-bit card, every bit decoded by sigrok |
 | PS/2 keyboard (device) | 51 | eight scan codes, parity OK, decoded by sigrok |
@@ -214,7 +215,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   Ethernet, device models for UART, SPI, I2C, PS/2, and a JTAG state machine.
   The CRC unit is checked against the published CRC-32 and CRC-16/USB check
   values.
-- Independent decoders: the pin waveforms of thirty-nine protocols and devices are decoded by sigrok's
+- Independent decoders: the pin waveforms of forty protocols and devices are decoded by sigrok's
   protocol decoders, which other people wrote, and compared with what was sent (`docs/decoders.md`,
   `test/sigrok_util.py`). That catches a misreading of a standard that a model written by us would share.
 - Negative tests: a program that is too slow must set the late flag; bad CRC,

@@ -14,7 +14,7 @@ sample rate given to sigrok is scaled to match, so the decoder sees real-time ti
 
 To run them on your own machine: `sudo apt install sigrok-cli`, then `cd test && make`.
 
-## Thirty-nine protocols and devices
+## Forty protocols and devices
 
 | # | Protocol or device | sigrok decoder | What it decoded | Firmware |
 |---|---|---|---|---|
@@ -57,6 +57,7 @@ To run them on your own machine: `sudo apt install sigrok-cli`, then `cd test &&
 | 37 | DCF77 time signal | dcf77 | 23:59, Thursday 31 December 2026, from a waveform table written by the host | `replay` |
 | 38 | Stepper motor step and direction | stepper_motor | a speed ramp from 50 to 154 steps/s and a reversal | `replay` |
 | 39 | HDMI-CEC | cec | two frames, every byte acknowledged | `cec_tx` |
+| 40 | FlexRay at 10 Mbit/s | flexray | a static frame: frame ID, length, header CRC OK, cycle, four data bytes, frame CRC OK | `stream_tx` |
 
 Rows 3 to 8, 11, 12, 31, 34 and 35 run on the two generic firmware programs `spi_host` and `i2c_master`. That is the
 point of a programmable chip: a new device is a new sequence of bytes, not a new circuit. Rows 15 and 16
@@ -79,14 +80,14 @@ To avoid showing only what we picked, `tools/draw_protocols.py` draws protocols 
 | ds243x | done (row 33) |
 | st7735 | done (row 34); needed a D/C output pin and 1 to 8 bit transfers added to `spi_host` |
 | dcf77 | done (row 37), with a waveform table written by the host |
-| flexray | not done: 10 Mbit/s with CRC-11 and CRC-24 needs a 6-clock tick and a new program |
+| flexray | done (row 40): the host builds the bit stream (byte start sequences, CRC-11 and CRC-24), `stream_tx` plays it from the data memory at one bit per 6 clocks, 10 Mbit/s at 60 MHz |
 | mlx90614 | done at the I2C layer. sigrok's mlx90614 decoder is marked "quick hack" in its source and only accepts a sequence a real device never sends; the SMBus read, with its PEC (CRC-8) checked in the test, is verified by the I2C decoder |
 | cec | done (row 39) |
 | eeprom93xx | done (row 35); needed an active-high chip select and 1 to 8 bit transfers in `spi_host` |
 | stepper_motor | done (row 38) |
 
-Ten of twelve. Getting there changed the firmware in three places (the SPI host above, a new 24-word parallel bus
-writer, a new 70-word CEC initiator); the CPU, the serial unit and the RTL did not change.
+Eleven of twelve. Getting there changed the firmware in four places (the SPI host above, a 24-word parallel bus writer, a
+70-word CEC initiator, a 46-word bit-stream player); the CPU, the serial unit and the RTL did not change. Only `iec` is left.
 
 ## Record and replay
 

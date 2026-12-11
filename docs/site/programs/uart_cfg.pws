@@ -40,10 +40,10 @@ char:
         shli r3, 1              ; chunk 1 = start bit (0) and the data bits
         mov  r4, r7
         addi r4, 1
-        ldi  r0, T_RUN
-        csrw r0, TCFG
         csrw r3, TXD
         csrw r4, TXN
+        ldi  r0, T_RUN         ; start the clock when there is something to send
+        csrw r0, TCFG
         tz   r6
         bt   nopar
         mov  r0, r2             ; xor of the data bits

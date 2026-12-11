@@ -29,11 +29,11 @@ rev:
         shri r4, 15             ; the last bit of the frame, which does not fit in the first chunk
         shli r2, 1
         ori  r2, 1              ; start bit 1 goes first, the 16-bit register keeps the next 15 bits
-        ldi  r0, T_RUN
-        csrw r0, TCFG
         csrw r2, TXD            ; start bit and the first 15 bits
         ldi  r0, 16
         csrw r0, TXN
+        ldi  r0, T_RUN          ; start the clock when there is something to send
+        csrw r0, TCFG
 w1:
         csrr r0, SUS
         tbit r0, 1

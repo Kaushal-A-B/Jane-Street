@@ -48,6 +48,8 @@
       what: "Eight data pins and a write strobe, the way an LCD, a DAC or a FIFO is written; sigrok's parallel decoder reads every byte." },
     { id: "cec_tx", name: "HDMI-CEC initiator", cat: "bus", words: 70, period: 80, tickNote: "0.1 ms",
       what: "One open-drain wire, start bit, data, EOM and ACK bits with the standard's pulse times; a follower acknowledges and sigrok decodes the frames." },
+    { id: "stream_tx", name: "Bit-stream player (FlexRay)", cat: "bus", words: 46, period: 6, tickNote: "one bit: 10 Mbit/s at 60 MHz",
+      what: "Streams a bit stream the host built from the data memory with no gaps; a FlexRay frame with CRC-11 and CRC-24 decoded by sigrok, both CRCs OK." },
     // industrial and hobby
     { id: "modbus_rtu", name: "Modbus RTU request", cat: "ind", words: 93, period: 100, tickNote: "one bit time",
       what: "The standard's own example frame (01 03 00 00 00 0A) with CRC C5 CD, 8E1 parity, 3.5 characters of silence.", wave: "modbus_rtu", trace: "modbus_rtu" },

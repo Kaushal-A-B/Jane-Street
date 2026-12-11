@@ -10,8 +10,8 @@ firmware, all at once, one per thread.
 - [Instruction set](docs/isa.md)
 - `src/` RTL, `test/` cocotb tests (`cd test && make`)
 - `formal/` SymbiYosys proofs of thread isolation and pin timing (`formal/run.sh prove`)
-- `tools/pwasm.py` assembler, `programs/` thirty-three pieces of firmware
-- [Checked by sigrok's decoders](docs/decoders.md): thirty-nine protocols and devices read back correctly by an independent implementation
+- `tools/pwasm.py` assembler, `programs/` thirty-four pieces of firmware
+- [Checked by sigrok's decoders](docs/decoders.md): forty protocols and devices read back correctly by an independent implementation
 - `tools/pwcheck.py` static timing certifier for firmware, `pwasm.py --check` ([how it works](docs/timing-check.md))
 
 ## Project site

@@ -1,0 +1,60 @@
+; Bit stream player at one bit per tick: streams the data memory out of P0 through the serial transmitter, with
+; the holding slot refilled before it runs dry, so the line has no gaps. The host builds the whole bit stream (frame
+; sync, byte start sequences, CRC) and writes it as 16-bit chunks, first bit in the LSB, starting at address 0. The
+; firmware knows nothing about the protocol. The bit rate is the tick rate: one tick every 6 clocks is 10 Mbit/s at 60 MHz.
+; Mailbox: word 0 = number of chunks (at least 1), word 1 = number of bits in the last chunk (1..16).
+; P0 idles at the level the host sets with POUT (high). Replies 0 when the last bit has gone out.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle high
+        ldi  r0, 0
+        csrw r0, TXCFG          ; plain levels on pin P0
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r4, MBXI           ; chunks
+w1:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w1
+        csrr r5, MBXI           ; bits in the last chunk
+        ldi  r0, 0
+        csrw r0, DADDR
+        ldi  r6, 0              ; 0 until the bit clock has been started
+chunk:
+        csrr r1, DATA
+        ldi  r2, 16
+        teqi r4, 1
+        bf   full
+        mov  r2, r5
+full:
+wslot:
+        csrr r0, SUS
+        tbit r0, 1
+        bt   wslot
+        csrw r1, TXD
+        csrw r2, TXN
+        tz   r6
+        bf   started
+        ldi  r0, T_RUN          ; the clock starts once there is something to send, so no tick finds the sender idle
+        csrw r0, TCFG
+        ldi  r6, 1
+started:
+        djnz r4, chunk
+wbusy:
+        csrr r0, SUS
+        tbit r0, 0
+        bt   wbusy
+        ldi  r0, 0
+        csrw r0, TCFG
+        ldi  r0, 2
+        csrw r0, TSTAT          ; at 6 clocks per tick the last tick arrives before this loop can stop the clock: not a missed deadline
+        ldi  r0, 0
+        csrw r0, MBXO
+        jmp  main

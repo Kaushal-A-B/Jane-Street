@@ -366,6 +366,7 @@ PROGRAM_TESTS = [
     ("capture_replay", t_replay.test_record_and_replay_uart),
     ("parallel_tx", t_devices.test_parallel_bus_writes),
     ("cec_tx", t_devices.test_hdmi_cec_messages),
+    ("stream_tx", t_devices.test_flexray_static_frame),
 ]
 
 

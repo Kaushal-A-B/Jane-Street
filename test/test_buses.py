@@ -426,6 +426,7 @@ async def test_uart_any_frame_format(dut):
         width = (n + 3) // 4
         sr.check(dut, pw, f"uart {n}{'NEOM'[par]}{1 + two}", [("uo", 0)], spec, "uart=rx-data:rx-parity-err:rx-warnings",
                  [f"{c:0{width}X}" for c in chars], start=mark - 50)
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"
 
 
 # ------------------------------------------------------------------ DALI
@@ -447,3 +448,4 @@ async def test_dali_forward_frames(dut):
     sr.check(dut, pw, "dali meaning", [("uo", 1)], "dali:dali=0", "dali", rate=int(half / 416.7e-6), start=mark - 100,
              contains=["Command: 254 (Application Specific Command 254)", "Extended Command: A3 (DTR = DATA)", "BROADCAST",
                        "Command: 0 (Immediate Off)"])
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"

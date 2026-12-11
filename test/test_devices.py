@@ -481,3 +481,51 @@ async def test_hdmi_cec_messages(dut):
     assert await send(0x46, 1, False) == 0                                    # <Give OSD Name>
     sr.check(dut, pw, "cec", [("bus", 0)], "cec:cec=0", "cec=frames:bytes:warnings:ack:nack", rate=int(tick / 0.0001), start=mark - 100,
              expect=["0x04", "ACK", "0x04", "ACK", "04:04", "0x40", "ACK", "0x46"])   # a frame closes when the next one starts
+
+
+# --------------------------------------------------------- FlexRay at 10 Mbit/s
+def crc_msb(data, nbits, poly, width, init):
+    reg = init
+    for i in range(nbits - 1, -1, -1):
+        bit = ((reg >> (width - 1)) & 1) ^ ((data >> i) & 1)
+        reg = (reg << 1) & ((1 << width) - 1)
+        if bit:
+            reg ^= poly
+    return reg
+
+
+def flexray_bits(frame_id, payload, cycle, sync=0, startup=0):
+    """The bits of one static-segment frame on channel A: TSS, FSS, header, payload and CRC with a byte start sequence
+    before every byte, and the frame end sequence."""
+    length = len(payload) // 2                                  # in 16-bit words
+    hcrc = crc_msb(sync << 19 | startup << 18 | frame_id << 7 | length, 20, 0x385, 11, 0x1A)
+    header = (0 << 39 | 0 << 38 | 1 << 37 | sync << 36 | startup << 35 | frame_id << 24 | length << 17 | hcrc << 6 | cycle)
+    body = list(header.to_bytes(5, "big")) + list(payload)
+    crc = crc_msb(int.from_bytes(bytes(body), "big"), 8 * len(body), 0x5D6DCB, 24, 0xFEDCBA)
+    body += list(crc.to_bytes(3, "big"))
+    bits = [0] * 5 + [1]                                        # transmission start, frame start
+    for byte in body:
+        bits += [1, 0] + [(byte >> k) & 1 for k in range(7, -1, -1)]
+    return bits + [0, 1], hcrc, crc
+
+
+@cocotb.test(**skip_gl)
+async def test_flexray_static_frame(dut):
+    pw = await start(dut)
+    await pw.load_asm(0, load_source("stream_tx.pws"), step_defs(6), base=0)
+    await pw.run(0b0001)
+    await settle(pw, 300)
+    bits, hcrc, crc = flexray_bits(frame_id=5, payload=[0xDE, 0xAD, 0xBE, 0xEF], cycle=7)
+    chunks = [sum(b << k for k, b in enumerate(bits[i:i + 16])) for i in range(0, len(bits), 16)]
+    last = len(bits) - 16 * (len(chunks) - 1)
+    for k, w in enumerate(chunks):
+        await pw.ram_write(k, w)
+    mark = pw.cycle
+    await pw.mbx_send(0, len(chunks))
+    await pw.mbx_send(0, last)
+    assert await pw.mbx_recv(0, limit=5000) == 0
+    sr.check(dut, pw, "flexray", [("uo", 0)], "flexray:channel_type=A:bitrate=10000000", "flexray", rate=60_000_000, start=mark - 50,
+             contains=["Null frame indicator: data frame", "Frame ID: 5", "Payload length: 2", f"Header CRC: 0x{hcrc:X} (OK)", "Cycle: 7",
+                       "Data byte 0: 0xde", "Data byte 1: 0xad", "Data byte 2: 0xbe", "Data byte 3: 0xef",
+                       f"Frame CRC: 0x{crc:X} (OK)"])
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"
