@@ -105,7 +105,11 @@ it on another thread and has sigrok decode the replayed pins. Neither program kn
   bytes, so those frames are compared without the CRC. Its LIN decoder reports data bytes as errors, so the
   bytes are decoded by the UART decoder and the header by the LIN decoder. Each of these is stated in the
   test next to the check.
-- **One real finding.** The test frame with identifier 0x7FF is flagged by the CAN decoder ("bits 10..4
+- **A bug in our own firmware.** The first DALI program lost the last data bit of every frame (it shifted a 16-bit
+  register left and dropped its top bit). Our own test frames all had an even data byte, so the model, the timing check and
+  the cycle-exact comparison all passed. sigrok decoded 0x80 for the frame that sent 0x81. Fixed, and that frame is
+  now in the test.
+- **A frame the standard forbids.** The test frame with identifier 0x7FF is flagged by the CAN decoder ("bits 10..4
   must not be all recessive"). The standard forbids that identifier on a bus. The chip sent what it was told
   to; it is kept as a test of all-ones stuffing.
 - **SWD turnaround.** The chip puts the host's clocks where sigrok's SWD decoder expects the target's acknowledge
