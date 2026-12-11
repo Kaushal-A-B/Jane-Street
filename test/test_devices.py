@@ -320,3 +320,164 @@ async def test_stepper_motor_ramp_and_reversal(dut):
     sr.check(dut, pw, "stepper", [("uo", 1), ("uo", 2)], "stepper_motor:step=0:dir=1", "stepper_motor=speed:position",
              rate=int(tick / 0.0001), start=mark,
              contains=[f"{round(10000 / d)} steps/s" for d in periods[:10]] + ["-11 steps", "-10 steps", "-9 steps"])
+
+
+# ----------------------------------------------------------------- 1-Wire devices
+from test_protocols import onewire_bus, ow_cmd, dallas_crc8, OneWireSlave  # noqa: E402
+
+
+class OneWireDevice(OneWireSlave):
+    """A 1-Wire device that follows ROM commands and then a function command through a handler. handler(bytes_so_far)
+    returns None to keep listening, or an iterable of bytes that the device then sends, one per read slot."""
+
+    def __init__(self, us, rom, handler):
+        super().__init__(us, rom)
+        self.handler = handler
+        self.got = []
+        self.queue = []
+        self.rom_done = False
+        self.sample_at = None
+
+    def clock(self, cyc, master_low):
+        us = self.us
+        if master_low and not self.m_low:
+            self.m_fall = cyc
+            if self.state == "send":
+                if not self.queue:
+                    nxt = next(self.stream, None)
+                    self.queue = [(nxt >> k) & 1 for k in range(8)] if nxt is not None else []
+                    if not self.queue:
+                        self.state = "command"
+                if self.state == "send":
+                    bit = self.queue.pop(0)
+                    if bit == 0:
+                        self.slave_low_until = cyc + 35 * us
+            if self.state == "command":
+                self.sample_at = cyc + 30 * us
+        if self.m_low and not master_low:
+            width = cyc - self.m_fall
+            self.low_log.append(width)
+            if width >= 400 * us:
+                self.present_at = cyc + 30 * us
+                self.state, self.cmd, self.ncmd = "command", 0, 0
+                self.got, self.queue, self.rom_done = [], [], False
+        self.m_low = master_low
+        if self.present_at is not None and cyc == self.present_at:
+            self.slave_low_until = cyc + 120 * us
+            self.present_at = None
+        if self.sample_at is not None and cyc == self.sample_at:
+            self.sample_at = None
+            bit = 0 if master_low else 1
+            self.cmd |= bit << self.ncmd
+            self.ncmd += 1
+            if self.ncmd == 8:
+                byte, self.cmd, self.ncmd = self.cmd, 0, 0
+                self.got.append(byte)
+                out = self.handler(self.got)
+                if out is not None:
+                    self.stream = iter(out)
+                    self.queue = []
+                    self.state = "send"
+
+
+async def ow_session(dut, handler, rom_body=(0x29, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66)):
+    pw = await start(dut)
+    tick = 60
+    us = tick // 3
+    rom = list(rom_body) + [dallas_crc8(list(rom_body))]
+    await pw.own_pins({8: 3})
+    await pw.load_asm(3, load_source("onewire_master.pws"), step_defs(tick))
+    dev = OneWireDevice(us, rom, handler)
+    cocotb.start_soon(onewire_bus(pw, dev))
+    await pw.run(0b1000)
+    await settle(pw, 200)
+    return pw, dev, us
+
+
+@cocotb.test(**skip_gl)
+async def test_ds2408_eight_channel_switch(dut):
+    pins = [0xA5, 0x5A, 0xFF, 0x00]
+
+    def handler(got):
+        if got[0] == 0xCC and len(got) == 2 and got[1] == 0xF5:      # Skip ROM, Channel Access Read
+            return iter(pins * 4)
+        return None
+    pw, dev, us = await ow_session(dut, handler)
+    mark = pw.cycle
+    assert await ow_cmd(pw, 1) == 1
+    await ow_cmd(pw, 2, 0xCC)
+    await ow_cmd(pw, 2, 0xF5)
+    got = [await ow_cmd(pw, 3) for _ in range(4)]
+    assert got == pins, [hex(x) for x in got]
+    sr.check(dut, pw, "ds2408", [("bus", 0)], "onewire_link:owr=0:overdrive=no,onewire_network,ds2408", "ds2408", rate=us * 1_000_000,
+             start=mark - 100,
+             contains=["Reset/presence: true", "Channel Access Read (0xf5)", "PIO sample: 0x5a",
+                       "PIO sample: 0xff", "PIO sample: 0x00"])   # the decoder uses the first byte only to mark where the samples begin
+
+
+@cocotb.test(**skip_gl)
+async def test_ds2433_eeprom_read_memory(dut):
+    mem = [(0x40 + 3 * k) & 255 for k in range(256)]
+
+    def handler(got):
+        if len(got) == 4 and got[0] == 0xCC and got[1] == 0xF0:     # Skip ROM, Read Memory, address low and high
+            return iter(mem[got[2]:])
+        return None
+    pw, dev, us = await ow_session(dut, handler)
+    mark = pw.cycle
+    assert await ow_cmd(pw, 1) == 1
+    await ow_cmd(pw, 2, 0xCC)
+    await ow_cmd(pw, 2, 0xF0)
+    await ow_cmd(pw, 2, 0x10)
+    await ow_cmd(pw, 2, 0x00)
+    got = [await ow_cmd(pw, 3) for _ in range(6)]
+    assert got == mem[0x10:0x16], [hex(x) for x in got]
+    sr.check(dut, pw, "ds2433", [("bus", 0)], "onewire_link:owr=0:overdrive=no,onewire_network,ds243x", "ds243x", rate=us * 1_000_000,
+             start=mark - 100,
+             contains=["Reset/presence: true", "Function command: Read memory (0xf0)", "Target address: 0x0010"] +
+                      [f"Data: 0x{x:02x}" for x in mem[0x10:0x16]])
+
+
+# ----------------------------------------------------------------------- HDMI-CEC
+@cocotb.test(**skip_gl)
+async def test_hdmi_cec_messages(dut):
+    pw = await start(dut)
+    tick = 80                                                      # 0.1 ms
+    await pw.own_pins({8: 3})
+    await pw.load_asm(3, load_source("cec_tx.pws"), step_defs(tick))
+    await pw.run(0b1000)
+    await settle(pw, 300)
+    ack_hold = 15 * tick                                           # a follower holds the ACK bit low for 1.5 ms
+
+    async def follower():
+        from cocotb.triggers import RisingEdge
+        cyc, last_fall, falls, hold_until = 0, -10**9, 0, 0
+        low_p = False
+        while True:
+            await RisingEdge(dut.clk)
+            cyc += 1
+            chip_low = bool(int(dut.uio_oe.value) & ~int(dut.uio_out.value) & 1)
+            if chip_low and not low_p:
+                if cyc - last_fall > 100 * tick:
+                    falls = 0                                      # a new frame: this fall is the start bit
+                if falls >= 1 and (falls - 1) % 10 == 9:
+                    hold_until = cyc + ack_hold                    # the ACK bit: acknowledge it
+                falls += 1
+                last_fall = cyc
+            low_p = chip_low
+            pw.set_uio(0, 0 if (chip_low or cyc < hold_until) else 1)
+    cocotb.start_soon(follower())
+    await settle(pw, 10)
+    mark = pw.cycle
+
+    async def send(byte, eom, first):
+        await pw.mbx_send(3, (0x8000 if first else 0) | (0x100 if eom else 0) | byte)
+        return await pw.mbx_recv(3, limit=4000)
+
+    assert await send(0x04, 0, True) == 0, "header not acknowledged"
+    assert await send(0x04, 1, False) == 0, "opcode not acknowledged"        # <Image View On> to the playback device
+    await settle(pw, 100 * tick)
+    assert await send(0x40, 0, True) == 0
+    assert await send(0x46, 1, False) == 0                                    # <Give OSD Name>
+    sr.check(dut, pw, "cec", [("bus", 0)], "cec:cec=0", "cec=frames:bytes:warnings:ack:nack", rate=int(tick / 0.0001), start=mark - 100,
+             expect=["0x04", "ACK", "0x04", "ACK", "04:04", "0x40", "ACK", "0x46"])   # a frame closes when the next one starts

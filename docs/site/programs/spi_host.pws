@@ -2,9 +2,13 @@
 ; SCK = output P1, MOSI = output P2, CS = output P3 (active low), MISO = input pin MISOPIN.
 ; One tick is half an SCK period.
 ;
+; A data/command output D/C = P4 is there for SPI displays, and chip select can be active high (Microwire).
+;
 ; Mailbox command word: bits 15:8 command, bits 7:0 data
-;   0 set the mode: data bit 1 = CPOL, bit 0 = CPHA     1 chip select low
-;   2 transfer one byte, returns the byte received        3 chip select high
+;   0 set the mode: data bit 1 = CPOL, bit 0 = CPHA, bit 2 = chip select is active high
+;   1 chip select asserted                                2 transfer one byte, returns the byte received
+;   3 chip select released                                4 set D/C (P4) to data bit 0
+;   5 bits per transfer, 1 to 8 (0 = 8): the data is right aligned, MSB first, and so is the reply
 ; Every other command returns 0.
 ; Defs: STEP_LO, STEP_HI, MISOPIN
 
@@ -32,19 +36,44 @@ main:
         bt   csh
         teqi r4, 2
         bt   xfer
+        teqi r4, 4
+        bt   dc
+        teqi r4, 5
+        bt   nbits
 reply0:
         ldi  r0, 0
         csrw r0, MBXO
         jmp  main
 mode:
         mov  r7, r6
-        andi r7, 3
-        jmp  apply
+        andi r7, 7
+        andi r1, 16             ; keep D/C, release chip select in the new polarity
+        jmp  csh2
 csl:
-        ldi  r1, 0
+        andi r1, 16
+        tbit r7, 2
+        bf   apply
+        ori  r1, 8              ; active high: asserted is high
         jmp  apply
 csh:
-        ldi  r1, 8
+        andi r1, 16
+csh2:
+        ori  r1, 8
+        tbit r7, 2
+        bf   apply
+        xori r1, 8              ; active high: released is low
+        jmp  apply
+nbits:
+        andi r6, 15
+        shli r6, 3
+        andi r7, 7
+        or   r7, r6
+        jmp  reply0
+dc:
+        andi r1, 8              ; keep chip select
+        andi r6, 1
+        shli r6, 4
+        or   r1, r6
 apply:
         call calc
         csrw r2, POUT
@@ -58,8 +87,23 @@ calc:                           ; r2 = idle SCK level + CS, r3 = the other SCK l
         or   r3, r1
         ret
 xfer:
-        ldi  r4, 0
+        mov  r5, r7
+        shri r5, 3              ; bits per transfer
+        tz   r5
+        bf   nok
         ldi  r5, 8
+nok:
+        ldi  r4, 8
+        sub  r4, r5             ; align the data to the top of the byte
+al:
+        tz   r4
+        bt   aligned
+        shli r6, 1
+        addi r4, -1
+        jmp  al
+aligned:
+        andi r6, 255
+        ldi  r4, 0
         ldi  r0, T_RUN
         csrw r0, TCFG
         tbit r7, 0

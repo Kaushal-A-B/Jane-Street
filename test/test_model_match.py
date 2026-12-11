@@ -32,6 +32,7 @@ import test_memory as t_mem  # noqa: E402
 import test_apps as t_apps  # noqa: E402
 import test_buses as t_buses  # noqa: E402
 import test_replay as t_replay  # noqa: E402
+import test_devices as t_devices  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GL = os.environ.get("GATES") == "yes"
@@ -99,7 +100,7 @@ def recording():
             super().__init__(dut)
             made.append(self)
 
-    mods = [t_basic, t_serial, t_proto, t_mem, t_apps, t_buses, t_replay]
+    mods = [t_basic, t_serial, t_proto, t_mem, t_apps, t_buses, t_replay, t_devices]
     saved = [(m, m.Pw) for m in mods]
     for m in mods:
         m.Pw = Made
@@ -363,6 +364,8 @@ PROGRAM_TESTS = [
     ("uart_cfg", t_buses.test_uart_any_frame_format),
     ("dali_tx", t_buses.test_dali_forward_frames),
     ("capture_replay", t_replay.test_record_and_replay_uart),
+    ("parallel_tx", t_devices.test_parallel_bus_writes),
+    ("cec_tx", t_devices.test_hdmi_cec_messages),
 ]
 
 

@@ -1,0 +1,86 @@
+; HDMI-CEC initiator (one wire, open drain, P8). One tick is 0.1 ms, so all the pulse times of the standard are whole
+; numbers of ticks: start bit low 3.7 ms / 4.5 ms, a 0 is low 1.5 ms / 2.4 ms, a 1 is low 0.6 ms / 2.4 ms.
+; The ACK bit is sent as a 1 and the line is read 1.0 ms after it fell: low means a follower acknowledged.
+; Mailbox word: bits 7:0 the byte, bit 8 the EOM bit (1 = last byte of the message), bit 15 = send a start bit first.
+; Reply: 0 if the byte was acknowledged, 1 if not.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT
+        csrw r0, POE
+        li   r7, 0x100          ; pulls P8 low
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r6, MBXI
+        mov  r3, r6
+        andi r3, 255
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        tbit r6, 15
+        bf   nostart
+        ldi  r1, 37
+        ldi  r2, 8
+        call pulse
+nostart:
+        ldi  r5, 8
+dbit:
+        mov  r0, r3
+        shri r0, 7
+        andi r0, 1
+        tz   r0
+        bt   zero
+        ldi  r1, 6
+        ldi  r2, 18
+        jmp  send
+zero:
+        ldi  r1, 15
+        ldi  r2, 9
+send:
+        call pulse
+        shli r3, 1
+        andi r3, 255
+        djnz r5, dbit
+        mov  r0, r6             ; the EOM bit
+        shri r0, 8
+        andi r0, 1
+        tz   r0
+        bt   eom0
+        ldi  r1, 6
+        ldi  r2, 18
+        jmp  eoms
+eom0:
+        ldi  r1, 15
+        ldi  r2, 9
+eoms:
+        call pulse
+        ldi  r1, 6              ; the ACK bit: sent as a 1, read 1.0 ms after the fall
+        ldi  r2, 4
+        call pulse
+        csrr r4, SMP
+        shri r4, 8
+        andi r4, 1
+        ldi  r2, 14
+tail:
+        sync
+        djnz r2, tail
+        ldi  r0, 0
+        csrw r0, TCFG
+        csrw r4, MBXO
+        jmp  main
+pulse:
+        csrw r7, TOE            ; pull the line low from the next tick
+lowp:
+        sync
+        djnz r1, lowp
+        ldi  r0, 0
+        csrw r0, TOE            ; release
+highp:
+        sync
+        djnz r2, highp
+        ret
