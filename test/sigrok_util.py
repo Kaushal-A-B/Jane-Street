@@ -40,10 +40,11 @@ _IDX = {"ui": 1, "uo": 2, "bus": 3, "uio": 4}
 
 
 def samples(pw, channels, start=0, end=None):
-    """One byte per system clock; bit k is channel k."""
+    """One sample per system clock, as many bytes as the channels need; bit k is channel k."""
     tr = pw.trace
     if end is None:
         end = pw.cycle
+    width = (len(channels) + 7) // 8          # bytes per sample, little endian
     out = bytearray()
     cyc = start
     for i, rec in enumerate(tr):
@@ -58,7 +59,7 @@ def samples(pw, channels, start=0, end=None):
             if len(ch) > 2 and ch[2]:
                 b ^= 1
             v |= b << k
-        out += bytes([v]) * (hi - lo)
+        out += v.to_bytes(width, "little") * (hi - lo)
     return bytes(out)
 
 
@@ -92,6 +93,8 @@ def check(dut, pw, name, channels, spec, ann, expect=None, start=None, end=None,
         start = getattr(pw, "t_run", 0) + 150  # after the program has set its pins to idle
     lines = decode(pw, channels, spec, ann, start, end, rate, extra)
     if expect is None and contains is None:
+        if os.environ.get("SR_PROBE") != "1":
+            raise AssertionError(f"sigrok {name}: the check has no expected output (SR_PROBE=1 prints what was decoded)")
         dut._log.warning("SIGROK-PROBE %s: %r", name, lines)
         return lines
     got = [l.split(": ", 1)[1] if ": " in l else l for l in lines]

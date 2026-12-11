@@ -29,6 +29,9 @@ import test as t_basic  # noqa: E402  (test.py)
 import test_serial as t_serial  # noqa: E402
 import test_protocols as t_proto  # noqa: E402
 import test_memory as t_mem  # noqa: E402
+import test_apps as t_apps  # noqa: E402
+import test_buses as t_buses  # noqa: E402
+import test_replay as t_replay  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GL = os.environ.get("GATES") == "yes"
@@ -62,7 +65,7 @@ class RecPw(Pw):
         self.inlog = []     # (cycle, ui_in, uio_in) whenever the inputs change
 
     async def _monitor(self):
-        last, last_in = None, None
+        last, last_in, last_full = None, None, None
         dut = self.dut
         while True:
             await RisingEdge(dut.clk)
@@ -80,6 +83,10 @@ class RecPw(Pw):
             if inp != last_in:
                 self.inlog.append((self.cycle,) + inp)
                 last_in = inp
+            full = (inp[0], cur[0], inp[1], cur[1], cur[2])      # what sigrok_util decodes
+            if full != last_full:
+                self.trace.append((self.cycle,) + full)
+                last_full = full
 
 
 @contextlib.contextmanager
@@ -92,7 +99,7 @@ def recording():
             super().__init__(dut)
             made.append(self)
 
-    mods = [t_basic, t_serial, t_proto, t_mem]
+    mods = [t_basic, t_serial, t_proto, t_mem, t_apps, t_buses, t_replay]
     saved = [(m, m.Pw) for m in mods]
     for m in mods:
         m.Pw = Made
@@ -345,6 +352,17 @@ PROGRAM_TESTS = [
     ("nec_ir", t_proto.test_nec_ir_frames),
     ("can_tx", t_proto.test_can_transmit_frames),
     ("hdlc_tx", t_proto.test_hdlc_frames),
+    ("spi_host", t_apps.test_spi_host_all_four_modes),
+    ("spi_host_max7219", t_apps.test_max7219_display_driver),
+    ("i2c_master_eeprom", t_apps.test_i2c_eeprom_page_write_and_sequential_read),
+    ("sync2wire_swd", t_buses.test_swd_debug_port_access),
+    ("sync2wire_mdio", t_buses.test_mdio_phy_registers),
+    ("i2s_tx", t_buses.test_i2s_audio_frames),
+    ("wiegand_tx", t_buses.test_wiegand_card_reader),
+    ("ps2_keyboard", t_buses.test_ps2_keyboard_sends_scan_codes),
+    ("uart_cfg", t_buses.test_uart_any_frame_format),
+    ("dali_tx", t_buses.test_dali_forward_frames),
+    ("capture_replay", t_replay.test_record_and_replay_uart),
 ]
 
 

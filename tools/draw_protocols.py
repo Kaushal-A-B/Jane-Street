@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""A public random draw of protocols to implement, so that the ones we show are not the ones we picked.
+
+The pool is every protocol decoder in sigrok (libsigrokdecode 0.5.3, `ls $SIGROKDECODE_DIR`) except
+  - decoders that are not protocols on a pin (CPU disassemblers, statistics, filters, helpers), and
+  - the protocols already covered when the draw was made (listed in COVERED).
+The draw is `random.Random(seed).sample(pool, n)` with the seed being a string that was fixed in advance.
+Run it again to check: the same pool and seed give the same list.
+
+    tools/draw_protocols.py --pool-file pool.txt          # one decoder id per line, from sigrok
+    tools/draw_protocols.py --sigrok-dir /usr/share/libsigrokdecode/decoders
+"""
+
+import argparse
+import os
+import random
+
+NOT_PROTOCOLS = {"arm_etmv3", "arm_itm", "arm_tpiu", "common", "counter", "guess_bitrate", "jitter", "timing", "signature",
+                 "i2cdemux", "i2cfilter", "miller", "mcs48", "z80", "lpc", "ssi32", "graycode", "morse", "seven_segment",
+                 "jtag_ejtag", "jtag_stm32", "edid", "hdcp", "cfp", "xfp", "usb_request", "usb_power_delivery"}
+COVERED = {"uart", "spi", "i2c", "jtag", "swd", "mdio", "can", "lin", "onewire_link", "onewire_network", "midi", "modbus",
+           "dmx512", "ir_nec", "ir_rc5", "rgb_led_ws281x", "rgb_led_spi", "usb_signalling", "usb_packet", "i2s", "wiegand",
+           "ps2", "dali", "spiflash", "sdcard_spi", "max7219", "eeprom24xx", "ds1307", "lm75"}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sigrok-dir")
+    ap.add_argument("--pool-file")
+    ap.add_argument("--seed", default="jane-street-protocol-emulator-asic-2027-01-18")
+    ap.add_argument("-n", type=int, default=12)
+    a = ap.parse_args()
+    if a.pool_file:
+        ids = [l.strip() for l in open(a.pool_file) if l.strip()]
+    else:
+        ids = sorted(d for d in os.listdir(a.sigrok_dir) if os.path.isdir(os.path.join(a.sigrok_dir, d)))
+    pool = sorted(set(ids) - NOT_PROTOCOLS - COVERED)
+    print(f"{len(ids)} decoders, {len(pool)} in the pool, seed {a.seed!r}")
+    for i, d in enumerate(random.Random(a.seed).sample(pool, a.n), 1):
+        print(f"{i:2}  {d}")
+
+
+if __name__ == "__main__":
+    main()

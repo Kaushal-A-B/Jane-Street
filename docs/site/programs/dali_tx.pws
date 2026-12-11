@@ -1,0 +1,57 @@
+; DALI lighting control, forward frame: a start bit, 8 address bits, 8 data bits, MSB first, Manchester coded,
+; then at least two stop bit times of idle. Output P1, idle high. The serial unit does the coding.
+; Mailbox: word = address << 8 | data. One tick is half a bit (417 us on a real bus, 1200 baud).
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 2
+        csrw r0, POUT           ; idle high
+        ldi  r0, 0x12
+        csrw r0, TXCFG          ; Manchester, output pin P1
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI           ; address << 8 | data
+        ldi  r2, 0              ; reverse the 16 bits: MSB first on the wire
+        ldi  r3, 16
+rev:
+        shli r2, 1
+        mov  r0, r1
+        andi r0, 1
+        or   r2, r0
+        shri r1, 1
+        djnz r3, rev
+        shli r2, 1
+        ori  r2, 1              ; start bit 1 goes first
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        csrw r2, TXD            ; start bit and the first 15 bits
+        ldi  r0, 16
+        csrw r0, TXN
+        shri r2, 15
+        shri r2, 1              ; the last bit
+        ldi  r0, 0
+w1:
+        csrr r0, SUS
+        tbit r0, 1
+        bt   w1
+        csrw r2, TXD
+        ldi  r0, 1
+        csrw r0, TXN
+w2:
+        csrr r0, SUS
+        tbit r0, 0
+        bt   w2
+        ldi  r0, 2
+        csrw r0, POUT
+        ldi  r4, 8              ; stop bits: idle for 8 ticks
+idle:
+        sync
+        djnz r4, idle
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main

@@ -1,0 +1,34 @@
+; Waveform player: plays back the entries that capture.pws recorded (or a host wrote into the data
+; memory): 16 output levels, then how many ticks to hold them, from address 0. The pins P8..P15 are driven
+; as outputs. Mailbox: word 0 = number of entries. Replies 0 when the last entry has been held for its time.
+; One tick is the sampling step of the recording.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r6, 0xFF00
+        csrw r6, POE
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r4, MBXI           ; entries to play
+        ldi  r0, 0
+        csrw r0, DADDR
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+ent:
+        csrr r1, DATA           ; levels
+        csrr r2, DATA           ; ticks to hold
+        csrw r1, TOUT
+hold:
+        sync
+        djnz r2, hold
+        djnz r4, ent
+        ldi  r0, 0
+        csrw r0, TCFG
+        ldi  r0, 0
+        csrw r0, MBXO
+        jmp  main

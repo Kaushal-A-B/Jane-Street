@@ -1,0 +1,83 @@
+# Checked by someone else's decoders
+
+A protocol model written by the same people who wrote the firmware can share the firmware's misreading of
+the standard. So the pin waveforms of the chip are also decoded by **sigrok**, the open-source logic
+analyser software, using its protocol decoders (libsigrokdecode 0.5.3, sigrok-cli 0.7.2). Those decoders
+were written by other people, years ago, and are what engineers use on real captures. A firmware program
+passes only if sigrok reads out exactly what was sent.
+
+The tests record every change of the chip's pins (`Pw.trace` in `test/pwtb.py`), write them as a logic
+analyser capture and run `sigrok-cli` on it (`test/sigrok_util.py`). The comparison is part of the cocotb
+test, so a decoder that disagrees fails the test. CI installs sigrok-cli and sets `REQUIRE_SIGROK=1`, so
+the checks cannot be skipped there. Where a bench test runs a protocol faster than the real one, the
+sample rate given to sigrok is scaled to match, so the decoder sees real-time timing.
+
+To run them on your own machine: `sudo apt install sigrok-cli`, then `cd test && make`.
+
+## Thirty protocols and devices
+
+| # | Protocol or device | sigrok decoder | What it decoded | Firmware |
+|---|---|---|---|---|
+| 1 | UART 8N1 | uart | every byte | `uart_tx` |
+| 2 | UART 8N1, 7E1, 8O2, 5N1, 9N1, 8M1, 6E2 | uart (data bits, parity, stop bits) | every character, no parity or framing error | `uart_cfg` |
+| 3 | SPI modes 0, 1, 2 and 3 | spi | MOSI and MISO bytes of all four modes | `spi_host` |
+| 4 | SD card in SPI mode | spi, sdcard_spi | CMD0, CMD8 (with its CRC), CMD55, ACMD41 until ready, CMD58 | `spi_host` |
+| 5 | MAX7219 display driver | spi, max7219 | shutdown, decode mode, scan limit, intensity, digits | `spi_host` |
+| 6 | WS2801 LED strip | spi, rgb_led_spi | four RGB values | `spi_host` |
+| 7 | APA102 LED strip | spi | start frame, three LED frames, end frame | `spi_host` |
+| 8 | SPI flash, chip is the master | spi, spiflash | RDID (EF 40 18), READ of 4 bytes at 0x001234 | `spi_host` |
+| 9 | SPI flash, chip is the device | spi, spiflash | the chip answers RDID, RDSR and READ | `spi_flash_slave` |
+| 10 | I2C master | i2c | START, repeated START, STOP, address, data, ACK, NACK | `i2c_master` |
+| 11 | 24C02 EEPROM | i2c, eeprom24xx | "Page write (addr=10, 6 bytes)", "Sequential random read (addr=12, 4 bytes)" | `i2c_master` |
+| 12 | DS1307 real-time clock | i2c, ds1307 | "Written date/time: Thursday, 31.12.2026 23:59:30", read back the same | `i2c_master` |
+| 13 | LM75 temperature sensor, chip is the device | i2c, lm75 | the temperatures the chip reports (25.0, 80.0, 160.0 degrees C) | `i2c_sensor_slave` |
+| 14 | JTAG IDCODE | jtag | DR scan, TDO = 0x2ba01477 | `jtag_master` |
+| 15 | ARM SWD | swd | line reset, JTAG to SWD switch, IDCODE 0x2ba01477, CTRL/STAT write and read, all ACK OK, no parity error | `sync2wire` |
+| 16 | Ethernet MDIO (clause 22) | mdio | reads of PHY registers 2, 3 and 1, a write and a read back of register 4 | `sync2wire` |
+| 17 | CAN 2.0A | can | six frames: identifier, remote bit, DLC, data bytes, CRC-15 | `can_tx` |
+| 18 | LIN | uart, lin | break, sync, protected identifier with parity, data and checksum bytes (five frames) | `lin_master` |
+| 19 | 1-Wire | onewire_link, onewire_network | reset and presence, Read ROM, ROM 0x58160391227b4a28 | `onewire_master` |
+| 20 | MIDI with running status | uart, midi | note on, note off, program change, pitch bend, on two channels | `midi_out` |
+| 21 | Modbus RTU | uart, modbus | slave 1 function 3 read of 10 registers, slave 17 function 6 write, "CRC correct" for both | `modbus_rtu` |
+| 22 | DMX512 | dmx512, uart | break, mark after break, start code, all channel slots | `dmx512` |
+| 23 | NEC infrared | ir_nec | address, inverted address, command, inverted command, repeat code | `nec_ir` |
+| 24 | RC5 infrared | ir_rc5 | address 5 command 53 (Play), address 31 command 0 | `rc5_ir` |
+| 25 | WS2812 LEDs | rgb_led_ws281x | three RGB values | `ws2812` |
+| 26 | USB low-speed | usb_signalling, usb_packet | SYNC, SETUP token with CRC-5, DATA0 with CRC-16 | `usb_tx` |
+| 27 | I2S audio | i2s | left and right words | `i2s_tx` |
+| 28 | Wiegand card reader | wiegand | all 26 bits of a card | `wiegand_tx` |
+| 29 | PS/2 keyboard, chip is the device | ps2 | eight scan codes, parity OK | `ps2_keyboard` |
+| 30 | DALI lighting | dali | forward frames: address, command, broadcast, extended commands | `dali_tx` |
+
+Rows 3 to 8, 11 and 12 run on the two generic firmware programs `spi_host` and `i2c_master`. That is the
+point of a programmable chip: a new device is a new sequence of bytes, not a new circuit. Rows 15 and 16
+are one program, `sync2wire`, a clock pin and a bidirectional data pin where the host chooses who drives
+the data pin for how many bits. SWD and MDIO differ only in which edge the device changes its output on
+and in what the host sends.
+
+## Record and replay
+
+`capture.pws` stores every change of the input pins as (levels, ticks) pairs in the data memory and `replay.pws` plays
+them back on the output pins. `test/test_replay.py` drives an NEC frame, the string "Hi!" at 9600 baud and an RC5
+frame into the chip, reads the recording back through the host link (every run has the right length to the tick), replays
+it on another thread and has sigrok decode the replayed pins. Neither program knows what a protocol is.
+
+## What sigrok caught and what it cannot judge
+
+- **Decoder quirks, not chip faults.** sigrok's DMX512 decoder misreads an all-zero slot that follows a start
+  code, so the slots are also decoded with the UART decoder (250 kbaud, 2 stop bits). Its PS/2 decoder needs
+  one more falling clock edge after the stop bit, which a keyboard does not send, so each frame is decoded
+  alone with one synthetic clock pulse appended. Its CAN decoder reads the CRC of a remote frame as data
+  bytes, so those frames are compared without the CRC. Its LIN decoder reports data bytes as errors, so the
+  bytes are decoded by the UART decoder and the header by the LIN decoder. Each of these is stated in the
+  test next to the check.
+- **One real finding.** The test frame with identifier 0x7FF is flagged by the CAN decoder ("bits 10..4
+  must not be all recessive"). The standard forbids that identifier on a bus. The chip sent what it was told
+  to; it is kept as a test of all-ones stuffing.
+- **SWD turnaround.** The SWD decoder and the open-source DAPLink bit-bang driver agree on where the
+  target's acknowledge sits relative to the request. The chip follows that. It has not met a real debug
+  port, so that remains a statement about two reference implementations, not silicon.
+- **Not covered by a decoder.** 10BASE-T (checked against zlib's CRC-32 and a Manchester decoder),
+  HDLC (CRC-16/X.25 check value) and DShot have no sigrok decoder.
+- **Timing.** sigrok decoders read an ideal capture. The hardware timing guarantee (every edge on the bit
+  grid) comes from the timing tests and `tools/pwcheck.py`, not from sigrok.

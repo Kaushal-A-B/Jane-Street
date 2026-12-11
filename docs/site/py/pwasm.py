@@ -2,6 +2,10 @@
 """Assembler for the Pinwheel protocol processor.
 
 Usage:  pwasm.py prog.pws [-D NAME=VALUE ...] [-o prog.hex]
+        pwasm.py prog.pws [-D ...] --check [--tick N] [--thread T] [--entry X] [--cert cert.json] [-o prog.hex]
+
+--check runs the static timing certifier (pwcheck.py) on the assembled program and refuses to
+write the output unless every deadline is proven; see docs/timing-check.md.
 
 Syntax
     label:                  defines a label
@@ -60,8 +64,14 @@ def split_ops(text):
     return [t.strip() for t in text.split(",")] if text.strip() else []
 
 
-def assemble(src, defs=None, base=0):
+def assemble(src, defs=None, base=0, info=None):
+    """Assemble src. Returns (words, symbols).
+
+    If info is a dict it is filled with "lines" (the source line of every word) and
+    "labels" (label name -> address, constants excluded), for tools that report
+    locations. The result is the same with or without it."""
     syms = {}
+    labels = {}
     syms.update(CSRS)
     syms.update(TCFG)
     if defs:
@@ -87,6 +97,7 @@ def assemble(src, defs=None, base=0):
             if not m:
                 break
             syms[m.group(1)] = addr
+            labels[m.group(1)] = addr
             text = m.group(2).strip()
         if not text:
             continue
@@ -105,8 +116,10 @@ def assemble(src, defs=None, base=0):
 
     # pass 2: encode
     words = []
+    lines = []
     for n, a, mn, args in items:
         line = f"line {n}"
+        before = len(words)
 
         def need(k):
             if len(args) != k:
@@ -121,6 +134,7 @@ def assemble(src, defs=None, base=0):
             v &= 0xFFFF
             words.append((OPS["ldi"] << 11) | (rd << 8) | (v & 0xFF))
             words.append((OPS["ldh"] << 11) | (rd << 8) | (v >> 8))
+            lines += [n] * (len(words) - before)
             continue
         if mn not in OPS:
             raise AsmError(f"{line}: unknown instruction '{mn}'")
@@ -167,6 +181,10 @@ def assemble(src, defs=None, base=0):
         else:
             raise AsmError(f"{line}: unhandled '{mn}'")
         words.append(w)
+        lines += [n] * (len(words) - before)
+    if info is not None:
+        info["lines"] = lines
+        info["labels"] = labels
     return words, syms
 
 
@@ -176,6 +194,11 @@ def main(argv):
     ap.add_argument("source")
     ap.add_argument("-D", action="append", default=[])
     ap.add_argument("-o")
+    ap.add_argument("--check", action="store_true", help="certify the timing with pwcheck before writing")
+    ap.add_argument("--tick", type=float, help="with --check: minimum tick spacing in clocks")
+    ap.add_argument("--thread", type=int, help="with --check: thread the program runs on")
+    ap.add_argument("--entry", help="with --check: entry label or address")
+    ap.add_argument("--cert", help="with --check: write the JSON certificate here")
     a = ap.parse_args(argv)
     defs = {}
     for d in a.D:
@@ -186,6 +209,18 @@ def main(argv):
     except AsmError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    if a.check:
+        import pwcheck
+        res = pwcheck.check_source(open(a.source).read(), defs, a.thread, a.tick, a.entry, 0, a.source)
+        print(pwcheck.render(res), file=sys.stderr)
+        if a.cert:
+            import json
+            with open(a.cert, "w") as f:
+                json.dump(pwcheck.certificate([res]), f, indent=1)
+                f.write("\n")
+        if not res["certified"]:
+            print("error: timing not proven, output not written", file=sys.stderr)
+            return 1
     out = "\n".join(f"{w:04x}" for w in words) + "\n"
     if a.o:
         open(a.o, "w").write(out)

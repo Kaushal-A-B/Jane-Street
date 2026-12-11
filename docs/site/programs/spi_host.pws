@@ -1,0 +1,116 @@
+; SPI host, modes 0 to 3, 8-bit transfers, MSB first. The host decides when chip select is held.
+; SCK = output P1, MOSI = output P2, CS = output P3 (active low), MISO = input pin MISOPIN.
+; One tick is half an SCK period.
+;
+; Mailbox command word: bits 15:8 command, bits 7:0 data
+;   0 set the mode: data bit 1 = CPOL, bit 0 = CPHA     1 chip select low
+;   2 transfer one byte, returns the byte received        3 chip select high
+; Every other command returns 0.
+; Defs: STEP_LO, STEP_HI, MISOPIN
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r1, 8              ; CS high
+        ldi  r7, 0              ; mode 0
+        call calc
+        csrw r2, POUT
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r6, MBXI
+        mov  r4, r6
+        shri r4, 8
+        andi r6, 255
+        tz   r4
+        bt   mode
+        teqi r4, 1
+        bt   csl
+        teqi r4, 3
+        bt   csh
+        teqi r4, 2
+        bt   xfer
+reply0:
+        ldi  r0, 0
+        csrw r0, MBXO
+        jmp  main
+mode:
+        mov  r7, r6
+        andi r7, 3
+        jmp  apply
+csl:
+        ldi  r1, 0
+        jmp  apply
+csh:
+        ldi  r1, 8
+apply:
+        call calc
+        csrw r2, POUT
+        jmp  reply0
+calc:                           ; r2 = idle SCK level + CS, r3 = the other SCK level + CS
+        mov  r2, r7
+        andi r2, 2
+        mov  r3, r2
+        xori r3, 2
+        or   r2, r1
+        or   r3, r1
+        ret
+xfer:
+        ldi  r4, 0
+        ldi  r5, 8
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        tbit r7, 0
+        bt   b1
+        mov  r0, r6             ; CPHA 0: the first bit is out before the first clock edge
+        shri r0, 7
+        shli r0, 2
+        or   r0, r2
+        csrw r0, POUT
+b0:
+        mov  r0, r6
+        shri r0, 7
+        shli r0, 2
+        or   r0, r3
+        csrw r0, TOUT           ; leading edge
+        sync
+        csrr r0, SMP            ; MISO as it was at that edge
+        shri r0, MISOPIN
+        andi r0, 1
+        shli r4, 1
+        or   r4, r0
+        shli r6, 1
+        andi r6, 255
+        mov  r0, r6
+        shri r0, 7
+        shli r0, 2
+        or   r0, r2
+        csrw r0, TOUT           ; trailing edge, next bit
+        sync
+        djnz r5, b0
+        jmp  fin
+b1:
+        mov  r0, r6             ; CPHA 1: the bit changes on the leading edge
+        shri r0, 7
+        shli r0, 2
+        or   r0, r3
+        csrw r0, TOUT
+        sync
+        xori r0, 2
+        csrw r0, TOUT           ; trailing edge
+        sync
+        csrr r0, SMP            ; MISO as it was at the trailing edge
+        shri r0, MISOPIN
+        andi r0, 1
+        shli r4, 1
+        or   r4, r0
+        shli r6, 1
+        andi r6, 255
+        djnz r5, b1
+fin:
+        ldi  r0, 0
+        csrw r0, TCFG
+        csrw r4, MBXO
+        jmp  main

@@ -543,7 +543,8 @@ async def test_i2c_master(dut):
     assert (r1, r2) == (0xAB, 0xCD), f"read back {r1:02x} {r2:02x}"
     sr.check(dut, pw, "i2c", [("bus", 0), ("bus", 1)], "i2c:scl=0:sda=1",
              "i2c=address-write:address-read:data-write:data-read",
-             ["Address write: 21", "Data write: 01", "Data write: AB", "Data write: CD",
+             strip=lambda g: [x for x in g if x not in ("Write", "Read")],
+             expect=["Address write: 21", "Data write: 01", "Data write: AB", "Data write: CD",
               "Address write: 21", "Data write: 01", "Address read: 21", "Data read: AB", "Data read: CD"])
     # address that nobody owns is not acknowledged
     await i2c_cmd(pw, 1)

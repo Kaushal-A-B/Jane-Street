@@ -1,0 +1,46 @@
+; Waveform recorder: watches all 16 input pins and stores every change, as run-length pairs, in the
+; data memory. Each entry is two words: the 16 pin levels, then how many ticks they stayed that way.
+; This is the "reverse engineering" half of a protocol emulator: record what a real device does on its pins,
+; read the memory out through the host link, and give it to replay.pws to play it back.
+; Mailbox: word 0 = the number of entries to record (1..127). Reply: the number recorded. One tick is one sample.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r7, 0xFF1F         ; P5, P6, P7 are the host link, not pins to record
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r4, MBXI           ; entries to record
+        mov  r5, r4
+        ldi  r0, 0
+        csrw r0, DADDR
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        sync
+        csrr r2, SMP            ; the pins at the first tick
+        and  r2, r7
+        ldi  r3, 1
+rec:
+        sync
+        csrr r1, SMP
+        and  r1, r7
+        teq  r1, r2
+        bt   same
+        csrw r2, DATA           ; levels
+        csrw r3, DATA           ; for this many ticks
+        mov  r2, r1
+        ldi  r3, 1
+        djnz r4, rec
+        jmp  done
+same:
+        addi r3, 1
+        jmp  rec
+done:
+        ldi  r0, 0
+        csrw r0, TCFG
+        csrw r5, MBXO
+        jmp  main

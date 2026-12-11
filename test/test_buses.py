@@ -438,7 +438,7 @@ async def test_dali_forward_frames(dut):
     await settle(pw, 300)
     mark = pw.cycle
     cmds = [(0x01, 0xFE), (0xA3, 0x5A), (0xFF, 0x00), (0x80, 0x81)]
-    for a, d in cmds:
+    for a, d in cmds + [(0x20, 0x00)]:           # one frame more: sigrok closes a frame at the start of the next one
         await pw.mbx_send(0, a << 8 | d)
         await settle(pw, (2 * 17 + 8 + 6) * half + 1500)
     sr.check(dut, pw, "dali", [("uo", 1)], "dali:dali=0", "dali", rate=int(half / 416.7e-6), start=mark - 100,

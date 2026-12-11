@@ -224,7 +224,10 @@ async def test_modbus_rtu_request(dut):
     # the line stays silent for at least 3.5 characters between the two frames
     assert second[0][3] - chars[7][3] >= (11 + 39) * period
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
-    sr.check(dut, pw, "modbus", [("uo", 0)], "uart:tx=0:baudrate=19200:parity=even,modbus", "modbus", rate=1_920_000)
+    sr.check(dut, pw, "modbus", [("uo", 0)], "uart:tx=0:baudrate=19200:parity=even,modbus", "modbus", rate=1_920_000,
+             expect=["Slave ID: 1", "Function 3: Read Holding Registers", "Start at address 0x0 / 30001", "Read 10 units of data",
+                     "CRC correct", "Slave ID: 17", "Function 6: Write Single Register", "Address 0x1234 / 34660",
+                     "Register Value 0xABCD / 43981", "CRC correct"])
 
 
 # ------------------------------------------------------------------- DShot

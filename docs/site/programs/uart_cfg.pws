@@ -1,0 +1,100 @@
+; UART transmitter with any frame format, on the serial unit. TX = P0, idle high.
+; Mailbox, a word with bit 15 set sets the format, any other word is a character to send:
+;   format: bits 3:0 data bits (5 to 9), bits 5:4 parity (0 none, 1 even, 2 odd, 3 mark), bit 6 two stop bits
+; The start bit and the data go out as one chunk, the parity bit and the stop bits as the next one, with no gap.
+; Defs: STEP_LO, STEP_HI = bit period as a bit-clock step (2^24 / clocks per bit)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle high
+        ldi  r0, 0
+        csrw r0, TXCFG          ; plain levels, pin P0
+        ldi  r7, 8              ; 8 data bits
+        ldi  r6, 0              ; no parity
+        ldi  r5, 1              ; one stop bit
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        tbit r1, 15
+        bf   char
+        mov  r7, r1             ; a format word
+        andi r7, 15
+        mov  r6, r1
+        shri r6, 4
+        andi r6, 3
+        ldi  r5, 1
+        tbit r1, 6
+        bf   main
+        ldi  r5, 2
+        jmp  main
+char:
+        mov  r2, r1             ; data bits
+        li   r3, 0x1FF
+        and  r2, r3
+        mov  r3, r2
+        shli r3, 1              ; chunk 1 = start bit (0) and the data bits
+        mov  r4, r7
+        addi r4, 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        csrw r3, TXD
+        csrw r4, TXN
+        tz   r6
+        bt   nopar
+        mov  r0, r2             ; xor of the data bits
+        mov  r3, r0
+        shri r3, 8
+        xor  r0, r3
+        mov  r3, r0
+        shri r3, 4
+        xor  r0, r3
+        mov  r3, r0
+        shri r3, 2
+        xor  r0, r3
+        mov  r3, r0
+        shri r3, 1
+        xor  r0, r3
+        andi r0, 1              ; 1 if the number of ones is odd
+        teqi r6, 1
+        bt   pdone              ; even parity: the bit equals that xor
+        xori r0, 1              ; odd parity
+        teqi r6, 2
+        bt   pdone
+        ldi  r0, 1              ; mark
+pdone:
+        ldi  r3, 3              ; stop bits are ones: 1 or 2 of them, above the parity bit
+        teqi r5, 1
+        bf   two
+        ldi  r3, 1
+two:
+        shli r3, 1
+        or   r3, r0
+        mov  r4, r5
+        addi r4, 1
+        jmp  second
+nopar:
+        ldi  r3, 3
+        teqi r5, 1
+        bf   second2
+        ldi  r3, 1
+second2:
+        mov  r4, r5
+second:
+wait1:
+        csrr r0, SUS
+        tbit r0, 1
+        bt   wait1
+        csrw r3, TXD
+        csrw r4, TXN
+wait2:
+        csrr r0, SUS
+        tbit r0, 0
+        bt   wait2
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main

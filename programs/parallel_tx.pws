@@ -1,0 +1,27 @@
+; Parallel bus writer: an 8-bit data bus on P8..P15 and a write strobe on P1 (data valid on the rising edge),
+; the way an LCD, a DAC or a FIFO is written. Mailbox: one data byte per word. One tick is half a strobe period.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, 0xFF00
+        csrw r0, POE            ; the data pins are outputs
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        andi r1, 255
+        shli r1, 8              ; data on P8..P15, strobe low
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        csrw r1, TOUT
+        sync
+        ori  r1, 2              ; strobe high: the byte is taken here
+        csrw r1, TOUT
+        sync
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main

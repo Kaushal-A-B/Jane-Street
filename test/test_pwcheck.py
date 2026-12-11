@@ -396,7 +396,7 @@ class RealFirmware(unittest.TestCase):
             self.assertEqual(res["certified"], ok, (period, res["reasons"][:2]))
 
     def test_every_program_gets_a_verdict_and_certificates_are_consistent(self):
-        extra = {"RXPIN": 0, "MISOPIN": 1, "TDOPIN": 0, "DSPIN": 0, "WSPIN": 0, "RES16_HI": 0xB0, "RES16_LO": 1, "RES5": 6}
+        extra = {"RXPIN": 0, "MISOPIN": 1, "TDOPIN": 0, "DSPIN": 0, "WSPIN": 0, "GAP": 4, "RES16_HI": 0xB0, "RES16_LO": 1, "RES5": 6}
         for fn in sorted(os.listdir(PROG)):
             if fn == "usb_rx.pws" or not fn.endswith(".pws"):
                 continue

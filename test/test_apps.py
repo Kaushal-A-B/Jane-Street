@@ -30,8 +30,9 @@ class SpiDevice:
     respond(rx, index) is called at the end of every byte (rx is None when chip select falls) and
     returns the byte to shift out next. Every received frame is kept in self.frames."""
 
-    def __init__(self, pw, respond, cpol=0, cpha=0):
+    def __init__(self, pw, respond, cpol=0, cpha=0, cs_active_high=False):
         self.pw, self.respond, self.cpol, self.cpha = pw, respond, cpol, cpha
+        self.cs_active_high = cs_active_high
         self.frames = []
 
     async def run(self):
@@ -44,7 +45,7 @@ class SpiDevice:
         while True:
             await RisingEdge(dut.clk)
             uo = int(dut.uo_out.value)
-            sck, mosi, cs = (uo >> 1) & 1, (uo >> 2) & 1, (uo >> 3) & 1
+            sck, mosi, cs = (uo >> 1) & 1, (uo >> 2) & 1, ((uo >> 3) & 1) ^ self.cs_active_high
             if cs_p is not None:
                 if cs_p and not cs:  # selected
                     cur = []

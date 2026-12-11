@@ -1,0 +1,57 @@
+; PS/2 keyboard (the device side): sends scan codes to a host. CLK = P1, DATA = P2, both idle high.
+; The device makes the clock, 10 to 16.7 kHz. DATA changes while CLK is high and the host reads it on the falling
+; edge. Frame: start bit 0, 8 data bits LSB first, odd parity, stop bit 1.
+; Mailbox: one scan code byte per word. One tick is half a clock period.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 6
+        csrw r0, POUT
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        andi r1, 255
+        mov  r0, r1             ; odd parity bit = not (xor of the data bits)
+        mov  r4, r0
+        shri r4, 4
+        xor  r0, r4
+        mov  r4, r0
+        shri r4, 2
+        xor  r0, r4
+        mov  r4, r0
+        shri r4, 1
+        xor  r0, r4
+        andi r0, 1
+        xori r0, 1
+        shli r0, 9
+        mov  r3, r1
+        shli r3, 1              ; bit 0 is the start bit
+        or   r3, r0
+        li   r4, 0x400          ; bit 10 is the stop bit
+        or   r3, r4
+        ldi  r5, 11
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+bit:
+        mov  r4, r3
+        andi r4, 1
+        shli r4, 2              ; DATA
+        mov  r0, r4
+        ori  r0, 2
+        csrw r0, TOUT           ; CLK high, DATA changes
+        sync
+        csrw r4, TOUT           ; CLK falls: the host reads DATA
+        sync
+        shri r3, 1
+        djnz r5, bit
+        ldi  r0, 6
+        csrw r0, TOUT           ; both lines idle high
+        sync
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main

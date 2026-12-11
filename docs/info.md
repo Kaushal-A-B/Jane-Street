@@ -88,7 +88,8 @@ what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
 
 ### Included programs
 
-`programs/` holds twenty-two pieces of firmware, none of them known to the hardware:
+`programs/` holds thirty-one pieces of firmware, none of them known to the hardware. The pins of thirty
+protocols and devices are decoded correctly by sigrok, independent open-source decoders (`docs/decoders.md`):
 
 - Buses: UART transmit and receive, an SPI master, an I2C master with clock
   stretching, a USB low-speed packet transmitter and receiver with CRC5 and CRC16,
@@ -101,10 +102,18 @@ what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
   MIDI output with running status (63 words), a LIN master with parity and
   checksums (107 words), an NEC infrared remote with repeat codes (80 words), a CAN 2.0A transmitter (95 words),
   an HDLC frame transmitter with FCS-16 (84 words).
+- Generic hosts and engines: an SPI host with modes 0 to 3 and chip select under host
+  control (96 words), which runs an SD card initialisation, a MAX7219, WS2801 and APA102 LED strips and flash chips
+  without any new firmware; a clocked two-wire engine with a bidirectional data pin (86 words), which runs ARM SWD and
+  Ethernet MDIO; a UART with 5 to 9 data bits, parity and one or two stop bits (87 words).
+- Audio, access control, lighting: I2S (53 words), a Wiegand card reader (52 words), DALI (48 words).
+- Record and replay: a waveform recorder (37 words) that stores every change of the input pins in the data
+  memory, and a player (27 words) that plays it back with the recorded timing. A protocol with no firmware can be
+  recorded from a real device and replayed.
 - Device emulation, where the chip is the slave: an SPI flash that answers its
-  JEDEC ID and sequential reads (77 words) and an I2C temperature sensor with a
+  JEDEC ID and sequential reads (77 words), an I2C temperature sensor with a
   pointer register, a writable config register and a temperature that changes
-  (142 words).
+  (142 words), and a PS/2 keyboard that sends scan codes (51 words).
 
 UART, SPI and I2C and one more run at the same time, one per thread, and the UART
 output stays on its bit grid to the clock while the others run.
@@ -124,7 +133,8 @@ of the threads, the missed-deadline flag, the CRC unit against published check
 values, USB low-speed packets in both directions against an independent Python
 model of the wire format, and a decoded 10BASE-T frame whose FCS is checked with
 zlib, and the WS2812, JTAG, PS/2, Modbus, DShot, 1-Wire, RC5, DMX512, MIDI, LIN, NEC, SPI flash and I2C
-sensor firmware against behavioural models of the other end. Gate-level runs a
+sensor firmware against behavioural models of the other end. The pin waveforms are also decoded by sigrok
+(install `sigrok-cli`) and compared with what was sent. Gate-level runs a
 short subset. The formal properties are in `formal/`:
 
 ```

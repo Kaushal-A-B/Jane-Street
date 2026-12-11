@@ -1,0 +1,86 @@
+# Pinwheel in five minutes
+
+Entry for the Jane Street protocol emulator ASIC competition, by Kaushal Aditya Bhooshan and Divyaansh
+Dhingra (IIT Dharwad). This page follows the order in which the competition says entries are judged:
+flexibility, protocols shown, what is unique, how it was built and verified, and the write-up.
+The long version is [writeup.md](writeup.md).
+
+## 1. Flexibility: can it speak a protocol it was not designed for?
+
+Pinwheel has no UART block, no SPI block and no I2C block. It is a four-thread processor whose pins are
+driven by hardware timers: software decides **what** a pin does, a per-thread bit clock decides **when**.
+Every protocol below is firmware loaded into the same silicon, and none of it is known to the hardware.
+
+The evidence is not our own models agreeing with our own firmware. The pin waveforms of **thirty protocols and
+devices** are decoded by **sigrok**, the open-source logic-analyser decoders other people wrote, and must
+read back exactly what was sent ([decoders.md](decoders.md)):
+
+UART in seven frame formats (5 to 9 data bits, parity, 1 or 2 stop bits), SPI in all four modes, I2C,
+JTAG, ARM SWD, Ethernet MDIO, CAN, LIN, 1-Wire, MIDI, Modbus RTU, DMX512, NEC and RC5 infrared, WS2812 and
+WS2801 LEDs, USB low-speed, I2S, Wiegand, DALI, and, with the chip on the other side of the wire, an SPI flash,
+an LM75 temperature sensor and a PS/2 keyboard. Two generic firmware programs, an SPI host and an I2C master,
+also drive an SD card, a MAX7219 display, an APA102 strip, a 24C02 EEPROM and a DS1307 clock. A new device is a
+new sequence of bytes. And for a protocol nobody wrote firmware for, `capture` records a real device's pins into the
+data memory and `replay` plays them back to the tick; an NEC remote, a UART string and an RC5 frame were replayed that way
+and decoded by sigrok. 10BASE-T Ethernet and HDLC are checked against zlib's CRC-32 and the CRC-16/X.25 check value.
+
+## 2. Protocols shown
+
+The three required ones (UART, SPI, I2C) run **together, one per thread**, with the UART edges staying on their bit
+grid to the clock while the other threads run. Both stretch goals are covered: **USB low-speed** in both directions
+(SYNC, NRZI, bit stuffing, CRC-5, CRC-16, SE0) and **10BASE-T** frame transmit (Manchester, preamble, SFD,
+FCS; transmit only). Thirty-one programs in all, with an assembler and a browser playground
+(https://kaushal-a-b.github.io/Jane-Street/).
+
+## 3. What is unique
+
+- **A barrel pipeline with hardware-timed pins.** Four threads share one pipeline, one instruction each in turn,
+  so a thread's timing never depends on the others. A pin write is queued and takes effect on the thread's next tick,
+  so edges land on the grid however long the instructions around them took.
+- **A serial unit and a CRC unit** for what is too fast or too fiddly to bit-bang: NRZI, bit stuffing (USB, HDLC, CAN),
+  Manchester, differential pins, end-of-packet detection, CRC-5/16/32 in one shared datapath.
+- **A static timing certifier** ([timing-check.md](timing-check.md)): `pwasm.py --check` proves that a program meets
+  its tick deadlines, or refuses to write the output. It is checked against the RTL.
+- **A cycle-exact model** of the whole chip in Python ([model.md](model.md)) that matches the RTL pin trace at every
+  clock on every test program, and also draws waveforms in the browser.
+- **Hybrid memory**: 160 words of program memory in latches (half the area of flip-flops) and 256 words of data in one
+  IHP SRAM macro, with a single port that the host and the threads share and a replay rule the model reproduces.
+
+## 4. How it was built and verified
+
+| Layer | What |
+|---|---|
+| Independent decoders | sigrok decodes thirty protocols and devices from the pins ([decoders.md](decoders.md)) |
+| RTL tests | cocotb on Icarus: every protocol against a model of the other end; a lockstep test against a Python model of the ISA on random programs |
+| Cycle model | `tools/pwsim.py` matches the RTL's pins at every clock on all programs and on random chips |
+| Formal | SymbiYosys proofs of thread isolation and pin timing |
+| Timing proof for firmware | `tools/pwcheck.py` |
+| Gate level | simulation of the placed netlist in CI (`gl_test`) |
+| Mutation testing | `tools/mutate.py` changes the RTL one operator at a time and counts what the tests notice |
+| Flow | Tiny Tapeout GDS, precheck, gate-level test and viewer all pass in CI; 8x4 tiles at 66.7 MHz |
+
+## 5. Physical result, stated plainly
+
+Passing the Tiny Tapeout flow at a 15 ns clock: 34,528 standard cells and one SRAM macro, 45% of the core,
+0 DRC, LVS and antenna violations. The worst setup slack in the slowest corner is **+0.11 ns**, which is thin.
+OpenROAD's IR-drop report is switched off because it flags the SRAM macro's LEF obstruction band (a known
+failure of this flow version that other entries and the unmodified Tiny Tapeout SRAM example reach too; the GDS has no metal there and
+LVS matches). The LEF is not edited. Details in [writeup.md](writeup.md#third-version-an-sram-data-memory).
+
+## 6. Limits
+
+- No silicon and no FPGA run. SWD acknowledge timing follows sigrok's decoder and the DAPLink bit-bang driver, not a real
+  debug port.
+- Hardware timing guarantees hold while a thread's work fits in its tick. The certifier proves that for a program or says no.
+- Ethernet is transmit only; USB has packets but no device state machine; I2C is standard mode.
+- The static certifier is conservative for programs that depend on the serial unit swallowing ticks.
+
+## 7. Where to look
+
+| | |
+|---|---|
+| Architecture and instruction set | [info.md](info.md), [isa.md](isa.md) |
+| Everything, in order | [writeup.md](writeup.md) |
+| Programs | `programs/`, assemble with `tools/pwasm.py` |
+| Run the tests | `cd test && make` (needs Icarus Verilog, cocotb, and `sigrok-cli` for the decoder checks) |
+| Waveforms and playground | https://kaushal-a-b.github.io/Jane-Street/ |

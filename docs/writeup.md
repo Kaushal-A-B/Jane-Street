@@ -15,16 +15,21 @@ sender's clock.
 
 On top of that sits a per-thread serial unit (NRZI, bit stuffing, Manchester,
 differential pin pairs, end-of-packet detection) and a shared CRC unit, for the
-protocols that are too fast or too fiddly to bit-bang. Twenty-two pieces of firmware
-run on the same silicon. Some drive a bus: UART (send and receive), SPI master,
+protocols that are too fast or too fiddly to bit-bang. Thirty-one pieces of firmware
+run on the same silicon, and thirty protocols and devices are decoded correctly by sigrok, an
+independent open-source logic-analyser toolkit (`docs/decoders.md`). Some programs drive a bus: UART (send and receive), SPI master,
 I2C master with clock stretching, USB low-speed packets (send and receive, CRC-5
 and CRC-16), 10BASE-T frame transmit, WS2812 LEDs, a JTAG master, a PS/2
 receiver, Modbus RTU requests (CRC-16, even parity), DShot motor commands, a
 1-Wire master (Dallas CRC-8), RC5 and NEC infrared remotes, a DMX512 stage
-lighting controller, MIDI output with running status and a LIN master. Two run the other side
+lighting controller, MIDI output with running status and a LIN master, a SPI host that does all four
+modes with chip select under host control (an SD card, a MAX7219, LED strips, a flash chip), a
+clocked two-wire engine that speaks ARM SWD and Ethernet MDIO, I2S audio, a Wiegand card reader, DALI,
+a UART with any frame format (5 to 9 data bits, parity, one or two stop bits), and a waveform recorder and
+player that records a real device's pin activity and plays it back, for protocols nobody wrote firmware for. Three run the other side
 and emulate a device that a host talks to: an SPI flash that answers its JEDEC
-ID and reads, and an I2C temperature sensor with a pointer register, a writable
-config register and a temperature that moves.
+ID and reads, an I2C temperature sensor (sigrok recognises it as an LM75) with a pointer register, a writable
+config register and a temperature that moves, and a PS/2 keyboard that sends scan codes.
 
 ## What is new and what is not
 
@@ -105,6 +110,14 @@ All numbers are from the simulation tests. "Words" is the program size.
 | CAN 2.0A transmit | 95 | six frames (data, remote, all-ones and all-zeros payloads) against an independent CRC-15 and stuffing model, the unstuffed 14-bit tail, bit grid exact |
 | HDLC transmit | 84 | seven payloads up to 32 bytes from data memory, FCS equals the CRC-16/X.25 check value for "123456789", flags are not stuffed |
 | SPI flash (device) | 77 | JEDEC ID, status, sequential read, unknown command ignored, command cut short by CS, MISO released while CS is high |
+| SPI host, modes 0 to 3 | 96 | CS held by the host; sigrok decodes all four modes, an SD card initialisation (CMD0, CMD8, ACMD41, CMD58), a MAX7219, WS2801 and APA102 strips, an SPI flash read |
+| Clocked two-wire engine | 86 | ARM SWD (line reset, JTAG to SWD switch, IDCODE, CTRL/STAT write and read) and Ethernet MDIO (PHY register reads and a write), decoded by sigrok |
+| UART, any frame | 87 | 8N1, 7E1, 8O2, 5N1, 9N1, 8M1 and 6E2 decoded by sigrok without parity or framing errors |
+| Waveform recorder and player | 37 + 27 | record any pin activity into the data memory and play it back with the recorded timing to the tick: an NEC remote, a UART string and an RC5 frame, none of which the programs know, replayed and decoded by sigrok |
+| I2S audio | 53 | left and right 16-bit words decoded by sigrok |
+| Wiegand card reader | 52 | a 26-bit card, every bit decoded by sigrok |
+| PS/2 keyboard (device) | 51 | eight scan codes, parity OK, decoded by sigrok |
+| DALI | 48 | forward frames (address, command, broadcast) with Manchester coding by the serial unit, decoded by sigrok |
 | I2C temperature sensor (device) | 142 | pointer and registers, config write and read back, read-only registers, repeated START, wrong address not acknowledged, temperature moves after each read |
 
 UART transmit, UART receive, SPI and I2C run together in one test, one per thread, and the UART edges
@@ -200,6 +213,9 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   Ethernet, device models for UART, SPI, I2C, PS/2, and a JTAG state machine.
   The CRC unit is checked against the published CRC-32 and CRC-16/USB check
   values.
+- Independent decoders: the pin waveforms of thirty protocols and devices are decoded by sigrok's
+  protocol decoders, which other people wrote, and compared with what was sent (`docs/decoders.md`,
+  `test/sigrok_util.py`). That catches a misreading of a standard that a model written by us would share.
 - Negative tests: a program that is too slow must set the late flag; bad CRC,
   bad PID, bad parity and framing errors must be rejected.
 - Cycle model: `tools/pwsim.py` is a second, independently written description of the
@@ -335,6 +351,49 @@ setup slack is +1.63 ns in the slowest corner (1.08 V, 125 C) and worst hold sla
 the fastest. There are 36,251 standard cells, 5,591 of them sequential, filling 47% of the
 core, with 0 DRC, LVS or antenna violations. The same design passes at 16 ns with +2.56 ns
 of slack and misses 14 ns by 0.06 ns on one endpoint.
+
+### Third version: an SRAM data memory
+
+The data memory grew from 32 latch words to 256 words of 16 bits in one IHP SRAM macro
+(`RM_IHPSG13_1P_256x16_c2_bm_bist`, 28,127 um2). Program memory stays in latches.
+The memory has one port. Thread data accesses and the host's RAM commands share it: a host access
+takes the port for a cycle and a thread slot that collides with it replays, which the cycle model
+(`tools/pwsim.py`) reproduces exactly (`docs/model.md`).
+
+What did not work, because the next entrant will meet it too. A first version put the program in a
+256x16 SRAM and the data in a 1024x16 SRAM. It never routed: wire demand was the same as the latch
+design, but the two macros removed 9% of the Metal3 capacity (usage 78.7% against 70.6%) and detailed
+routing did not converge (it ran into the six hour job limit), with Metal4 shorts over the large
+macro. One 256x16 macro for data and latches for the program does route, with 0 DRC violations.
+
+Three things were needed beyond that:
+
+- The macro sits at the middle of the die instead of a corner, and a Metal4 routing obstruction covers it.
+- Power: the single-layer tile grid cannot reach the macro's Metal4 power pins, so a LibreLane step
+  (`odb_stripes.py`, from Ken Pettit's published SRAM walkthrough, Apache-2.0) draws the tile stripes across
+  the macro's power columns. LVS matches.
+- Timing. The routed design misses setup in the slowest corner by 3.2 ns on the CSR read select (a counter
+  that selects the thread for a 27-way multiplexer, fanned out over a net 840 um long). The select is now
+  kept in four copies of the counter in four different encodings, so that synthesis cannot merge them back
+  into one, and the flow runs post-global-route design repair and resizer timing.
+
+One check is off, and it should be said plainly. OpenROAD's IR-drop step (`OpenROAD.IRDropReport`, LibreLane
+3.1.0.dev8) reports "shorted shape" (PSM-0043) between each VPWR stripe and the macro, then fails its
+connectivity check. The macro's LEF carries a Metal4 obstruction band between its VDD! and VDDARRAY! columns;
+its GDS has no metal there. This is the same failure that at least four other competition entries and the
+unmodified Tiny Tapeout SRAM example reach on this flow version
+(github.com/TinyTapeout/ttihp-cmos5l-sram-example, issue 1). The competition FAQ asks entrants not to edit only
+the LEF to get past precheck, so the LEF is not edited. `RUN_IRDROP_REPORT` is false in `src/config.json`.
+What was checked instead: LVS matches, the power-grid check in the flow passes, KLayout DRC and the
+Tiny Tapeout precheck pass, and the gate-level test passes.
+
+Result of the 15 ns build of this version (the clock of this repository, 66.7 MHz): the GDS job, the
+gate-level test, the precheck, the viewer, the docs build and the RTL tests all pass. In the slowest
+corner (1.08 V, 125 C) the worst setup slack is +0.11 ns, in the typical corner +5.4 ns, in the fastest
++8.5 ns, and the worst hold slack is +0.06 ns in the fastest corner. There are 34,528 standard cells
+(5,081 of them sequential) and the macro; the standard cells fill 45% of the core. Routing has 0 DRC,
+LVS and antenna violations. Estimated total power is 15 mW at the typical corner. The slow-corner setup
+margin is thin. It is a pass of the flow, not a comfortable one.
 
 ## Limits
 

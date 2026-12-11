@@ -28,6 +28,22 @@
       what: "Against an IEEE 1149.1 state machine model, from an unknown TAP state.", wave: "jtag_master", trace: "jtag_master" },
     { id: "ps2_rx", name: "PS/2 receive", cat: "bus", words: 41, period: null,
       what: "Bytes, parity error and missing stop bit flagged." },
+    { id: "spi_host", name: "SPI host, modes 0 to 3", cat: "bus", words: 96, period: 80, extra: { MISOPIN: 1 }, tickNote: "half an SCK period",
+      what: "Chip select under host control. sigrok decodes all four modes, an SD card initialisation, a MAX7219, WS2801 and APA102 strips and a flash read." },
+    { id: "sync2wire", name: "Clocked two-wire engine (SWD, MDIO)", cat: "bus", words: 86, period: 60, tickNote: "half a clock period",
+      what: "One clock pin and one bidirectional data pin; the host picks who drives. ARM SWD (IDCODE, CTRL/STAT) and Ethernet MDIO (PHY registers), both decoded by sigrok." },
+    { id: "uart_cfg", name: "UART, any frame format", cat: "bus", words: 87, period: 64, tickNote: "one bit time",
+      what: "5 to 9 data bits, even, odd or mark parity, one or two stop bits: 8N1, 7E1, 8O2, 5N1, 9N1, 8M1, 6E2 all decoded by sigrok." },
+    { id: "i2s_tx", name: "I2S audio", cat: "bus", words: 53, period: 68, tickNote: "half a BCLK period",
+      what: "Philips I2S, 16 bits per channel; sigrok reads back every left and right word." },
+    { id: "wiegand_tx", name: "Wiegand card reader", cat: "bus", words: 52, period: 200, extra: { GAP: 15 }, tickNote: "the pulse width",
+      what: "A 26-bit card number on D0 and D1; every bit decoded by sigrok." },
+    { id: "dali_tx", name: "DALI lighting", cat: "bus", words: 48, period: 100, tickNote: "half a bit (Manchester)",
+      what: "Forward frames with Manchester coding by the serial unit; sigrok decodes address, command, broadcast and extended commands." },
+    { id: "capture", name: "Waveform recorder", cat: "bus", words: 37, period: 64, tickNote: "one sample per tick",
+      what: "Stores every change of the input pins in the data memory as (levels, ticks); read it out through the host link." },
+    { id: "replay", name: "Waveform player", cat: "bus", words: 27, period: 64, tickNote: "one tick of the recording",
+      what: "Plays a recording back with its timing to the tick. An NEC remote, a UART string and an RC5 frame were recorded and replayed, and sigrok decodes the replay." },
     // industrial and hobby
     { id: "modbus_rtu", name: "Modbus RTU request", cat: "ind", words: 93, period: 100, tickNote: "one bit time",
       what: "The standard's own example frame (01 03 00 00 00 0A) with CRC C5 CD, 8E1 parity, 3.5 characters of silence.", wave: "modbus_rtu", trace: "modbus_rtu" },
@@ -52,6 +68,8 @@
     // devices
     { id: "spi_flash_slave", name: "SPI flash (device)", cat: "dev", words: 77, period: null,
       what: "JEDEC ID, status, sequential read, unknown command ignored, command cut short by CS, MISO released while CS is high." },
+    { id: "ps2_keyboard", name: "PS/2 keyboard (device)", cat: "dev", words: 51, period: 200, tickNote: "half a clock period",
+      what: "The chip is the keyboard: eight scan codes with odd parity, decoded by sigrok." },
     { id: "i2c_sensor_slave", name: "I2C temperature sensor (device)", cat: "dev", words: 142, period: null,
       what: "Pointer and registers, config write and read back, read-only registers, repeated START, wrong address not acknowledged." }
   ];
