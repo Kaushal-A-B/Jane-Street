@@ -173,7 +173,34 @@ def main():
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--out", default="mutation.json")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--retest", help="a result file from an earlier run: run the mutants that survived it again")
     a = ap.parse_args()
+    if a.retest:
+        old = json.load(open(a.retest))
+        chosen = []
+        for r in old:
+            if r["status"] != "survived":
+                continue
+            for m in candidates(r["file"]):
+                if m[1] == r["line"]:
+                    work, text = make_tree("r", m)
+                    shutil.rmtree(work, ignore_errors=True)
+                    if text == r["text"]:
+                        chosen.append(m)
+                        break
+        ok, n = control()
+        print(f"control run of the unmodified design: {'pass' if ok else 'FAIL'} ({n} tests)", flush=True)
+        results = []
+        with ThreadPoolExecutor(a.jobs) as ex:
+            futs = [ex.submit(run_mutant, i, m) for i, m in enumerate(chosen)]
+            for n, fu in enumerate(futs, 1):
+                r = fu.result()
+                results.append(r)
+                print(f"[{n}/{len(chosen)}] {r['status']:9} {r['file']}:{r['line']}  {r['text'][:90]}  {r['killed_by'] or ''}", flush=True)
+        killed = sum(r["status"] == "killed" for r in results)
+        print(f"\n{killed} of {len(results)} earlier survivors are now killed")
+        json.dump(results, open(a.out, "w"), indent=1)
+        return
     pool = []
     for f in FILES:
         pool += candidates(f)

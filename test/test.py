@@ -630,3 +630,44 @@ async def test_four_protocols_at_once(dut):
     assert all(b - a == 72 for a, b in zip(rises, rises[1:])), "LED bit period moved under load"
     assert all(f - r in (24, 48) for r, f in zip(rises, falls)), "LED pulse width moved under load"
     assert (await pw.stat()) & 0xF0 == 0, "a thread missed a deadline"
+
+
+# ------------------------------------- rewriting TCFG while the bit clock runs must not restart its phase
+@cocotb.test(**skip_gl)
+async def test_tcfg_rewrite_keeps_the_phase(dut):
+    """Found by mutation testing: nothing wrote TCFG while the bit clock was running, so reloading the phase on every
+    write looked the same as reloading it only when the clock is started."""
+    pw = await reset_and_start(dut)
+    period = 70
+    src = """
+        li   r1, STEP_LO
+        csrw r1, STEPL
+        ldi  r1, STEP_HI
+        csrw r1, STEPH
+        li   r1, 0x4000
+        csrw r1, INIT            ; a phase that is not the reset value
+        ldi  r2, T_RUN
+        csrw r2, TCFG
+        ldi  r4, 0
+        ldi  r5, 12
+tick:
+        xori r4, 1
+        csrw r4, TOUT            ; every tick toggles P0
+        sync
+        ldi  r3, 6
+        teq  r5, r3
+        bf   noset
+        csrw r2, TCFG            ; the same value again, in the middle of the run
+noset:
+        djnz r5, tick
+        ldi  r2, 0
+        csrw r2, TCFG
+        halt
+"""
+    await pw.load_asm(0, src, step_defs(period))
+    await pw.run(0b0001)
+    await pw.wait_halt(0b0001)
+    edges = [c for c, _ in pw.edges(0)]
+    gaps = [b - a for a, b in zip(edges[1:], edges[2:])]
+    assert set(gaps) == {period}, f"the tick grid moved when TCFG was rewritten: {sorted(set(gaps))}"
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"

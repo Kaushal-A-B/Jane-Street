@@ -473,3 +473,40 @@ async def test_can_stuff_error_is_flagged(dut):
     pw.set_ui(0, 1)
     flags = await pw.mbx_recv(1)
     assert flags & 0x10, f"error flag missing: {flags:#x}"
+
+
+# ----------------------------------------- flags: reset values, write-1-to-clear, host reset
+@cocotb.test(**skip_gl)
+async def test_serial_flags_after_reset_clear_and_host_reset(dut):
+    """Found by mutation testing (tools/mutate.py): nothing read the serial unit's flags straight after a reset, cleared the
+    error flag by writing a 1 to it, or looked at them after a host reset of the thread."""
+    pw = await start(dut)
+    period = 60
+    # 1. straight after the chip reset every flag of every thread is clear
+    await pw.load_asm(0, "csrr r1, SUS\n csrr r2, TSTAT\n csrr r3, SMP\n halt")
+    await pw.run(0b0001)
+    await pw.wait_halt(0b0001)
+    assert await pw.reg(0, 1) == 0, "serial unit flags are not clear after reset"
+    assert await pw.reg(0, 2) & 0b111 == 0, "timer flags are not clear after reset"
+    # 2. the error flag is set by a stuffing error and cleared by writing a 1 to it
+    prog = RX_STUFF.format(scfg=12).replace("loop:", "loop:\n        csrr r5, SUS\n        tbit r5, 4\n        bt   fail", 1)
+    prog += ("fail:\n        csrw r5, MBXO\n        ldi  r6, 16\n        csrw r6, SUS\n        csrr r5, SUS\n"
+             "unread:\n        csrr r6, MBXS\n        tbit r6, 1\n        bt   unread     ; the first word has to be read first\n"
+             "        csrw r5, MBXO\n        halt\nreadsus:\n        csrr r5, SUS\n        csrw r5, MBXO\n        halt\n")
+    pw.set_ui(0, 1)
+    syms = await pw.load_asm(1, prog, step_defs(period))
+    await pw.run(0b0010)
+    await settle(pw, 300)
+    for b in [0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1]:
+        pw.set_ui(0, b)
+        await settle(pw, period)
+    pw.set_ui(0, 1)
+    first = await pw.mbx_recv(1)
+    assert first & 0x10, f"error flag missing: {first:#x}"
+    assert await pw.mbx_recv(1) & 0x10 == 0, "writing a 1 to SUS bit 4 must clear the error flag"
+    await pw.wait_halt(0b0010)
+    # 3. a host reset of the thread clears its serial unit state
+    await pw.frame(0x04, 0, 0b0010)
+    await pw.frame(0x0C, 1, syms["readsus"])
+    await pw.run(0b0010)
+    assert await pw.mbx_recv(1) == 0, "SUS is not clear after a host reset"
