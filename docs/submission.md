@@ -11,7 +11,7 @@ Pinwheel has no UART block, no SPI block and no I2C block. It is a four-thread p
 driven by hardware timers: software decides **what** a pin does, a per-thread bit clock decides **when**.
 Every protocol below is firmware loaded into the same silicon, and none of it is known to the hardware.
 
-The evidence is not our own models agreeing with our own firmware. The pin waveforms of **thirty protocols and
+The evidence is not our own models agreeing with our own firmware. The pin waveforms of **thirty-nine protocols and
 devices** are decoded by **sigrok**, the open-source logic-analyser decoders other people wrote, and must
 read back exactly what was sent ([decoders.md](decoders.md)):
 
@@ -29,7 +29,7 @@ and decoded by sigrok. 10BASE-T Ethernet and HDLC are checked against zlib's CRC
 The three required ones (UART, SPI, I2C) run **together, one per thread**, with the UART edges staying on their bit
 grid to the clock while the other threads run. Both stretch goals are covered: **USB low-speed** in both directions
 (SYNC, NRZI, bit stuffing, CRC-5, CRC-16, SE0) and **10BASE-T** frame transmit (Manchester, preamble, SFD,
-FCS; transmit only). Thirty-one programs in all, with an assembler and a browser playground
+FCS; transmit only). Thirty-three programs in all, with an assembler and a browser playground
 (https://kaushal-a-b.github.io/Jane-Street/).
 
 ## 3. What is unique
@@ -50,7 +50,7 @@ FCS; transmit only). Thirty-one programs in all, with an assembler and a browser
 
 | Layer | What |
 |---|---|
-| Independent decoders | sigrok decodes thirty protocols and devices from the pins ([decoders.md](decoders.md)) |
+| Independent decoders | sigrok decodes thirty-nine protocols and devices from the pins ([decoders.md](decoders.md)) |
 | RTL tests | cocotb on Icarus: every protocol against a model of the other end; a lockstep test against a Python model of the ISA on random programs |
 | Cycle model | `tools/pwsim.py` matches the RTL's pins at every clock on all programs and on random chips |
 | Formal | SymbiYosys proofs of thread isolation and pin timing |

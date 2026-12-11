@@ -15,8 +15,8 @@ sender's clock.
 
 On top of that sits a per-thread serial unit (NRZI, bit stuffing, Manchester,
 differential pin pairs, end-of-packet detection) and a shared CRC unit, for the
-protocols that are too fast or too fiddly to bit-bang. Thirty-one pieces of firmware
-run on the same silicon, and thirty protocols and devices are decoded correctly by sigrok, an
+protocols that are too fast or too fiddly to bit-bang. Thirty-three pieces of firmware
+run on the same silicon, and thirty-nine protocols and devices are decoded correctly by sigrok, an
 independent open-source logic-analyser toolkit (`docs/decoders.md`). Some programs drive a bus: UART (send and receive), SPI master,
 I2C master with clock stretching, USB low-speed packets (send and receive, CRC-5
 and CRC-16), 10BASE-T frame transmit, WS2812 LEDs, a JTAG master, a PS/2
@@ -213,7 +213,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   Ethernet, device models for UART, SPI, I2C, PS/2, and a JTAG state machine.
   The CRC unit is checked against the published CRC-32 and CRC-16/USB check
   values.
-- Independent decoders: the pin waveforms of thirty protocols and devices are decoded by sigrok's
+- Independent decoders: the pin waveforms of thirty-nine protocols and devices are decoded by sigrok's
   protocol decoders, which other people wrote, and compared with what was sent (`docs/decoders.md`,
   `test/sigrok_util.py`). That catches a misreading of a standard that a model written by us would share.
 - Negative tests: a program that is too slow must set the late flag; bad CRC,

@@ -14,7 +14,7 @@ sample rate given to sigrok is scaled to match, so the decoder sees real-time ti
 
 To run them on your own machine: `sudo apt install sigrok-cli`, then `cd test && make`.
 
-## Thirty protocols and devices
+## Thirty-nine protocols and devices
 
 | # | Protocol or device | sigrok decoder | What it decoded | Firmware |
 |---|---|---|---|---|
@@ -48,12 +48,45 @@ To run them on your own machine: `sudo apt install sigrok-cli`, then `cd test &&
 | 28 | Wiegand card reader | wiegand | all 26 bits of a card | `wiegand_tx` |
 | 29 | PS/2 keyboard, chip is the device | ps2 | eight scan codes, parity OK | `ps2_keyboard` |
 | 30 | DALI lighting | dali | forward frames: address, command, broadcast, extended commands | `dali_tx` |
+| 31 | Wii Nunchuk (I2C) | i2c, nunchuk | stick, accelerometer and button state | `i2c_master` |
+| 32 | 1-Wire DS2408 eight-channel switch | onewire_network, ds2408 | Skip ROM, Channel Access Read, PIO samples | `onewire_master` |
+| 33 | 1-Wire DS2433 EEPROM | onewire_network, ds243x | Read Memory at 0x0010 and six data bytes | `onewire_master` |
+| 34 | ST7735 TFT (SPI with a D/C pin) | st7735 | reset, sleep out, pixel format, address windows, display on, pixel data | `spi_host` |
+| 35 | 93C46 Microwire EEPROM | microwire, eeprom93xx | write enable, two word writes, a word read | `spi_host` |
+| 36 | 8-bit parallel bus | parallel | seven data bytes (the decoder reports a word at the next strobe) | `parallel_tx` |
+| 37 | DCF77 time signal | dcf77 | 23:59, Thursday 31 December 2026, from a waveform table written by the host | `replay` |
+| 38 | Stepper motor step and direction | stepper_motor | a speed ramp from 50 to 154 steps/s and a reversal | `replay` |
+| 39 | HDMI-CEC | cec | two frames, every byte acknowledged | `cec_tx` |
 
-Rows 3 to 8, 11 and 12 run on the two generic firmware programs `spi_host` and `i2c_master`. That is the
+Rows 3 to 8, 11, 12, 31, 34 and 35 run on the two generic firmware programs `spi_host` and `i2c_master`. That is the
 point of a programmable chip: a new device is a new sequence of bytes, not a new circuit. Rows 15 and 16
 are one program, `sync2wire`, a clock pin and a bidirectional data pin where the host chooses who drives
 the data pin for how many bits. SWD and MDIO differ only in which edge the device changes its output on
 and in what the host sends.
+
+## A public random draw
+
+To avoid showing only what we picked, `tools/draw_protocols.py` draws protocols at random from sigrok's decoder list
+(112 decoders; 56 left after removing disassemblers, helpers and the protocols already covered). The seed string
+`jane-street-protocol-emulator-asic-2027-01-18` was fixed before the first draw and the draw was run once. The first twelve:
+
+| Drawn | Result |
+|---|---|
+| iec | not done: a multi-line IEEE-488 style handshake bus with three open-collector lines |
+| nunchuk | done (row 31) |
+| ds2408 | done (row 32) |
+| parallel | done (row 36) |
+| ds243x | done (row 33) |
+| st7735 | done (row 34); needed a D/C output pin and 1 to 8 bit transfers added to `spi_host` |
+| dcf77 | done (row 37), with a waveform table written by the host |
+| flexray | not done: 10 Mbit/s with CRC-11 and CRC-24 needs a 6-clock tick and a new program |
+| mlx90614 | done at the I2C layer. sigrok's mlx90614 decoder is marked "quick hack" in its source and only accepts a sequence a real device never sends; the SMBus read, with its PEC (CRC-8) checked in the test, is verified by the I2C decoder |
+| cec | done (row 39) |
+| eeprom93xx | done (row 35); needed an active-high chip select and 1 to 8 bit transfers in `spi_host` |
+| stepper_motor | done (row 38) |
+
+Ten of twelve. Getting there changed the firmware in three places (the SPI host above, a new 24-word parallel bus
+writer, a new 70-word CEC initiator); the CPU, the serial unit and the RTL did not change.
 
 ## Record and replay
 
