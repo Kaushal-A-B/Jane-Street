@@ -529,3 +529,77 @@ async def test_flexray_static_frame(dut):
                        "Data byte 0: 0xde", "Data byte 1: 0xad", "Data byte 2: 0xbe", "Data byte 3: 0xef",
                        f"Frame CRC: 0x{crc:X} (OK)"])
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+
+
+# ----------------------------------------------------------- Commodore IEC bus
+class IecListener:
+    """A listener on the IEC bus (the disk drive side): holds DATA low until ready, releases it, reads 8 bits on the
+    CLK pulses, acknowledges with DATA low, and answers EOI with a low pulse of DATA."""
+
+    def __init__(self, pw, tick):
+        self.pw, self.tick = pw, tick
+        self.got = []          # (byte, atn, eoi)
+
+    async def run(self):
+        from cocotb.triggers import RisingEdge
+        pw, dut, T = self.pw, self.pw.dut, self.tick
+        low = True                           # the listener starts out holding DATA low
+        state, timer, bits, nb, eoi, clk_p = "wait_clk_high", 0, 0, 0, False, 0
+        low_until = 0
+        cyc = 0
+        while True:
+            await RisingEdge(dut.clk)
+            cyc += 1
+            uo = int(dut.uo_out.value)
+            atn, clk = 1 - ((uo >> 1) & 1), (uo >> 2) & 1            # ATN is active low
+            chip_low = bool(int(dut.uio_oe.value) & ~int(dut.uio_out.value) & 1)
+            data = 0 if (chip_low or low) else 1
+            if state == "wait_clk_high":
+                if clk and not clk_p:
+                    state, timer, eoi = "ready", cyc + 2 * T, False
+            elif state == "ready":
+                if cyc >= timer:
+                    low = False                                      # ready for data
+                    state, timer = "wait_clk_low", cyc + 12 * T
+            elif state == "wait_clk_low":
+                if not clk:
+                    state, bits, nb = "bits", 0, 0
+                elif cyc >= timer and not eoi:                       # CLK still high 240 us later: EOI, answer with DATA low
+                    eoi, low, low_until = True, True, cyc + 3 * T
+                elif eoi and low and cyc >= low_until:
+                    low = False
+            elif state == "bits":
+                if clk and not clk_p:
+                    bits |= (0 if chip_low else 1) << nb
+                elif clk_p and not clk:
+                    nb += 1
+                    if nb == 8:
+                        self.got.append((bits, bool(atn), eoi))
+                        low, state = True, "wait_clk_high"           # acknowledge
+            clk_p = clk
+            self.state_dbg = (state, nb, low, chip_low, clk, atn)
+            pw.set_uio(0, 0 if (chip_low or low) else 1)
+
+
+@cocotb.test(**skip_gl)
+async def test_commodore_iec_bus(dut):
+    pw = await start(dut)
+    tick = 64                                                      # 20 us on the real bus
+    await pw.own_pins({1: 3, 2: 3, 8: 3})
+    await pw.load_asm(3, load_source("iec_tx.pws"), step_defs(tick))
+    lis = IecListener(pw, tick)
+    cocotb.start_soon(lis.run())
+    await pw.run(0b1000)
+    await settle(pw, 300)
+    mark = pw.cycle
+    msg = [(0x28, 1, 0), (0xF0, 1, 0)] + [(ord(c), 0, 0) for c in "HELLO"[:-1]] + [(ord("O"), 0, 1), (0x3F, 1, 0)]
+    for byte, atn, eoi in msg:
+        await pw.mbx_send(3, byte | atn << 8 | eoi << 9)
+        try:
+            assert await pw.mbx_recv(3, limit=300) == 0
+        except AssertionError:
+            raise AssertionError(f"byte {byte:#x} not acknowledged: listener saw {[hex(g[0]) for g in lis.got]}, state {getattr(lis, 'state_dbg', None)}")
+    assert lis.got == [(b, bool(a), bool(e)) for b, a, e in msg], [(hex(b), a, e) for b, a, e in lis.got]
+    sr.check(dut, pw, "iec", [("bus", 0), ("uo", 2), ("uo", 1), ("one", 0)], "iec:data=0:clk=1:atn=2:srq=3", "iec", start=mark - 100,
+             contains=["28", "L8", "F0", "O0", "48", "H", "45", "E", "4C", "L", "4C", "L", "4F", "O", "EOI", "3F", "UNL"])
+    assert (await pw.stat()) & 0xF0 == 0, "late flag set"

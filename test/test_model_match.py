@@ -367,6 +367,7 @@ PROGRAM_TESTS = [
     ("parallel_tx", t_devices.test_parallel_bus_writes),
     ("cec_tx", t_devices.test_hdmi_cec_messages),
     ("stream_tx", t_devices.test_flexray_static_frame),
+    ("iec_tx", t_devices.test_commodore_iec_bus),
 ]
 
 

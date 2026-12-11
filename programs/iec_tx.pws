@@ -1,0 +1,86 @@
+; Commodore IEC serial bus, controller and talker side (the bus of the 1541 disk drive). Three wires: ATN = P1 and CLK = P2
+; are outputs, DATA = P8 is open drain and also read. A byte goes out like this: CLK is released, the listener releases
+; DATA when it is ready, the talker pulls CLK low and sends 8 bits LSB first, one per CLK pulse, and the listener pulls DATA
+; low to acknowledge. With EOI the talker waits 10 ticks after "ready" and the listener answers with a low pulse of DATA.
+; One tick is 20 us. Mailbox word: bits 7:0 the byte, bit 8 = ATN (a command byte), bit 9 = EOI (the last byte of a message).
+; Reply: 0 when the byte has been acknowledged.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 2
+        csrw r0, POUT           ; ATN not asserted, CLK low, DATA released
+        ldi  r0, 0
+        csrw r0, POE
+        li   r7, 0x100          ; pulls DATA low
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r6, MBXI
+        mov  r3, r6
+        andi r3, 255            ; the byte
+        ldi  r1, 2              ; ATN level when not asserted
+        tbit r6, 8
+        bf   noatn
+        ldi  r1, 0              ; asserted: ATN low
+noatn:
+        csrw r1, POUT           ; ATN now, CLK still low
+        mov  r4, r1
+        ori  r4, 4
+        csrw r4, POUT           ; release CLK: ready to send (the listener holds DATA low until it is ready)
+wready:
+        tpin 8, 1               ; DATA released by the listener: ready for data
+        bf   wready
+        tbit r6, 9
+        bf   noeoi
+        ldi  r0, T_RUN          ; EOI: wait, the listener pulls DATA low and releases it again
+        csrw r0, TCFG
+        ldi  r5, 10
+eoiw:
+        sync
+        djnz r5, eoiw
+        ldi  r0, 0
+        csrw r0, TCFG
+weoilo:
+        tpin 8, 0
+        bf   weoilo
+weoihi:
+        tpin 8, 1
+        bf   weoihi
+noeoi:
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        csrw r1, TOUT           ; CLK low: the first bit is next
+        sync
+        ldi  r5, 8
+bit:
+        tbit r3, 0
+        bt   one
+        csrw r7, TOE            ; a 0: DATA pulled low
+        jmp  clk
+one:
+        ldi  r0, 0
+        csrw r0, TOE            ; a 1: DATA released
+clk:
+        csrw r1, TOUT           ; CLK low, data set up
+        sync
+        mov  r4, r1
+        ori  r4, 4
+        csrw r4, TOUT           ; CLK rises: the listener reads DATA
+        sync
+        csrw r1, TOUT           ; CLK falls: end of the bit
+        sync
+        shri r3, 1
+        djnz r5, bit
+        ldi  r0, 0
+        csrw r0, POE            ; release DATA now (a timed write would wait for a tick that is about to stop)
+        csrw r0, TCFG
+wack:
+        tpin 8, 0               ; the listener pulls DATA low: byte acknowledged
+        bf   wack
+        ldi  r0, 0
+        csrw r0, MBXO
+        jmp  main

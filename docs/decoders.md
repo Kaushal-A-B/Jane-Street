@@ -14,7 +14,7 @@ sample rate given to sigrok is scaled to match, so the decoder sees real-time ti
 
 To run them on your own machine: `sudo apt install sigrok-cli`, then `cd test && make`.
 
-## Forty protocols and devices
+## Forty-one protocols and devices
 
 | # | Protocol or device | sigrok decoder | What it decoded | Firmware |
 |---|---|---|---|---|
@@ -57,6 +57,7 @@ To run them on your own machine: `sudo apt install sigrok-cli`, then `cd test &&
 | 37 | DCF77 time signal | dcf77 | 23:59, Thursday 31 December 2026, from a waveform table written by the host | `replay` |
 | 38 | Stepper motor step and direction | stepper_motor | a speed ramp from 50 to 154 steps/s and a reversal | `replay` |
 | 39 | HDMI-CEC | cec | two frames, every byte acknowledged | `cec_tx` |
+| 41 | Commodore IEC serial bus | iec | LISTEN 8, open channel 0, "HELLO" with EOI on the last byte, UNLISTEN | `iec_tx` |
 | 40 | FlexRay at 10 Mbit/s | flexray | a static frame: frame ID, length, header CRC OK, cycle, four data bytes, frame CRC OK | `stream_tx` |
 
 Rows 3 to 8, 11, 12, 31, 34 and 35 run on the two generic firmware programs `spi_host` and `i2c_master`. That is the
@@ -73,7 +74,7 @@ To avoid showing only what we picked, `tools/draw_protocols.py` draws protocols 
 
 | Drawn | Result |
 |---|---|
-| iec | not done: a multi-line IEEE-488 style handshake bus with three open-collector lines |
+| iec | done (row 41): ATN, CLK and an open-drain DATA with the listener's handshake and an EOI pulse, a 69-word talker |
 | nunchuk | done (row 31) |
 | ds2408 | done (row 32) |
 | parallel | done (row 36) |
@@ -86,8 +87,8 @@ To avoid showing only what we picked, `tools/draw_protocols.py` draws protocols 
 | eeprom93xx | done (row 35); needed an active-high chip select and 1 to 8 bit transfers in `spi_host` |
 | stepper_motor | done (row 38) |
 
-Eleven of twelve. Getting there changed the firmware in four places (the SPI host above, a 24-word parallel bus writer, a
-70-word CEC initiator, a 46-word bit-stream player); the CPU, the serial unit and the RTL did not change. Only `iec` is left.
+Twelve of twelve. Getting there changed the firmware in five places (the SPI host above, a 24-word parallel bus writer, a
+70-word CEC initiator, a 46-word bit-stream player, a 69-word IEC talker); the CPU, the serial unit and the RTL did not change.
 
 ## Record and replay
 

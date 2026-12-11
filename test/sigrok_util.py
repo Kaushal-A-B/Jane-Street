@@ -10,6 +10,7 @@ The testbench records every change of the chip's boundary signals (Pw.trace). A 
     "uo"   an output pin driven by the chip           (uo_out)
     "bus"  a bidirectional pin as the testbench resolved it (uio_in)
     "uio"  a bidirectional pin as the chip drives it   (uio_out)
+    "one"  a channel tied high, for a decoder channel that the bus does not have
 sigrok-cli is looked up on PATH. For a copy that was unpacked without root, point SIGROK_PREFIX at
 the unpacked tree. REQUIRE_SIGROK=1 turns a missing sigrok-cli into a failure (CI sets it).
 """
@@ -55,7 +56,7 @@ def samples(pw, channels, start=0, end=None):
         v = 0
         for k, ch in enumerate(channels):
             kind, bit = ch[0], ch[1]
-            b = (rec[_IDX[kind]] >> bit) & 1
+            b = 1 if kind == "one" else (rec[_IDX[kind]] >> bit) & 1
             if len(ch) > 2 and ch[2]:
                 b ^= 1
             v |= b << k

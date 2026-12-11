@@ -88,7 +88,7 @@ what carries USB low-speed (1.5 Mbit/s) and 10BASE-T frames. Details are in
 
 ### Included programs
 
-`programs/` holds thirty-four pieces of firmware, none of them known to the hardware. The pins of forty
+`programs/` holds thirty-five pieces of firmware, none of them known to the hardware. The pins of forty-one
 protocols and devices are decoded correctly by sigrok, independent open-source decoders (`docs/decoders.md`):
 
 - Buses: UART transmit and receive, an SPI master, an I2C master with clock
