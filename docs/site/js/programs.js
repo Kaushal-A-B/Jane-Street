@@ -44,6 +44,10 @@
       what: "Stores every change of the input pins in the data memory as (levels, ticks); read it out through the host link." },
     { id: "replay", name: "Waveform player", cat: "bus", words: 27, period: 64, tickNote: "one tick of the recording",
       what: "Plays a recording back with its timing to the tick. An NEC remote, a UART string and an RC5 frame were recorded and replayed, and sigrok decodes the replay." },
+    { id: "parallel_tx", name: "Parallel bus writer", cat: "bus", words: 24, period: 32, tickNote: "half a strobe period",
+      what: "Eight data pins and a write strobe, the way an LCD, a DAC or a FIFO is written; sigrok's parallel decoder reads every byte." },
+    { id: "cec_tx", name: "HDMI-CEC initiator", cat: "bus", words: 70, period: 80, tickNote: "0.1 ms",
+      what: "One open-drain wire, start bit, data, EOM and ACK bits with the standard's pulse times; a follower acknowledges and sigrok decodes the frames." },
     // industrial and hobby
     { id: "modbus_rtu", name: "Modbus RTU request", cat: "ind", words: 93, period: 100, tickNote: "one bit time",
       what: "The standard's own example frame (01 03 00 00 00 0A) with CRC C5 CD, 8E1 parity, 3.5 characters of silence.", wave: "modbus_rtu", trace: "modbus_rtu" },
