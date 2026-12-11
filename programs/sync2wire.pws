@@ -1,0 +1,109 @@
+; Clocked two-wire bit engine: a clock output and one bidirectional data pin. The host decides who drives the
+; data pin and for how many bits, so one program runs every protocol of this shape: ARM SWD, MDIO, Microwire.
+; CLK = output P1 (idle low), DATA = bidirectional P8 (released between commands).
+; The host drives the data a half period before the clock rises and the device is read on the rising edge.
+; One tick is a half clock period.
+;
+; Mailbox command word: bits 15:8 command, bits 7:0 bit count (1..16)
+;   1 SEND   a second word follows, its low bits go out LSB first
+;   2 RECV   the data pin is released, the bits come back LSB first as the reply. Each bit is read on the
+;            rising edge (MDIO, Microwire: the device changes its output after the clock falls)
+;   3 RECVF  the same, but each bit is read on the falling edge after a clock high phase (SWD: the device changes
+;            its output when the clock rises)
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT
+        csrw r0, POE
+        li   r7, 0x100          ; DATA enable and DATA level
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        mov  r2, r1
+        shri r2, 8
+        andi r1, 255            ; bit count
+        teqi r2, 1
+        bt   send
+        teqi r2, 3
+        bt   recvf
+recv:
+        ldi  r3, 0
+        ldi  r6, 1
+        ldi  r4, 0
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+rbit:
+        csrw r4, TOE            ; released
+        csrw r4, TOUT           ; clock low
+        sync
+        ldi  r5, 2
+        csrw r5, TOUT           ; clock high: the bit is read here
+        sync
+        csrr r5, SMP
+        shri r5, 8
+        andi r5, 1
+        tz   r5
+        bt   rzero
+        or   r3, r6
+rzero:
+        shli r6, 1
+        djnz r1, rbit
+        jmp  fin
+recvf:
+        ldi  r3, 0
+        ldi  r6, 1
+        ldi  r4, 0
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+fbit:
+        csrw r4, TOE
+        ldi  r5, 2
+        csrw r5, TOUT           ; clock high
+        sync
+        csrw r4, TOUT           ; clock low: the bit is read here
+        sync
+        csrr r5, SMP
+        shri r5, 8
+        andi r5, 1
+        tz   r5
+        bt   fzero
+        or   r3, r6
+fzero:
+        shli r6, 1
+        djnz r1, fbit
+        jmp  fin
+send:
+w2:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w2
+        csrr r3, MBXI
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+sbit:
+        mov  r4, r3
+        andi r4, 1
+        shli r4, 8
+        csrw r7, TOE            ; drive the data pin
+        csrw r4, TOUT           ; data changes with the clock low
+        sync
+        ori  r4, 2
+        csrw r4, TOUT           ; clock high
+        sync
+        shri r3, 1
+        djnz r1, sbit
+        ldi  r3, 0
+fin:
+        andi r4, 0xFD
+        csrw r4, TOUT           ; clock back to low
+        sync
+        ldi  r0, 0
+        csrw r0, TCFG
+        csrw r3, MBXO
+        jmp  main
