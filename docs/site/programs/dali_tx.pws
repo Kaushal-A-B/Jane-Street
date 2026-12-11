@@ -25,21 +25,20 @@ rev:
         or   r2, r0
         shri r1, 1
         djnz r3, rev
+        mov  r4, r2
+        shri r4, 15             ; the last bit of the frame, which does not fit in the first chunk
         shli r2, 1
-        ori  r2, 1              ; start bit 1 goes first
+        ori  r2, 1              ; start bit 1 goes first, the 16-bit register keeps the next 15 bits
         ldi  r0, T_RUN
         csrw r0, TCFG
         csrw r2, TXD            ; start bit and the first 15 bits
         ldi  r0, 16
         csrw r0, TXN
-        shri r2, 15
-        shri r2, 1              ; the last bit
-        ldi  r0, 0
 w1:
         csrr r0, SUS
         tbit r0, 1
         bt   w1
-        csrw r2, TXD
+        csrw r4, TXD
         ldi  r0, 1
         csrw r0, TXN
 w2:

@@ -441,6 +441,9 @@ async def test_dali_forward_frames(dut):
     for a, d in cmds + [(0x20, 0x00)]:           # one frame more: sigrok closes a frame at the start of the next one
         await pw.mbx_send(0, a << 8 | d)
         await settle(pw, (2 * 17 + 8 + 6) * half + 1500)
-    sr.check(dut, pw, "dali", [("uo", 1)], "dali:dali=0", "dali", rate=int(half / 416.7e-6), start=mark - 100,
-             strip=lambda g: [x for x in g if x.startswith(("Raw data", "BROADCAST", "Command:", "Extended Command"))],
-             contains=[f"Raw data: {x:02X}" for a, d in cmds for x in (a, d)] + ["BROADCAST", "Command: 0 (Immediate Off)"])
+    raw = lambda g: [x for x in g if x.startswith("Raw data")]
+    sr.check(dut, pw, "dali bytes", [("uo", 1)], "dali:dali=0", "dali", rate=int(half / 416.7e-6), start=mark - 100, strip=raw,
+             contains=[f"Raw data: {x:02X}" for a, d in cmds for x in (a, d)])
+    sr.check(dut, pw, "dali meaning", [("uo", 1)], "dali:dali=0", "dali", rate=int(half / 416.7e-6), start=mark - 100,
+             contains=["Command: 254 (Application Specific Command 254)", "Extended Command: A3 (DTR = DATA)", "BROADCAST",
+                       "Command: 0 (Immediate Off)"])

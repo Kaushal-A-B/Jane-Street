@@ -117,7 +117,7 @@ All numbers are from the simulation tests. "Words" is the program size.
 | I2S audio | 53 | left and right 16-bit words decoded by sigrok |
 | Wiegand card reader | 52 | a 26-bit card, every bit decoded by sigrok |
 | PS/2 keyboard (device) | 51 | eight scan codes, parity OK, decoded by sigrok |
-| DALI | 48 | forward frames (address, command, broadcast) with Manchester coding by the serial unit, decoded by sigrok |
+| DALI | 47 | forward frames (address, command, broadcast) with Manchester coding by the serial unit, decoded by sigrok |
 | I2C temperature sensor (device) | 142 | pointer and registers, config write and read back, read-only registers, repeated START, wrong address not acknowledged, temperature moves after each read |
 
 UART transmit, UART receive, SPI and I2C run together in one test, one per thread, and the UART edges

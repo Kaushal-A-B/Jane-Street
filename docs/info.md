@@ -106,7 +106,7 @@ protocols and devices are decoded correctly by sigrok, independent open-source d
   control (96 words), which runs an SD card initialisation, a MAX7219, WS2801 and APA102 LED strips and flash chips
   without any new firmware; a clocked two-wire engine with a bidirectional data pin (86 words), which runs ARM SWD and
   Ethernet MDIO; a UART with 5 to 9 data bits, parity and one or two stop bits (87 words).
-- Audio, access control, lighting: I2S (53 words), a Wiegand card reader (52 words), DALI (48 words).
+- Audio, access control, lighting: I2S (53 words), a Wiegand card reader (52 words), DALI (47 words).
 - Record and replay: a waveform recorder (37 words) that stores every change of the input pins in the data
   memory, and a player (27 words) that plays it back with the recorded timing. A protocol with no firmware can be
   recorded from a real device and replayed.

@@ -38,7 +38,7 @@
       what: "Philips I2S, 16 bits per channel; sigrok reads back every left and right word." },
     { id: "wiegand_tx", name: "Wiegand card reader", cat: "bus", words: 52, period: 200, extra: { GAP: 15 }, tickNote: "the pulse width",
       what: "A 26-bit card number on D0 and D1; every bit decoded by sigrok." },
-    { id: "dali_tx", name: "DALI lighting", cat: "bus", words: 48, period: 100, tickNote: "half a bit (Manchester)",
+    { id: "dali_tx", name: "DALI lighting", cat: "bus", words: 47, period: 100, tickNote: "half a bit (Manchester)",
       what: "Forward frames with Manchester coding by the serial unit; sigrok decodes address, command, broadcast and extended commands." },
     { id: "capture", name: "Waveform recorder", cat: "bus", words: 37, period: 64, tickNote: "one sample per tick",
       what: "Stores every change of the input pins in the data memory as (levels, ticks); read it out through the host link." },
