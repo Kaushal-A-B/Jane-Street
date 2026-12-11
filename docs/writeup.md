@@ -204,7 +204,8 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
 
 ## Verification
 
-- 40 cocotb tests run on RTL in about three and a half minutes.
+- 130 cocotb tests run on RTL (about 45 minutes on a four-core laptop): the protocol tests, the sigrok checks, the
+  cycle-model matching of every program, memory, CRC and serial-unit tests.
 - A lockstep test runs 24 random programs, six on each of the four threads
   at once, and compares every register, the flag and the PC with a Python model
   of the instruction set.
