@@ -59,7 +59,7 @@ FCS; transmit only). Thirty-four programs in all, with an assembler and a browse
 | Formal | SymbiYosys proofs of thread isolation and pin timing |
 | Timing proof for firmware | `tools/pwcheck.py` |
 | Gate level | simulation of the placed netlist in CI (`gl_test`) |
-| Mutation testing | `tools/mutate.py` changes the RTL one operator at a time and counts what the tests notice |
+| Mutation testing | `tools/mutate.py` breaks the RTL one token at a time: 33 of 40 random mutants were caught, the 7 survivors exposed four real test gaps (fixed) and three equivalent or dead changes ([mutation.md](mutation.md)) |
 | Flow | Tiny Tapeout GDS, precheck, gate-level test and viewer all pass in CI; 8x4 tiles at 66.7 MHz |
 
 ## 5. Physical result, stated plainly
