@@ -7,6 +7,7 @@ import re
 import cocotb
 from cocotb.triggers import ClockCycles, RisingEdge
 
+import sigrok_util as sr
 from pwtb import Pw, step_defs, load_source  # sets up sys.path
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "pw_core.v")) as f:
@@ -54,6 +55,8 @@ async def test_ws2812_strip(dut):
     assert data == [0x80, 0x01, 0xA5, 0x00, 0xFF, 0x5A, 0x3C, 0xC3, 0x00], [hex(d) for d in data]
     # the line then stays low long enough to latch the LEDs (at least 50 us)
     assert pw.cycle - falls[-1] >= 3000
+    sr.check(dut, pw, "ws2812", [("uo", 0)], "rgb_led_ws281x:din=0", "rgb_led_ws281x", rate=60_000_000,
+             strip=lambda g: [x for x in g if x.startswith("#")], expect=["#0180a5", "#ff005a", "#c33c00"])  # G, R, B order
 
 
 # --------------------------------------------------------------------- JTAG
@@ -110,6 +113,8 @@ async def test_jtag_idcode(dut):
         assert states[5:9] == ["RTI", "SELDR", "CAPDR", "SHDR"]
         assert states[-3:] == ["EX1DR", "UPDR", "RTI"]
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "jtag", [("uo", 0), ("uo", 1), ("uo", 2), ("ui", 0)], "jtag:tck=0:tms=1:tdi=2:tdo=3", "jtag=bitstring-tdo",
+             expect=["DR TDO: 00101011101000000001010001110111 (0x2ba01477), 32 bits"] * 2)
 
 
 # --------------------------------------------------------------------- PS/2
@@ -219,6 +224,7 @@ async def test_modbus_rtu_request(dut):
     # the line stays silent for at least 3.5 characters between the two frames
     assert second[0][3] - chars[7][3] >= (11 + 39) * period
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "modbus", [("uo", 0)], "uart:tx=0:baudrate=19200:parity=even,modbus", "modbus", rate=1_920_000)
 
 
 # ------------------------------------------------------------------- DShot
@@ -370,6 +376,8 @@ async def test_onewire_read_rom(dut):
     assert all(x == 2 * tick for x in t[9:]) and len(t[9:]) == 64, "read slots"
     assert slave.sent == 64
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "1wire", [("bus", 0)], "onewire_link:owr=0:overdrive=no,onewire_network", "onewire_network", rate=20_000_000,
+             contains=["Reset/presence: true", "ROM command: 0x33 'Read ROM'", "ROM: 0x58160391227b4a28"])
 
 
 class EmptyBus:
@@ -462,6 +470,8 @@ async def test_spi_flash_emulation(dut):
     seen, driven = await spi_master_xfer(pw, [0x9F], 3)
     assert seen[1:] == [0xEF, 0x40, 0x18], [hex(b) for b in seen]
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "spiflash", [("ui", 2), ("ui", 3), ("uio", 0), ("ui", 4)], "spi:clk=0:mosi=1:miso=2:cs=3,spiflash", "spiflash",
+             contains=["Manufacturer ID: 0xef", "Memory type: 0x40", "Device ID: 0x18"])
 
 
 # ------------------------------------------------ I2C temperature sensor device
@@ -604,6 +614,8 @@ async def test_i2c_sensor_emulation(dut):
     assert await sensor_read(host, reg=0) == [0x19, 0x20]
     assert not host.errors, host.errors
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "lm75", [("bus", 0), ("bus", 1)], "i2c:scl=0:sda=1,lm75", "lm75",
+             contains=["Temperature: 25.0 °C", "Temperature: 80.0 °C", "Temperature: 160.0 °C"])
 
 
 # ----------------------------------------------------------------- RC5 (IR)
@@ -637,6 +649,8 @@ async def test_rc5_manchester_frames(dut):
             word = (word << 1) | (1 if second == 1 else 0)
         assert word == fr, f"{word:014b} != {fr:014b}"
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "rc5", [("uo", 0)], "ir_rc5:ir=0", "ir_rc5", rate=45_000,
+             contains=["Address: 5 (Video cassette recorder 1)", "Command: 53 (Play)", "Address: 31 (Telephone)", "Command: 0 (0)"])
 
 
 async def feed(pw, thr, word):
@@ -704,6 +718,14 @@ async def test_dmx512_packets(dut):
         for a, b in zip(starts, starts[1:]):
             assert b - a >= 11 * tick and (b - a) % tick == 0, f"slot spacing {(b - a) / tick}"
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    brk = [c for c, v in pw.edges(0) if v == 0][0] - 4
+    sr.check(dut, pw, "dmx512 frame", [("uo", 0)], "dmx512:dmx=0", "dmx512", rate=8_000_000, start=brk,
+             contains=["Break", "MAB", "Start code", "0 / 0x0"])
+    exp = []
+    for p in packets:
+        exp += ["00", "00"] + [f"{x:02X}" for x in p]  # the break reads as a framing error 00, then the start code, then the slots
+    sr.check(dut, pw, "dmx512 slots", [("uo", 0)], "uart:rx=0:baudrate=250000:stop_bits=2.0", "uart=rx-data", rate=8_000_000, start=brk,
+             expect=exp)
 
 
 # -------------------------------------------------------------------- MIDI
@@ -738,6 +760,13 @@ async def test_midi_running_status(dut):
     back = [b[2] - a[2] for a, b in zip(chars[:3], chars[1:3])]
     assert back == [10 * period] * 2, back
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "midi", [("uo", 0)], "uart:rx=0:baudrate=31250,midi", "midi", rate=6_250_000,
+             expect=["Channel 1: note on (note = 60 'C4', velocity = 100)", "Channel 1: note on (note = 62 'D4', velocity = 100)",
+                     "Channel 1: note off (note = 64 'E4', velocity = 0)",
+                     "Channel 1: program change to instrument 6 (assuming Electric Piano 2)",
+                     "Channel 1: program change to instrument 7 (assuming Harpsichord)",
+                     "Channel 2: note on (note = 60 'C4', velocity = 100)", "Channel 2: note on (note = 60 'C4', velocity = 100)",
+                     "Channel 1: pitch bend change 0x55 0x2a (5461)"])
 
 
 # --------------------------------------------------------------------- LIN
@@ -808,6 +837,13 @@ async def test_lin_master_frames(dut):
         # the host is slower than the bus, so data bytes may wait, but only whole bit times
         assert all((b - a) % tick == 0 and b - a >= 10 * tick for a, b in zip(starts, starts[1:]))
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "lin header", [("uo", 0)], "uart:rx=0:baudrate=19200,lin", "lin", rate=614_400,
+             strip=lambda g: [x for x in g if x != "Error"],
+             expect=[x for ident, _ in frames for x in ("Break condition", "Sync", f"ID: {ident:02X} Parity: {lin_pid(ident) >> 6} (ok)")])
+    exp = []
+    for ident, data in frames:
+        exp += ["00", "55", f"{lin_pid(ident):02X}"] + [f"{d:02X}" for d in data] + ([f"{lin_checksum(data, lin_pid(ident) if ident < 0x3C else None):02X}"] if data else [])
+    sr.check(dut, pw, "lin bytes", [("uo", 0)], "uart:rx=0:baudrate=19200", "uart=rx-data", rate=614_400, expect=exp)
 
 
 # ------------------------------------------------------------------ NEC IR
@@ -846,6 +882,9 @@ async def test_nec_ir_frames(dut):
     rep = rises[3 * per_frame:]
     assert rep[1] - rep[0] == 20 * tick, "repeat code spacing"
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "nec", [("uo", 0)], "ir_nec:ir=0:polarity=active-high", "ir_nec", rate=71_111,
+             contains=["Address: 0x00", "Address#: 0xFF", "Command: 0xAD", "Command#: 0x52", "Address: 0xF7", "Address#: 0x08",
+                       "Repeat code"])
 
 
 # ---------------------------------------------------------------------- CAN
@@ -936,6 +975,28 @@ async def test_can_transmit_frames(dut):
         assert all(v == 1 for c, v in edges if c > sof + (used + 14) * bit), "line moves after the frame"
         assert all((c - sof) % bit == 0 for c, v in edges), "an edge is off the bit grid"
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    exp = []
+    for ident, data, rtr in frames:
+        dlc = len(data) if not (rtr and not data) else 4
+        exp += [f"Identifier: {ident} ({ident:#x})", f"Remote transmission request: {'remote' if rtr else 'data'} frame",
+                f"Data length code: {dlc}"]
+        exp += [] if rtr else [f"Data byte {i}: {b:#04x}" for i, b in enumerate(data)]
+        if not rtr:  # sigrok does not know remote frames have no data field, so it misreads their CRC
+            exp += [f"CRC-15 sequence: {can_crc15(can_frame_bits(ident, data, rtr, dlc)[:-15]):#06x}"]
+
+    def drop_remote_data(g):  # sigrok decodes a remote frame's CRC field as data bytes
+        out, skip = [], False
+        for x in g:
+            if x.startswith("Identifier"):
+                skip = False
+            if x.startswith("Remote") and "remote frame" in x:
+                skip = True
+            if skip and x.startswith(("Data byte", "CRC-15")):
+                continue
+            out.append(x)
+        return out
+    sr.check(dut, pw, "can", [("uo", 0)], "can:can_rx=0:nominal_bitrate=500000", "can=id:rtr:dlc:data:crc-sequence", rate=36_000_000,
+             strip=drop_remote_data, expect=exp)
 
 
 # --------------------------------------------------------------------- HDLC

@@ -45,6 +45,7 @@ class Pw:
         self.uio = 0
         self.cycle = 0
         self.log = []  # (cycle, uo_out, uio_out, uio_oe) on every change
+        self.trace = []  # (cycle, ui_in, uo_out, uio_in, uio_out, uio_oe) on every change, for sigrok
 
     async def start(self):
         dut = self.dut
@@ -64,14 +65,19 @@ class Pw:
 
     async def _monitor(self):
         last = None
+        last_full = None
+        dut = self.dut
         while True:
-            await RisingEdge(self.dut.clk)
+            await RisingEdge(dut.clk)
             self.cycle += 1
-            cur = (int(self.dut.uo_out.value), int(self.dut.uio_out.value),
-                   int(self.dut.uio_oe.value))
+            cur = (int(dut.uo_out.value), int(dut.uio_out.value), int(dut.uio_oe.value))
             if cur != last:
                 self.log.append((self.cycle,) + cur)
                 last = cur
+            full = (int(dut.ui_in.value), cur[0], int(dut.uio_in.value), cur[1], cur[2])
+            if full != last_full:
+                self.trace.append((self.cycle,) + full)
+                last_full = full
 
     def wave(self, name, title, traces, start=None, end=None, limit=20000, note="", first=0):
         """Save pin waveforms for docs/waves when the WAVES environment variable names a
@@ -164,6 +170,7 @@ class Pw:
 
     async def run(self, mask):
         await self.frame(RUN, 0, mask)
+        self.t_run = self.cycle  # when the threads started, so a decoder can skip the reset glitch before
 
     async def stat(self):
         return await self.read(STAT)

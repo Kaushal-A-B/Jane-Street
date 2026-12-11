@@ -4,6 +4,7 @@ import random
 import cocotb
 from cocotb.triggers import ClockCycles, RisingEdge
 
+import sigrok_util as sr
 from pwtb import CLRLATE, Pw, step_defs, load_source, uart_decode  # sets up sys.path
 import pwasm  # noqa: E402
 from pwmodel import Thread  # noqa: E402
@@ -171,6 +172,7 @@ async def test_uart_tx_exact_timing(dut):
     pw.wave("uart_tx", "UART transmit: 55 A3 00 FF 7E, 8N1, 64 clocks per bit", [("TX  (P0)", "uo", 0)],
             limit=5 * 10 * 64 + 120, note="every edge is a multiple of 64 clocks from the start bit")
     assert [f[0] for f in frames] == data, f"decoded {[hex(f[0]) for f in frames]}"
+    sr.check(dut, pw, "uart", [("uo", 0)], "uart:rx=0:baudrate=781250", "uart=rx-data", [f"{b:02X}" for b in data])
     # every edge is an exact multiple of the bit period from its frame start
     for _, start in frames:
         for c, _ in edges:
@@ -308,6 +310,10 @@ async def test_spi_master(dut):
         await pw.mbx_send(2, b)
         got.append(await pw.mbx_recv(2))
     assert captured == sent, f"slave saw {[hex(x) for x in captured]}"
+    chans = [("uo", 1), ("uo", 2), ("ui", 1), ("uo", 3)]  # SCK, MOSI, MISO, CS
+    spi = "spi:clk=0:mosi=1:miso=2:cs=3:cpol=0:cpha=0:cs_polarity=active-low"
+    sr.check(dut, pw, "spi mosi", chans, spi, "spi=mosi-data", [f"{b:02X}" for b in sent])
+    sr.check(dut, pw, "spi miso", chans, spi, "spi=miso-data", [f"{b:02X}" for b in reply])
     assert got == reply, f"master read {[hex(x) for x in got]}"
     pw.wave("spi_master", "SPI master, mode 0: bytes 9C 00 FF 42", [("CS  (P3)", "uo", 3), ("SCK (P1)", "uo", 1), ("MOSI (P2)", "uo", 2)],
             first=1, limit=4 * 16 * 160 + 4 * 400, note="SCK period 160 clocks")
@@ -535,6 +541,10 @@ async def test_i2c_master(dut):
     assert acks == [0] * 7, f"acks {acks}"
     assert slave.mem[1:3] == [0xAB, 0xCD], f"slave memory {slave.mem}"
     assert (r1, r2) == (0xAB, 0xCD), f"read back {r1:02x} {r2:02x}"
+    sr.check(dut, pw, "i2c", [("bus", 0), ("bus", 1)], "i2c:scl=0:sda=1",
+             "i2c=address-write:address-read:data-write:data-read",
+             ["Address write: 21", "Data write: 01", "Data write: AB", "Data write: CD",
+              "Address write: 21", "Data write: 01", "Address read: 21", "Data read: AB", "Data read: CD"])
     # address that nobody owns is not acknowledged
     await i2c_cmd(pw, 1)
     nack = await i2c_cmd(pw, 2, 0x50)

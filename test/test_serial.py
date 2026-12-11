@@ -7,6 +7,7 @@ import zlib
 import cocotb
 from cocotb.triggers import ClockCycles
 
+import sigrok_util as sr
 from pwtb import Pw, step_defs, load_source  # sets up sys.path
 import pwasm  # noqa: E402
 import protomodel as pm  # noqa: E402
@@ -178,6 +179,9 @@ async def test_usb_low_speed_transmit(dut):
         assert got["tail"] == 0 and got["errs"] == 0 and got["eop"]
         assert got["se0"] == 2 * period, f"SE0 lasted {got['se0']} clocks"
     assert (await pw.stat()) & 0xF0 == 0, "late flag set"
+    sr.check(dut, pw, "usb", [("uio", 0), ("uio", 1)], "usb_signalling:dp=0:dm=1:signalling=low-speed,usb_packet", "usb_packet", rate=60_000_000,
+             expect=None, contains=["PID: SETUP", "Address: 21", "Endpoint: 14", "CRC5: 0x1D", "SETUP ADDR 21 EP 14", "PID: DATA0",
+                                    "CRC16: 0xA5AB", "DATA0 [ FF 06 FF 7F 00 FF 12 00 ]"])
 
 
 # --------------------------------------------------------------- USB receive
