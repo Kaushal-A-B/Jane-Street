@@ -296,3 +296,27 @@ async def test_dcf77_time_signal(dut):
     sr.check(dut, pw, "dcf77", [("uo", 1)], "dcf77:data=0", "dcf77=minute:hour:day:month:year:day-of-week:warnings",
              rate=int(tick / 0.01), start=mark,
              expect=["Minutes: 59", "Hours: 23", "Day: 31", "Day of week: 4 (Thursday)", "Month: 12 (December)", "Year: 26"])
+
+
+@cocotb.test(**skip_gl)
+async def test_stepper_motor_ramp_and_reversal(dut):
+    pw = await start(dut)
+    tick = 64                                                     # 0.1 ms in this test
+    await pw.own_pins({1: 2, 2: 2})
+    await pw.load_asm(2, load_source("replay.pws"), step_defs(tick), base=0)
+    await pw.run(0b0100)
+    await settle(pw, 300)
+    # STEP is P1 (value 2), DIR is P2 (value 4). An acceleration ramp forward, then the same ramp backwards.
+    runs = [(0, 30)]
+    periods = [200 - 15 * k for k in range(11)]                   # 20 ms down to 5 ms between steps
+    for d in periods:
+        runs += [(2, 10), (0, d - 10)]
+    runs += [(4, 40)]                                             # direction changes while the step line is quiet
+    for d in periods[::-1][:6]:
+        runs += [(6, 10), (4, d - 10)]
+    runs += [(4, 40)]
+    mark = pw.cycle
+    assert await play_table(pw, 2, runs) == 0
+    sr.check(dut, pw, "stepper", [("uo", 1), ("uo", 2)], "stepper_motor:step=0:dir=1", "stepper_motor=speed:position",
+             rate=int(tick / 0.0001), start=mark,
+             contains=[f"{round(10000 / d)} steps/s" for d in periods[:10]] + ["-11 steps", "-10 steps", "-9 steps"])
