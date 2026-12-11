@@ -22,7 +22,10 @@ an LM75 temperature sensor and a PS/2 keyboard. Two generic firmware programs, a
 also drive an SD card, a MAX7219 display, an APA102 strip, a 24C02 EEPROM and a DS1307 clock. A new device is a
 new sequence of bytes. And for a protocol nobody wrote firmware for, `capture` records a real device's pins into the
 data memory and `replay` plays them back to the tick; an NEC remote, a UART string and an RC5 frame were replayed that way
-and decoded by sigrok. 10BASE-T Ethernet and HDLC are checked against zlib's CRC-32 and the CRC-16/X.25 check value.
+and decoded by sigrok. To avoid showing only what we chose, a public random draw of sigrok decoders (fixed seed, drawn once,
+`tools/draw_protocols.py`) gave twelve protocols; ten work: Nunchuk, DS2408, DS2433, ST7735, 93C46 Microwire, parallel bus,
+DCF77, stepper motor, HDMI-CEC, and the MLX90614 at the I2C layer. Two did not (IEEE-488 style `iec`, FlexRay) and the
+reasons are in [decoders.md](decoders.md). 10BASE-T Ethernet and HDLC are checked against zlib's CRC-32 and the CRC-16/X.25 check value.
 
 ## 2. Protocols shown
 
