@@ -72,7 +72,7 @@ LVS matches). The LEF is not edited. Details in [writeup.md](writeup.md#third-ve
 
 ## 6. Limits
 
-- No silicon and no FPGA run. SWD acknowledge timing follows sigrok's decoder and the DAPLink bit-bang driver, not a real
+- No silicon and no FPGA run. SWD acknowledge timing follows sigrok's decoder, not a real
   debug port.
 - Hardware timing guarantees hold while a thread's work fits in its tick. The certifier proves that for a program or says no.
 - Ethernet is transmit only; USB has packets but no device state machine; I2C is standard mode.

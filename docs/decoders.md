@@ -107,9 +107,10 @@ it on another thread and has sigrok decode the replayed pins. Neither program kn
 - **One real finding.** The test frame with identifier 0x7FF is flagged by the CAN decoder ("bits 10..4
   must not be all recessive"). The standard forbids that identifier on a bus. The chip sent what it was told
   to; it is kept as a test of all-ones stuffing.
-- **SWD turnaround.** The SWD decoder and the open-source DAPLink bit-bang driver agree on where the
-  target's acknowledge sits relative to the request. The chip follows that. It has not met a real debug
-  port, so that remains a statement about two reference implementations, not silicon.
+- **SWD turnaround.** The chip puts the host's clocks where sigrok's SWD decoder expects the target's acknowledge
+  and data (the decoder samples them on the falling clock edge, one clock after the request, with two clocks of
+  turnaround before write data). It has not met a real debug port, so that is a statement about the decoder, not
+  about silicon.
 - **Not covered by a decoder.** 10BASE-T (checked against zlib's CRC-32 and a Manchester decoder),
   HDLC (CRC-16/X.25 check value) and DShot have no sigrok decoder.
 - **Timing.** sigrok decoders read an ideal capture. The hardware timing guarantee (every edge on the bit
