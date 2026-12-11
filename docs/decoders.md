@@ -97,8 +97,9 @@ it on another thread and has sigrok decode the replayed pins. Neither program kn
 
 ## What sigrok caught and what it cannot judge
 
-- **Decoder quirks, not chip faults.** sigrok's DMX512 decoder misreads an all-zero slot that follows a start
-  code, so the slots are also decoded with the UART decoder (250 kbaud, 2 stop bits). Its PS/2 decoder needs
+- **Decoder quirks, not chip faults.** sigrok's DMX512 decoder decodes the slots that follow the start code out of step
+  in our capture (the break, mark after break and start code are right), so the slots are also decoded with the UART decoder
+  (250 kbaud, 2 stop bits). Its PS/2 decoder needs
   one more falling clock edge after the stop bit, which a keyboard does not send, so each frame is decoded
   alone with one synthetic clock pulse appended. Its CAN decoder reads the CRC of a remote frame as data
   bytes, so those frames are compared without the CRC. Its LIN decoder reports data bytes as errors, so the
