@@ -36,7 +36,8 @@ equivalent or dead logic**.
 
 ## Second campaign
 
-RESULTS2
+A second campaign with another seed (`--seed 2`, 40 mutants) is still running at the time of writing; its numbers
+are added here when it finishes. Until then the figure above is the only one.
 
 ## What this does not show
 
