@@ -1,0 +1,24 @@
+# Blind test: protocols nobody on the team chose
+
+The claim of the project is that the chip can run protocols it was not designed for. The firmware in `programs/` was written by the
+people who designed the chip, who know what it does well. This test removes that advantage twice:
+
+1. **The protocols are drawn at random.** `tools/draw_protocols.py --blind` draws from the sigrok decoder list (112 decoders; 43
+   left after removing non-protocols, everything already implemented and the twelve of the first public draw). The seed string
+   `jane-street-protocol-emulator-blind-test-2027-01-18` was fixed before the draw and the draw was run once:
+
+   | # | Drawn | What it is |
+   |---|---|---|
+   | 1 | qi | Qi wireless charging: differential bi-phase packets from the receiver |
+   | 2 | tdm_audio | multi-channel TDM audio frames (BCLK, FSYNC, data) |
+   | 3 | ir_rc6 | Philips RC-6 infrared, Manchester with a double-width trailer bit |
+   | 4 | swim | the STM8 single-wire debug interface |
+   | 5 | spdif | S/PDIF digital audio, biphase-mark with preambles |
+   | 6 | enc28j60 | the Microchip ENC28J60 Ethernet controller over SPI |
+
+2. **Each one is given to a separate agent with a fresh context**, which gets the instruction set, the assembler, the existing
+   programs as examples, a bench (`harness.py`) and nothing else: no help from the people who wrote the chip. The agent writes
+   firmware and a check that has sigrok decode the pins and compares the result with what it meant to send. Each agent reports
+   honestly what worked and what the hardware could not do. Results are in `blind/RESULTS.md`.
+
+The firmware is then re-run on the RTL (the cocotb simulation), not only on the Python model, by the maintainers.

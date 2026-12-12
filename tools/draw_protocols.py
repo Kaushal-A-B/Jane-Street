@@ -21,6 +21,9 @@ NOT_PROTOCOLS = {"arm_etmv3", "arm_itm", "arm_tpiu", "common", "counter", "guess
 COVERED = {"uart", "spi", "i2c", "jtag", "swd", "mdio", "can", "lin", "onewire_link", "onewire_network", "midi", "modbus",
            "dmx512", "ir_nec", "ir_rc5", "rgb_led_ws281x", "rgb_led_spi", "usb_signalling", "usb_packet", "i2s", "wiegand",
            "ps2", "dali", "spiflash", "sdcard_spi", "max7219", "eeprom24xx", "ds1307", "lm75"}
+# the first public draw (seed "jane-street-protocol-emulator-asic-2027-01-18"), all twelve implemented
+FIRST_DRAW = {"iec", "nunchuk", "ds2408", "parallel", "ds243x", "st7735", "dcf77", "flexray", "mlx90614", "cec", "eeprom93xx",
+              "stepper_motor", "microwire"}
 
 
 def main():
@@ -29,12 +32,13 @@ def main():
     ap.add_argument("--pool-file")
     ap.add_argument("--seed", default="jane-street-protocol-emulator-asic-2027-01-18")
     ap.add_argument("-n", type=int, default=12)
+    ap.add_argument("--blind", action="store_true", help="the pool of the blind test: also without the first draw's twelve")
     a = ap.parse_args()
     if a.pool_file:
         ids = [l.strip() for l in open(a.pool_file) if l.strip()]
     else:
         ids = sorted(d for d in os.listdir(a.sigrok_dir) if os.path.isdir(os.path.join(a.sigrok_dir, d)))
-    pool = sorted(set(ids) - NOT_PROTOCOLS - COVERED)
+    pool = sorted(set(ids) - NOT_PROTOCOLS - COVERED - (FIRST_DRAW if a.blind else set()))
     print(f"{len(ids)} decoders, {len(pool)} in the pool, seed {a.seed!r}")
     for i, d in enumerate(random.Random(a.seed).sample(pool, a.n), 1):
         print(f"{i:2}  {d}")
