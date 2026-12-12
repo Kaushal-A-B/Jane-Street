@@ -1,0 +1,164 @@
+; Qi wireless-charging receiver -> transmitter communication (Qi v1.x, the "power receiver" side).
+; The receiver talks to the charger by modulating the power signal; the demodulated data line
+; is what this firmware drives, on output pin P0, as 2 kbit/s differential bi-phase (DPSK-like):
+;   - every bit period starts with a transition of the line;
+;   - a 1 has one more transition in the middle of the period, a 0 has none.
+; A packet is: preamble of 1 bits, then bytes of 11 bits (start 0, 8 data bits LSB first, odd
+; parity, stop 1). The first byte is the header, then the message bytes (their number follows
+; from the header: 0x00-0x1F 1, 0x20-0x7F header/16, 0x80-0xDF header/8-8, 0xE0-0xFF header/4-36),
+; then the checksum, which is the XOR of the header and the message bytes.
+; The line idles low in the sense that it stays where the last transition left it; the packet ends
+; with one more transition (the boundary after the last stop bit), then the line is quiet.
+;
+; How it is done on the chip. The serial unit's NRZI mode (0 toggles, 1 holds) is run at two
+; ticks per Qi bit, one tick = half a bit (250 us at 2 kbit/s). A Qi bit b is the two NRZI
+; symbols (0, !b): toggle at the boundary, then toggle again in the middle for b = 1, hold for
+; b = 0. So each Qi bit is one 2-bit chunk: TXD = 0 for a 1, TXD = 2 for a 0, TXN = 2. The
+; program computes the parity and the checksum and feeds one chunk per bit; the transmit slot
+; keeps the stream gapless.
+;
+; Pin: P0 (uo_out[0]) = the Qi data line. Mailbox (thread 0), one packet is:
+;   word 0     the header byte (low 8 bits; bits 15:8 ignored)
+;   words 1..n one message byte each (low 8 bits), n = the length the header implies
+; The firmware stores them in data memory, adds the checksum, then sends the packet when the
+; last word has arrived (so a slow host cannot make a gap inside the packet). After the packet
+; it keeps the clock running for GAP ticks of silence (the decoder needs more than 1.25 bit
+; times to see the end of a packet), stops it, and waits for the next header.
+; Defs: STEP_LO, STEP_HI = one tick (half a bit) as a bit-clock step (2^24 / clocks per tick)
+;       PREAMBLE = number of preamble bits (Qi: 11 to 25)
+;       GAP      = ticks of silence after the packet (at least 4)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT           ; line low
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI
+        andi r3, 255            ; header
+        ldi  r0, 0
+        csrw r0, DADDR
+        csrw r3, DATA           ; data[0] = header
+        mov  r2, r3             ; running checksum
+        ; ---- n = number of message bytes
+        mov  r1, r3
+        shri r1, 5
+        tz   r1
+        bt   len1
+        ldi  r0, 4
+        tltu r1, r0
+        bt   len2               ; 0x20..0x7F
+        ldi  r0, 7
+        tltu r1, r0
+        bt   len3               ; 0x80..0xDF
+        mov  r5, r3             ; 0xE0..0xFF
+        shri r5, 2
+        addi r5, -36
+        jmp  gotn
+len1:
+        ldi  r5, 1
+        jmp  gotn
+len2:
+        mov  r5, r3
+        shri r5, 4
+        jmp  gotn
+len3:
+        mov  r5, r3
+        shri r5, 3
+        addi r5, -8
+gotn:
+        mov  r7, r5
+        addi r7, 2              ; bytes in the packet: header + n + checksum
+rd:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   rd                 ; the clock is stopped here, waiting is free
+        csrr r3, MBXI
+        andi r3, 255
+        csrw r3, DATA
+        xor  r2, r3
+        djnz r5, rd
+        csrw r2, DATA           ; checksum
+        ; ---- transmit
+        ldi  r0, 0
+        csrw r0, DADDR
+        csrr r0, POUT           ; NRZI starts from the level the pin has now
+        andi r0, 1
+        shli r0, 12
+        ori  r0, 1              ; NRZI, output pin P0
+        csrw r0, TXCFG
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r5, PREAMBLE
+pre:
+        ldi  r4, 1
+        call sendbit
+        djnz r5, pre
+byte:
+        csrr r3, DATA
+        andi r3, 255
+        mov  r1, r3             ; r1 = xor of the data bits
+        mov  r0, r1
+        shri r0, 4
+        xor  r1, r0
+        mov  r0, r1
+        shri r0, 2
+        xor  r1, r0
+        mov  r0, r1
+        shri r0, 1
+        xor  r1, r0
+        andi r1, 1
+        xori r1, 1              ; odd parity bit
+        shli r1, 9
+        shli r3, 1              ; bit 0 = start bit (0)
+        or   r3, r1             ; bit 9 = parity
+        ldi  r6, 10
+fbit:
+        mov  r4, r3
+        andi r4, 1
+        call sendbit
+        shri r3, 1
+        djnz r6, fbit
+        ldi  r4, 1              ; stop bit
+        call sendbit
+        djnz r7, byte
+        ; ---- the boundary after the last stop bit: one more toggle
+room2:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   room2
+        ldi  r0, 0
+        csrw r0, TXD
+        ldi  r0, 1
+        csrw r0, TXN
+done:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   done               ; wait until the last toggle has been sent
+        ldi  r5, GAP
+gap:
+        sync
+        djnz r5, gap            ; silence
+        ldi  r0, 0
+        csrw r0, TCFG           ; clock off
+        jmp  main
+
+; r4 = 0 or 1. Queues one Qi bit: TXD = 0 for a 1 (toggle, toggle), 2 for a 0 (toggle, hold).
+sendbit:
+room:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   room               ; transmit slot still full
+        xori r4, 1
+        shli r4, 1
+        csrw r4, TXD
+        ldi  r0, 2
+        csrw r0, TXN
+        ret

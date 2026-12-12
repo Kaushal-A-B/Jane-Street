@@ -1,0 +1,120 @@
+; TDM audio transmitter (multi-channel, 16 bits per slot, MSB first), bit-banged on one thread.
+;
+; Pins (thread 0 owns them, the default):
+;     P1 = BCLK   bit clock, idles low
+;     P2 = FSYNC  frame sync, high for exactly one BCLK period, the one that carries the LAST bit of the previous
+;                 frame (early frame sync, like I2S/DSP-mode TDM: the MSB of slot 0 follows one BCLK later)
+;     P3 = SD     serial data, changes while BCLK is low, valid on the BCLK rising edge
+; One tick is half a BCLK period. Slots are 16 bits, NCH slots per frame (NCH is a def, 2 or more, 8 at most for
+; the usual TDM decoders; every frame has the same size).
+;
+; Data: the samples are in data memory, from word 0: frame 0 slot 0, frame 0 slot 1, ... frame 0 slot NCH-1,
+; frame 1 slot 0, ... (the host writes them with ram_write; at most 256 words). The program only reads them.
+; Mailbox: one word = the number of frames to send (1..255, 0 is ignored). The program then sends that many
+; frames back to back (BCLK never stops inside the burst), then one more BCLK period with FSYNC and SD low
+; (so that a receiver that looks at FSYNC only on BCLK edges sees it fall), then BCLK stays low until the
+; next mailbox word. A burst starts with one lead-in BCLK period with FSYNC high (its data bit is a dummy) and
+; the first frame follows it.
+; Defs: STEP_LO, STEP_HI (tick = half a BCLK period), NCH
+;
+; Registers: r1 frames left, r3 bit counter, r4 pin value being built (SD<<3 | FSYNC<<2 | BCLK<<1),
+;            r5 the sample being shifted out, r7 slots left in this frame (before the last one)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT           ; idle: BCLK low, FSYNC low, SD low
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI           ; frames to send
+        tz   r1
+        bt   main
+        ldi  r0, 0
+        csrw r0, DADDR          ; samples start at word 0
+        csrr r5, DATA           ; first sample
+        mov  r4, r5
+        ldi  r3, 15
+        ldi  r7, NCH - 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r2, 4              ; lead-in: FSYNC rises while BCLK is low ...
+        csrw r2, TOUT
+        sync
+        ldi  r2, 6              ; ... and BCLK rises with FSYNC high: receivers start a frame here
+        csrw r2, TOUT
+        sync
+
+; ---- slots 0 .. NCH-2 of a frame: bits 1..15, then the 16th bit
+slot:
+bit:
+        shri r4, 12             ; r4 = this bit of the sample, moved to bit 3
+        andi r4, 8
+        csrw r4, TOUT           ; BCLK low, new data
+        sync
+        ori  r4, 2
+        csrw r4, TOUT           ; BCLK high
+        shli r5, 1
+        mov  r4, r5             ; next bit, raw
+        sync
+        djnz r3, bit
+        shri r4, 12             ; 16th bit
+        andi r4, 8
+        csrw r4, TOUT
+        sync
+        ori  r4, 2
+        csrw r4, TOUT
+        csrr r5, DATA           ; next sample
+        mov  r4, r5
+        ldi  r3, 15
+        sync
+        djnz r7, slot
+
+; ---- the last slot of the frame: the same, but FSYNC goes high with its 16th bit. The loop test is in the
+; ---- first half of the bit here, so that the 16th bit has room for the extra "or" before its timed write.
+lbit:
+        shri r4, 12
+        andi r4, 8
+        csrw r4, TOUT
+        sync
+        ori  r4, 2
+        csrw r4, TOUT
+        shli r5, 1
+        mov  r4, r5
+        djnz r3, lmore
+        sync                    ; (falls out here after 15 bits)
+        shri r4, 12             ; 16th bit
+        andi r4, 8
+        ori  r4, 4              ; FSYNC: the next frame starts after this bit
+        csrw r4, TOUT
+        ldi  r7, NCH - 1        ; for the next frame
+        sync
+        ori  r4, 2
+        csrw r4, TOUT
+        csrr r5, DATA           ; first sample of the next frame (read past the end after the last one: unused)
+        mov  r4, r5
+        ldi  r3, 15
+        sync
+        djnz r1, slot
+        jmp  done
+lmore:
+        sync
+        jmp  lbit
+
+; ---- burst done: one idle BCLK period with FSYNC low, then stop the clock
+done:
+        ldi  r4, 0
+        csrw r4, TOUT
+        sync
+        ldi  r4, 2
+        csrw r4, TOUT
+        sync
+        ldi  r4, 0
+        csrw r4, TOUT
+        sync
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main

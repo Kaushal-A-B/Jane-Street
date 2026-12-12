@@ -1,0 +1,185 @@
+; S/PDIF (IEC 60958) transmitter: biphase-mark coded subframes of 32 time slots, preambles B/M/W, 24 audio bits
+; (the 4 aux slots carry the low bits of a 24-bit word), V U C and an even parity bit P, 192-frame blocks.
+;
+; Pin:     output P0 (uo_out[0]), single ended. P0 is owned by the thread that runs this program.
+; Clock:   one tick = one half cell = half a time slot (the line has 2 cells per time slot, 128 cells per frame).
+;          Cell rate = 128 * fs, so a frame takes 128 ticks.
+; Method:  biphase-mark is NRZI of a doubled stream. Per data bit b the line sees two cells: cell 1 always toggles,
+;          cell 2 toggles when b = 1. With the transmitter's NRZI mode (0 toggles, 1 holds) the two input bits for
+;          data bit b are (0, not b), first bit in the LSB. The preambles are written the same way, as toggle (0) /
+;          hold (1) patterns, so they come out with the right polarity whatever the line level was before:
+;              B 0xC6   M 0x36   W 0x96     (cell 0 in bit 0)
+;          One subframe is 64 cells = four 16-bit transmitter chunks:
+;              chunk 0 = preamble (8 cells) + data bits 0..3, chunks 1..3 = data bits 4..11, 12..19, 20..27.
+;          Nibbles of the 28-bit data word are expanded to 8 cells with a 16-entry table (data memory words 0..15,
+;          built at start: entry n = spread(~n) << 1). The transmitter shifts the chunks out with no gaps; the
+;          program queues the next chunk while the previous one is being sent.
+; Mailbox: two 16-bit words per subframe, left channel first, then right (the host sends L lo, L hi, R lo, R hi, ...):
+;              lo = audio[15:0]
+;              hi = audio[23:16] | V << 8 | U << 9 | C << 10      (bit 11 is ignored: the parity P is computed here)
+;          audio bit 0 is sent first (as the first aux slot). V = 1 means "not valid" as in IEC 60958.
+;          The program counts the subframes itself: preamble B on the left subframe of frame 0 of each 192-frame
+;          block, M on the other left subframes, W on right ones. The stream never stops: when the mailbox has no
+;          data at the start of a LEFT subframe, a whole frame of silence (audio 0, V = 1, U = C = 0) is sent
+;          instead. A right subframe always waits for the host's two words.
+; Pacing: the words of subframe s are read at about tick 39 of subframe s-1 (the program is a few chunks ahead of the
+;          line), lo first, then hi at once. A one-deep mailbox: the host must not send hi before lo has been read, so it
+;          sends lo about ticks 22..33 of the previous subframe and hi after it (check.py does this by timing).
+; Defs:    STEP_LO, STEP_HI  (tick = half a cell; use STEP = floor(2^24 / N) for N clocks per tick)
+; Registers: r1 = lo, r2 = hi (shifted right a nibble at a time), r3 = chunk, r4 = frames left in block,
+;          r5 = preamble of the subframe being built (0x96 = right), r0, r6, r7 temporaries.
+; Timing:  every path between two `sync`s is at most 5 instructions, so the static check certifies tick >= 24.
+
+.equ TXCFG_V, 1                 ; NRZI, output pin 0, line level 0 before the first bit
+.equ PRE_B, 0xC6
+.equ PRE_M, 0x36
+.equ PRE_W, 0x96
+
+        ldi  r0, 0
+        csrw r0, DADDR
+        ldi  r1, 0              ; n
+tbl:    mov  r2, r1
+        xori r2, 15             ; ~n
+        ldi  r3, 0
+        ldi  r4, 2              ; position of the second cell of data bit 0
+        ldi  r5, 4
+tb1:    tbit r2, 0
+        bf   tb2
+        or   r3, r4
+tb2:    shri r2, 1
+        shli r4, 2
+        djnz r5, tb1
+        csrw r3, DATA           ; table[n], the pointer moves on
+        addi r1, 1
+        teqi r1, 16
+        bf   tbl
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, TXCFG_V
+        csrw r0, TXCFG
+        ldi  r4, 192
+        ldi  r5, PRE_B
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+
+sub:                            ; one subframe
+        sync
+        teqi r5, PRE_W
+        bt   right
+        csrr r0, MBXS           ; left: is there data? r0 = 1 if not (silence frame)
+        andi r0, 1
+        xori r0, 1
+        sync
+        ldi  r6, 16
+        csrw r6, DADDR
+        csrw r0, DATAN          ; data word 16 remembers it for the right subframe of this frame
+        jmp  decide
+right:  ldi  r6, 16
+        csrw r6, DADDR
+        csrr r0, DATAN
+decide: sync
+        tz   r0
+        bf   fill
+getw:   sync
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   getw
+        csrr r1, MBXI           ; lo
+geth:   sync
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   geth
+        csrr r2, MBXI           ; hi
+        jmp  par
+fill:   sync
+        ldi  r1, 0
+        li   r2, 0x100          ; V = 1: not valid
+par:    sync                    ; parity P = xor of the 27 bits audio, V, U, C (even parity over time slots 4..31)
+        shli r2, 5
+        shri r2, 5              ; hi bits 10:0
+        mov  r7, r1
+        xor  r7, r2
+        sync
+        mov  r6, r7
+        shri r6, 8
+        xor  r7, r6
+        mov  r6, r7
+        shri r6, 4
+        sync
+        xor  r7, r6
+        mov  r6, r7
+        shri r6, 2
+        xor  r7, r6
+        mov  r6, r7
+        sync
+        shri r6, 1
+        xor  r7, r6
+        andi r7, 1
+        shli r7, 11
+        or   r2, r7             ; P into data bit 27
+        sync
+
+        call nib                ; chunk 0: preamble + data bits 0..3
+        mov  r3, r6
+        shli r3, 8
+        or   r3, r5
+        call put
+        call nib                ; chunk 1
+        mov  r3, r6
+        call nib
+        shli r6, 8
+        or   r3, r6
+        call put
+        call nib                ; chunk 2
+        mov  r3, r6
+        call nib
+        shli r6, 8
+        or   r3, r6
+        call put
+        call nib                ; chunk 3
+        mov  r3, r6
+        call nib
+        shli r6, 8
+        or   r3, r6
+        call put
+
+        sync                    ; next subframe: left -> right, right -> next frame
+        teqi r5, PRE_W
+        bt   rt
+        ldi  r5, PRE_W
+        jmp  sub
+rt:     ldi  r5, PRE_M
+        djnz r4, sub
+        sync
+        ldi  r5, PRE_B          ; frame 192: a new block
+        ldi  r4, 192
+        jmp  sub
+
+nib:                            ; r6 = the 8 cells of the next data nibble; r1:r2 shifts right by 4
+        sync
+        mov  r6, r1
+        andi r6, 15
+        csrw r6, DADDR
+        csrr r6, DATAN
+        sync
+        mov  r7, r2
+        shli r7, 12
+        shri r1, 4
+        or   r1, r7
+        shri r2, 4
+        sync
+        ret
+
+put:                            ; queue r3 (16 cells) as soon as the holding slot is free
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   put
+        ldi  r0, 16
+        sync
+        csrw r3, TXD
+        csrw r0, TXN
+        ret

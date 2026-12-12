@@ -219,6 +219,8 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
 - Independent decoders: the pin waveforms of forty-one protocols and devices are decoded by sigrok's
   protocol decoders, which other people wrote, and compared with what was sent (`docs/decoders.md`,
   `test/sigrok_util.py`). That catches a misreading of a standard that a model written by us would share.
+- Blind test (`blind/RESULTS.md`): six protocols drawn at random, six separate agents, each writes firmware and a sigrok check from the
+  instruction set alone; all six decode exactly as sent, and the runs replay identically on the RTL (`test/test_blind_replay.py`).
 - Mutation testing: `tools/mutate.py` breaks the RTL one token at a time and counts what the suite notices (`docs/mutation.md`).
   Of 40 random mutants 33 were caught at first; the seven survivors exposed four gaps in the tests (flags after reset, clearing
   the error flag, host reset of the serial unit, rewriting TCFG while the clock runs), now covered, and three equivalent or dead changes.

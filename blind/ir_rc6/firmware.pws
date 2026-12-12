@@ -1,0 +1,136 @@
+; Philips RC-6 (mode 0) infrared remote control, baseband (the 36 kHz carrier is added outside).
+; A frame, in units of t = 444 us (one half of a bit):
+;   leader     6t mark, 2t space
+;   start bit  1 (always)                      }
+;   field      3 bits, MSB first (mode, 0..7)  } every bit is Manchester coded, 2t long:
+;   toggle     1 bit, double width (4t)        } a 1 is mark then space, a 0 is space then mark
+;   address    8 bits, MSB first               }
+;   command    8 bits, MSB first               }
+; The frame is 52 ticks long. Mark = pin high (the line idles low, sigrok polarity "auto").
+; The serial unit is used in plain mode (one pin level per tick). The program expands each
+; RC-6 bit into its tick pattern (1 -> 1 then 0, 0 -> 0 then 1, doubled for the toggle bit)
+; and packs the 52 ticks into four chunks (16+16+16+4) in data memory words 0..3. Only then is
+; the first chunk queued and the clock started, and the other three are queued while the
+; previous chunk is sent, so the frame comes out gapless.
+;
+; Output pin: P0 (uo_out[0]). Thread 0 owns it.
+; Mailbox, two words per frame (the second is awaited, so send them one after the other):
+;   word 1 = address << 8 | command
+;   word 2 = field << 13 | toggle << 12
+; Defs: STEP_LO, STEP_HI = bit-clock step for one tick (t = 444 us): 2^24 / clocks per tick
+;
+; Registers: r0 temp/level, r1 symbol width in ticks, r2 tick accumulator, r3 its bit mask,
+;            r4 tick counter in sym, r5 loop counter, r6 word 1, r7 word 2
+; Data memory: words 0..3 hold the tick stream while a frame is built (clobbered per frame).
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, TXCFG          ; plain levels on pin P0
+        csrw r0, POUT           ; idle low
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r6, MBXI           ; word 1
+w2:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w2
+        csrr r7, MBXI           ; word 2
+
+        ldi  r0, 0
+        csrw r0, DADDR
+        ldi  r2, 0x3F           ; leader: ticks 0..5 mark, 6..7 space
+        li   r3, 0x100          ; next tick goes to bit 8
+        ldi  r0, 1              ; start bit = 1
+        ldi  r1, 1
+        call sym
+        ldi  r5, 3              ; field, 3 bits MSB first from word 2
+fld:
+        mov  r0, r7
+        shri r0, 15
+        shli r7, 1
+        ldi  r1, 1
+        call sym
+        djnz r5, fld
+        mov  r0, r7             ; toggle bit, twice as wide
+        shri r0, 15
+        ldi  r1, 2
+        call sym
+        ldi  r5, 16             ; address and command, MSB first from word 1
+dat:
+        mov  r0, r6
+        shri r0, 15
+        shli r6, 1
+        ldi  r1, 1
+        call sym
+        djnz r5, dat
+        csrw r2, DATA           ; the last chunk (4 ticks)
+
+        ldi  r0, 0
+        csrw r0, DADDR
+        csrr r2, DATA           ; chunk 0
+        csrw r2, TXD
+        ldi  r0, 16
+        csrw r0, TXN            ; queued before the clock runs: the leader starts on tick 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r5, 2
+nxtc:
+        sync                    ; (a poll per tick keeps the certifier happy)
+        csrr r0, SUS            ; wait for the holding slot to empty (first tick moves chunk 0 in)
+        tbit r0, 1
+        bt   nxtc
+        csrr r2, DATA
+        csrw r2, TXD
+        ldi  r0, 16
+        csrw r0, TXN
+        djnz r5, nxtc
+lastc:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   lastc
+        csrr r2, DATA
+        csrw r2, TXD
+        ldi  r0, 4
+        csrw r0, TXN
+busy:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   busy               ; clears at the tick that sends the last tick bit
+        ldi  r0, 0
+        csrw r0, TOUT           ; the line goes idle one tick later
+        sync
+        sync
+        csrw r0, POUT
+        csrw r0, TCFG           ; clock off
+        jmp  main
+
+; r0 = bit value (0/1), r1 = width in ticks. Appends 2*r1 ticks to the stream: r0 for the
+; first r1 ticks, the complement for the next r1. A full 16-bit chunk goes to data memory.
+sym:
+        mov  r4, r1
+        shli r4, 1
+sloop:
+        teq  r4, r1
+        bf   nofl
+        xori r0, 1              ; second half of the symbol
+nofl:
+        tz   r0
+        bt   zero
+        or   r2, r3
+zero:
+        add  r3, r3             ; mask <<= 1, 0 after 16 ticks
+        tz   r3
+        bf   nxt
+        csrw r2, DATA           ; store the full chunk
+        ldi  r3, 1
+        ldi  r2, 0
+nxt:
+        djnz r4, sloop
+        ret

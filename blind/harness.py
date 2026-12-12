@@ -44,6 +44,18 @@ class Bench:
         self._last = None
         self._device = None
         self.chip.hooks.append(self._hook)
+        self.frames = []                 # (cycle, cmd, addr, wdata): every host frame, for replaying on the RTL
+        orig = self.host.frame
+
+        def logged(cmd, addr=0, wdata=0):
+            self.frames.append((self.chip.cycle, cmd, addr, wdata))
+            return orig(cmd, addr, wdata)
+        self.host.frame = logged
+        if os.environ.get("BLIND_DUMP"):         # write the run out when the process ends (see test/test_blind_replay.py)
+            import atexit
+            Bench._count = getattr(Bench, "_count", 0) + 1
+            n = Bench._count
+            atexit.register(self.dump, "%s.%d.json" % (os.environ["BLIND_DUMP"], n))
 
     @property
     def cycle(self):
@@ -109,3 +121,10 @@ class Bench:
         if start is None:
             start = getattr(self, "t_start", 0) + 150
         return sigrok_util.decode(self, channels, spec, ann, start, end, rate)
+
+    def dump(self, path):
+        """The host frames, the input pins and the output pins of the run, for test/test_blind_replay.py."""
+        import json
+        ins = [(c, ui, uio_in) for c, ui, uo, uio_in, uio_out, oe in self.trace]
+        outs = [(c, uo, uio_out, oe) for c, ui, uo, uio_in, uio_out, oe in self.trace]
+        json.dump({"frames": self.frames, "inputs": ins, "outputs": outs, "cycles": self.chip.cycle}, open(path, "w"))

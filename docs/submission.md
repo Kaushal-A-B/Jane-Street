@@ -27,6 +27,12 @@ and decoded by sigrok. To avoid showing only what we chose, a public random draw
 DCF77, stepper motor, HDMI-CEC, FlexRay at 10 Mbit/s (header and frame CRC checked by the decoder), the Commodore IEC bus, and the
 MLX90614 at the I2C layer (sigrok's decoder for that chip is unfinished; see [decoders.md](decoders.md)). 10BASE-T Ethernet and HDLC are checked against zlib's CRC-32 and the CRC-16/X.25 check value.
 
+**Blind test.** Six more protocols were drawn at random (seed fixed and committed before anything was written) and handed to six
+separate agents with a fresh context, who had only the instruction set, the assembler and a bench: Qi wireless charging, TDM audio, RC-6
+infrared, STM8 SWIM, S/PDIF and the ENC28J60 Ethernet controller. All six decode exactly as sent in sigrok, and the firmware replays identically on the RTL
+at every clock. The limits they hit (BCLK about 1.2 MHz, S/PDIF at 19.5 kHz frames, SWIM filling program memory, no carrier for
+infrared) are listed with the results in [blind/RESULTS.md](../blind/RESULTS.md).
+
 ## 2. Protocols shown
 
 The three required ones (UART, SPI, I2C) run **together, one per thread**, with the UART edges staying on their bit

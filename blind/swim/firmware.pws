@@ -1,0 +1,215 @@
+; SWIM master (STM8 Single Wire Interface Module, low-speed mode): the chip is the debug host, a target answers.
+; Wire: P8 (uio[0]), open drain. POUT stays 0 and the output enable (TOE bit 8) pulls the line low; the line
+; idles high through the external pull-up. The target drives the same wire (wired AND).
+;
+; Timing. One tick is 2 SWIM clocks (a SWIM clock is 250 ns at HSI/2 = 4 MHz): 30 system clocks at 60 MHz.
+;   bit          22 SWIM clocks = 11 ticks;  a 0 is low for 20 clocks (10 ticks), a 1 is low for 2 clocks (1 tick)
+;   entry        a low pulse of 250 us (500 ticks) nine times: four with a 1 ms period, then four with a 0.5 ms
+;                period, then the last one; the target answers with a synchronisation frame (low, 128 clocks)
+; Frames (every bit is MSB first, parity is even over the data bits):
+;   host to target   start bit 0, data, parity, then the TARGET drives the ACK bit (a 1 = low 2 clocks, a 0 = NACK)
+;   target to host   start bit 1 (driven by the target), data, parity, then the HOST drives the ACK bit
+;   command frame    3 data bits (0 SRST, 1 ROTF, 2 WOTF);  byte frame    8 data bits
+; The commands (ROTF: N, A23..16, A15..8, A7..0, N data bytes) are sequenced by the host program with the mailbox.
+;
+; Mailbox word: bits 15:12 operation, bits 11:8 frame length (operation 2), bits 7:0 data. Reply: one word.
+;   1  enter sequence, then count how many ticks the target holds the line low (its sync frame) within the next
+;      150 us. Reply: the count (64 for a 4 MHz SWIM clock), 0 if the target did not answer
+;   2  send a frame of n = bits 11:8 data bits (3 for a command, 8 for a byte) from bits 7:0, with start bit and
+;      parity, and read the target's ACK bit. Reply: 1 ACK, 0 NACK, 2 no acknowledge at all
+;   3  receive data[7:0] bytes from the target, ACK each one and store them in data memory words 0, 1, ...
+;      Reply: the number of bytes stored, or 0xFFFF if a byte had a bad start bit or parity (it is NACKed and
+;      not stored). The program waits for the target's start bit without a timeout: after a missing
+;      target the host has to reset the thread (PCRST).
+;   anything else replies 0xFFFF
+; The parity of a frame comes from the CRC unit (polynomial 1 makes the state the XOR of everything fed in).
+; Registers: r6 = 0, r7 = 0x100 (the output enable of P8).
+; Defs: STEP_LO, STEP_HI = a tick of 30 clocks (STEP = round(2^24 / 30) = 559241)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r6, 0
+        csrw r6, POUT
+        csrw r6, POE
+        li   r7, 0x100
+        ldi  r0, 1
+        csrw r0, CRCPL          ; x + 1: the CRC state is the parity of the bits fed in
+        ldi  r0, 16
+        csrw r0, CRCN
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r0, MBXI
+        mov  r3, r0
+        andi r3, 255            ; data
+        mov  r5, r0
+        shri r5, 8              ; frame length in bits 3:0
+        shri r0, 12             ; operation
+        teqi r0, 1
+        bt   do_enter
+        teqi r0, 2
+        bt   do_frame
+        teqi r0, 3
+        bt   do_read
+bad:
+        li   r3, 0xFFFF
+reply:
+        csrw r6, TCFG           ; tick clock off while idle
+        csrw r3, MBXO
+        jmp  main
+
+wait:                           ; r1 ticks
+        sync
+        djnz r1, wait
+        ret
+
+; ---------------------------------------------------------------- entry sequence and sync frame
+do_enter:
+        li   r3, 500            ; low time of every pulse: 250 us
+        li   r4, 1500           ; high time of the first four pulses (1 ms period)
+        ldi  r5, 9              ; nine pulses
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        sync
+epulse:
+        csrw r7, TOE            ; the line falls on the next tick
+        teqi r5, 5
+        bf   e1
+        mov  r4, r3             ; from the fifth pulse on the period is 0.5 ms
+e1:
+        mov  r1, r3
+        call wait
+        csrw r6, TOE            ; released after 500 ticks
+        teqi r5, 1
+        bt   esync              ; the ninth pulse has no high time of its own
+        mov  r1, r4
+        call wait
+        djnz r5, epulse
+esync:
+        ldi  r1, 2
+        call wait
+        li   r2, 300            ; count the ticks with the line low during the next 150 us
+        ldi  r3, 0
+sw:
+        sync
+        csrr r0, SMP
+        tbit r0, 8
+        bt   sk
+        addi r3, 1
+sk:
+        djnz r2, sw
+        jmp  reply
+
+; ---------------------------------------------------------------- host to target frame
+do_frame:
+        andi r5, 15
+        csrw r6, CRCSL
+        csrw r3, CRCIN
+        csrr r0, CRCSL          ; parity
+        shli r3, 1
+        or   r3, r0             ; data, parity
+        ldi  r2, 14
+        sub  r2, r5
+        mov  r4, r5
+        addi r4, 2              ; start bit, data, parity
+fsh:
+        shli r3, 1
+        djnz r2, fsh            ; 14 - n shifts: the start bit 0 is bit 15
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        sync
+txloop:
+        call txbit
+        djnz r4, txloop
+        ldi  r2, 6              ; the target's ACK bit starts 11 ticks after the parity bit: look for it
+ap:
+        sync
+        csrr r0, SMP
+        tbit r0, 8
+        bf   afound
+        djnz r2, ap
+        ldi  r3, 2
+        jmp  reply
+afound:
+        ldi  r1, 5
+        call wait               ; 4 to 5 ticks after the falling edge: still low = a 0 (NACK)
+        csrr r0, SMP
+        tbit r0, 8
+        ldi  r3, 1
+        bt   aok
+        ldi  r3, 0
+aok:
+        wpin 8, 1
+        ldi  r1, 6
+        call wait               ; the rest of the ACK slot
+        jmp  reply
+
+; one bit slot of 11 ticks: the value is bit 15 of r3. Low for 1 or 10 ticks. The line falls on the tick that
+; ends the previous slot, so everything before the next fall fits in the last tick.
+txbit:
+        csrw r7, TOE
+        sync                    ; the line is low from this tick
+        tbit r3, 15
+        bf   tz
+        csrw r6, TOE            ; a 1: back high after one tick
+tz:
+        ldi  r1, 9
+t9:
+        sync
+        djnz r1, t9
+        tbit r3, 15
+        bt   tend
+        csrw r6, TOE            ; a 0: back high after 10 ticks
+tend:
+        sync
+        shli r3, 1
+        ret
+
+; ---------------------------------------------------------------- target to host frames
+do_read:
+        csrw r6, DADDR
+        mov  r5, r3             ; bytes to go
+rbyte:
+        ldi  r0, 0x68           ; tick clock runs, a falling edge on P8 restarts it
+        csrw r0, TCFG
+        ldi  r2, 0
+        ldi  r4, 10             ; start bit, 8 data bits, parity
+rbit:
+        wpin 8, 1
+        wpin 8, 0               ; falling edge of the bit; the hardware restarts the tick clock on it
+        ldi  r1, 5
+        call wait               ; 5 ticks (10 SWIM clocks) later: a 1 has been high since 2, a 0 is low until 20
+        csrr r0, SMP
+        shli r2, 1
+        tbit r0, 8
+        bf   rbz
+        ori  r2, 1
+rbz:
+        djnz r4, rbit
+        csrw r6, CRCSL          ; r2 = start, data, parity: the parity of the data and parity bits is 0
+        csrw r2, CRCIN
+        ldi  r1, 2
+        call wait               ; ticks 6 and 7
+        csrr r0, CRCSL          ; start bit 1 makes the total parity 1
+        ldi  r3, 0              ; a NACK is a 0 bit
+        tbit r2, 9
+        bf   rnack
+        tbit r0, 0
+        bf   rnack
+        li   r3, 0x8000         ; an ACK is a 1 bit
+rnack:
+        mov  r0, r3
+        ldi  r1, 3
+        call wait               ; ticks 8, 9, 10
+        call txbit              ; the ACK bit starts 11 ticks after the parity bit's falling edge
+        tbit r0, 15
+        bf   bad
+        shri r2, 1
+        andi r2, 255
+        csrw r2, DATA
+        djnz r5, rbyte
+        csrr r3, DADDR          ; the number of bytes
+        jmp  reply
