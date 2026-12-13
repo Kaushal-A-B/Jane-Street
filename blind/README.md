@@ -22,3 +22,15 @@ people who designed the chip, who know what it does well. This test removes that
    honestly what worked and what the hardware could not do. Results are in `blind/RESULTS.md`.
 
 The firmware is then re-run on the RTL (the cocotb simulation), not only on the Python model, by the maintainers.
+
+## Second batch: twenty more
+
+After the first six (`RESULTS.md`), twenty more were drawn from what was left of the pool (37 decoders). The seed string
+`jane-street-protocol-emulator-blind-batch2-2027-01-18` was fixed before the draw, which was run once with
+`tools/draw_protocols.py --blind2 -n 20`:
+
+atsha204a, ds28ea00, mxc6225xu, mrf24j40, nrf24l01, ook_oregon, amulet_ascii, dsi, cc1101, ac97, ook, maple_bus, pca9571, gpib,
+ieee488, rtc8564, nes_gamepad, ade77xx, em4100, t55xx
+
+Nothing was removed from the draw because it looked hard (MIPI DSI and the AC'97 link are likely beyond the chip, and the agents are
+asked to say so if they are). Same rules as before; results in `RESULTS.md`.
