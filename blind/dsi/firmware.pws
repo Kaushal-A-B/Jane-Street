@@ -1,0 +1,65 @@
+; DSI (Digital Serial Interface, the lighting bus decoded by sigrok's `dsi`): one wire, idle high, Manchester coded,
+; MSB first, a start bit (0) followed by 8 data bits (backward frame, 9 bits) or 16 data bits (forward frame, 17 bits),
+; then idle (the stop bits). Output P1. The serial unit does the coding. One tick = half a bit.
+; Mailbox, two words per frame: first the number of data bits (8 or 16), then the data (right justified).
+; Defs: STEP_LO, STEP_HI
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 2
+        csrw r0, POUT           ; idle high
+        ldi  r0, 0x12
+        csrw r0, TXCFG          ; Manchester, output pin P1
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r5, MBXI           ; number of data bits n
+w0:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w0
+        csrr r1, MBXI           ; the data
+        ldi  r2, 0              ; reverse the low n bits: MSB goes on the wire first
+        mov  r3, r5
+rev:
+        shli r2, 1
+        mov  r0, r1
+        andi r0, 1
+        or   r2, r0
+        shri r1, 1
+        djnz r3, rev
+        mov  r4, r2
+        shri r4, 7              ; the data bits after the first seven (1 bit or 9 bits)
+        mov  r6, r2
+        shli r6, 1
+        andi r6, 0xFF           ; start bit 0 (a 0 is high to low), then 7 data bits
+        csrw r6, TXD
+        ldi  r0, 8
+        csrw r0, TXN
+        ldi  r0, T_RUN          ; start the clock when there is something to send
+        csrw r0, TCFG
+w1:
+        sync                    ; poll once per tick, so the timing check can bound the loop
+        csrr r0, SUS
+        tbit r0, 1
+        bt   w1
+        csrw r4, TXD
+        addi r5, -7
+        csrw r5, TXN            ; n - 7 bits
+w2:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   w2
+        sync                    ; the last bit's second half is still going out: let it finish
+        ldi  r0, 2
+        csrw r0, POUT           ; back to idle high
+        ldi  r4, 8              ; stop bits: idle for 8 ticks (4 bit times)
+idle:
+        sync
+        djnz r4, idle
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main

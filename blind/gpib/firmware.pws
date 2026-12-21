@@ -1,0 +1,77 @@
+; IEEE-488 (GPIB / HPIB) controller and talker: sends command bytes (ATN asserted) and data bytes (ATN released, optional EOI)
+; with the full three-wire source handshake, the way sigrok's gpib decoder reads them. All bus lines are active low.
+;
+; Pins (output side; the chip has separate input pads, so P0..P2 below as inputs are different pads than P0..P4 as outputs):
+;   DIO1..DIO8  P8..P15  (uio[0..7], push-pull with the output enable only on while a byte is on the bus; line low = bit 1)
+;   DAV P0, EOI P1, ATN P2, IFC P3, REN P4   outputs (uo[0..4]), idle high
+;   NRFD P0, NDAC P1, SRQ P2                 inputs  (ui[0..2]); SRQ is not read by the firmware
+; Mailbox word, data transfer (bit 15 = 0):  [7:0] byte, [9] assert EOI with this byte, [10] ATN asserted (command byte).
+;   ATN stays at the level of the last word until the next word, so a controller ends its commands with a control word.
+; Mailbox word, control (bit 15 = 1, no handshake): [2] ATN asserted, [3] IFC asserted, [4] REN asserted (all three levels).
+; Handshake per byte: wait NRFD high (listeners ready), put the byte and ATN/EOI on the bus, wait one tick (settling, T1),
+; DAV low, wait NDAC high (all listeners accepted), hold DAV one tick, DAV high, one more tick, release the data lines.
+; Defs: STEP_LO, STEP_HI (one tick = the settling time T1: 2 us is 120 clocks at 60 MHz)
+; Registers: r1 word, r3/r4/r5 pin levels, r6 held lines (ATN, IFC, REN levels in bits 2..4), r7 = 0xFF00.
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r7, 0xFF00
+        ldi  r6, 0x1C           ; ATN, IFC, REN released
+        ldi  r0, 0
+        csrw r0, TCFG           ; clock stopped while waiting
+idle:
+        mov  r0, r7
+        or   r0, r6
+        ori  r0, 3              ; DAV and EOI released, data lines released high
+        csrw r0, POUT
+        ldi  r0, 0
+        csrw r0, POE            ; data lines off the bus
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        tbit r1, 15
+        bt   ctl
+        mov  r3, r1
+        shri r3, 8
+        andi r3, 6              ; bit 1 = EOI, bit 2 = ATN (1 = asserted)
+        xori r3, 6              ; line levels
+        andi r6, 0x18
+        mov  r0, r3
+        andi r0, 4
+        or   r6, r0             ; ATN level is held after this byte
+        ori  r3, 1              ; DAV high
+        or   r3, r6
+        mov  r4, r1
+        andi r4, 255
+        xori r4, 255            ; data lines are active low
+        shli r4, 8
+        or   r4, r3             ; data, EOI, ATN, IFC, REN; DAV high
+        mov  r5, r4
+        xori r5, 1              ; the same with DAV low
+        wpin 0, 1               ; NRFD high: every listener is ready
+        csrw r4, POUT
+        csrw r7, POE            ; the byte is on the bus
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        sync                    ; T1: data settled before DAV
+        csrw r5, POUT           ; DAV low
+        ldi  r0, 0
+        csrw r0, TCFG           ; clock stopped for the open-ended wait
+        wpin 1, 1               ; NDAC high: every listener has accepted
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        sync
+        csrw r4, POUT           ; DAV high
+        sync                    ; hold the data a tick after DAV
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  idle
+ctl:
+        xori r1, 0x1C
+        andi r1, 0x1C
+        mov  r6, r1
+        jmp  idle

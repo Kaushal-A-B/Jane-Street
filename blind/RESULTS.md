@@ -57,3 +57,66 @@ Independent decoders have bugs too, and the agents found some while working:
 - Everything ran on the model first. Speeds were scaled in several checks (the model runs faster than real time); where an agent also ran at the
   real rate it says so in its notes (`ir_rc6`, `qi`).
 - A protocol working "at the pins" is not the same as working in a real system: none of these has met a real device.
+
+# Second batch
+
+Twenty more were drawn from what was left (`README.md`, seed fixed before anything was started). Each went to a separate agent with a
+fresh context and the same brief (`AGENT_BRIEF.md`). I re-ran every check myself.
+
+| Drawn | Result | Firmware | Timing proven by `pwasm --check` | Real limits found |
+|---|---|---|---|---|
+| mxc6225xu | works | `i2c_master` unchanged, 136 words | yes, tick 125 on thread 3 | one mailbox word per bus event, so bytes inside a transaction are far apart (legal I2C); decoder drops the PD bit, so the raw i2c layer is checked too |
+| mrf24j40 | works with limits | `spi_host` unchanged, 130 words | yes, tick 80 | radio sequencing is on the host; SCK about 375 kHz; no radio |
+| nrf24l01 | works with limits | `spi_host` unchanged, 130 words | yes | same; CE is the program's D/C output, IRQ not wired |
+| atsha204a | works | `i2c_master` plus a WAKE command, 146 words | yes, tick 76 and above | the generic master cannot make the wake pulse, hence the extra command |
+| ds28ea00 | works | `onewire_master` unchanged, 103 words | yes, ticks 40 to 180 | standard speed only, one mailbox word per byte; sigrok's decoder for the device is thin |
+| amulet_ascii | works, decoder limits | `uart_tx` unchanged, 27 words | yes, down to tick 24 | none in the chip; the display's replies are not modelled; sigrok's decoder crashes on the page command and decodes get-requests wrongly |
+| dsi | works (not MIPI) | new, 55 words | yes, down to tick 28 | sigrok's `dsi` is the DALI-predecessor lighting protocol, not MIPI DSI, which is out of reach (80 Mbit/s to 2.5 Gbit/s, differential 1.2 V) |
+| ook_oregon | works | `stream_tx` unchanged, 46 words | **no**: `stream_tx` is rejected (refill loops without `sync`) | no 433 MHz carrier; Oregon v1 not sent; timing shown only by running, `late` stays 0 |
+| em4100 | works | `stream_tx` unchanged, 46 words | **no**, same reason | baseband only (no 125 kHz carrier); the host builds the frame and parity |
+| pca9571 | works | `i2c_master` unchanged, 136 words | yes, tick 125 | one mailbox word per bus event |
+| rtc8564 | works | `i2c_master` unchanged, 136 words | yes, tick 125 | same; CLKOUT and INT not generated |
+| cc1101 | works with limits | `spi_host` unchanged, 130 words | yes, ticks 58 to 80 | SCLK at most about 517 kHz; no radio, no GDO pins |
+| ade77xx | works with limits | `spi_host` unchanged, 130 words | yes, ticks 58 to 80 | same; the register names in the check were typed after reading the decoder's own list, so they are not an independent source |
+| nes_gamepad | works | new, 35 words | trivially (no tick deadlines); margin measured: still passes at 36-clock half periods, fails at 30 | no SNES 16-bit pads |
+| maple_bus | works, half speed | new, 110 words | yes, ticks 25 and up, rejected at 24 | about half the real 2 Mbit/s; transmit only; frames up to about 223 bytes |
+| gpib | works with limits | new, 61 words | yes, ticks 16 to 120 | controller and talker only; no timeout on the handshake waits; sigrok never reads NRFD or NDAC, so the handshake is checked by the agent's own listener |
+| ac97 | works with limits | new, 96 words on three threads | **no**: rejected ("loop without sync") for serial-unit threads | transmit works at the real 12.288 MHz; the chip's receiver stores the codec's words correctly only up to about 2.5 MHz; BIT_CLK and the codec come from the bench; payload is an 8-frame ring |
+| t55xx | works | new, 45 words | yes, ticks 28 and up (24 rejected) | write commands only (the decoder does not read the tag's answer); the decoder's gap and burst windows disagree with the datasheet's timing, so the check has a decoder profile and a datasheet profile; no real tag |
+| ieee488 | works with limits | reuses the `gpib` firmware (61 words) and `iec_tx` (69 words) | yes, `gpib` at tick 120 and `iec_tx` at 1200 | talker and controller only; no timeout on the handshake waits; sigrok never reads NRFD, NDAC, SRQ or REN, so a listener model checks the handshake; the decoder prints bytes at or above 0x80 under ATN as Secondary and does not escape brackets |
+| ook | works with limits | `stream_tx` unchanged, 46 words | **no**, same reason as ook_oregon | NRZ and differential Manchester up to 10 and 5 Mbit/s; the host stuffs bits because the decoder cannot carry five equal bits in NRZ; no carrier; a whole frame must fit in data memory; `late` stays 0 but the transmitter hides `late`, so the exact decoded pulse lengths are the stronger evidence |
+
+Everything that decodes does so unpatched, except `amulet_ascii` (a private copy with four call-shape fixes for the page command).
+
+## Replayed on the RTL
+
+Same method as before. This time every replay agrees with the model at every clock:
+
+| Run | Clocks compared | Output changes |
+|---|---|---|
+RTLROWS
+
+### A false alarm worth recording
+
+The first replays of the two I2C runs differed from the model by 4 clocks, for 441 of the clocks. I did not report "identical" until I knew why.
+It was the replay harness, not the chip: a frame that started right after another one was begun a clock late, so a thread whose slot fell at
+that clock saw the mailbox word one poll later. With the validated method (feed the RTL's own recorded pins to the model, as
+`test/test_model_match.py` does) model and RTL were identical on the same run, and after fixing the wait all 16 combinations of thread and
+start phase agree. The bench's recorder also logged pin changes from devices added later one clock late; that is fixed too.
+
+## What sigrok's decoders got wrong in this batch
+
+- **amulet_ascii:** the page-change command crashes the decoder (`self.page` is never created, `putf` is called with two arguments, a bare
+  int is passed to `emit_cmd_end`); get-requests end the command after the command byte, so their address shows as "Unknown command"; the
+  array and drawing commands use undefined names. The check patches only the page command, in a private copy (original text asserted first),
+  and verifies get-requests at byte level.
+- **dsi:** it is the DALI-predecessor lighting protocol, not MIPI DSI. It decodes nothing with its default polarity.
+- **cc1101:** state 7 is labelled overflow where the datasheet says underflow; a plain single read is described as "free in TX FIFO".
+- **em4100:** the default bit polarity is the opposite of the 802.3 sense; it drops the last frame unless the line keeps going; it emits one
+  stray leading 0.
+- **t55xx:** its gap and burst windows disagree with the datasheet's timing; it measures from sample 0.
+- **gpib, ieee488:** neither reads NRFD, NDAC, SRQ or REN, so the handshake is checked by a listener model in each check; `gpib` holds
+  one byte back (the check flushes it), `ieee488` prints bytes at or above 0x80 under ATN as Secondary.
+- **ook:** NRZ cannot carry five equal bits in a row and differential Manchester reads two double-width pulses as an error, so the host stuffs bits.
+- **rtc8564:** it ignores ACK and the slave address, keeps stale fields across partial accesses and swaps the read/write annotation classes.
+- **ade77xx:** it only knows the ADE7758 map.

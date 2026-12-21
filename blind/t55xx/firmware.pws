@@ -1,0 +1,68 @@
+; T55xx / ATA5577 reader-to-tag write command on pin P0: the 125 kHz field is the line itself, written as one level
+; per tick, and the "gaps" are stretches where the line stops toggling (field off), exactly what a reader coil driver does.
+; One tick = half a carrier period (4 us at 125 kHz = 240 clocks at 60 MHz), so a field clock (fc) is two ticks.
+;
+; The host puts the command bits in data memory, ONE BIT PER WORD (word 0 = first bit sent: the opcode MSB, then the optional
+; password, lock bit, data and address), and sends the number of bits (2, 38 or 70 for the decoder) as one mailbox word.
+; The firmware knows nothing about opcodes, passwords or blocks. It sends: start gap, then for every bit
+;   [carrier burst: ZB ticks for a 0, OB ticks for a 1] [gap: G+... silent ticks]
+; then a trailing carrier of TRAIL ticks (the field stays on while a tag would answer), then replies 0 on the mailbox.
+; While idle it keeps the carrier running. Reader field level is P0 (high/low alternation).
+; Edge spacing in ticks: a burst of m ticks has its first and last edge (m-1) ticks apart, a gap of g silent ticks makes
+; two edges g+1 ticks apart.
+;
+; Defs: STEP_LO, STEP_HI (tick), G (silent ticks per gap, >= 4, < 256), ZB, OB (burst ticks for 0 and 1), TRAIL (ticks).
+; Registers: r2 carrier level, r3 bits left, r4 burst counter, r5 gap counter, r6 scratch, r7 = 0.
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r7, 0
+        ldi  r2, 0
+        csrw r7, POUT
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+idle:                           ; carrier on, one edge per tick, until the host sends a command
+        xori r2, 1
+        csrw r2, TOUT
+        sync
+        csrr r6, MBXS
+        tbit r6, 0
+        bf   idle
+cmd:
+        sync                    ; first silent tick of the start gap (one tick longer than the others)
+        csrr r3, MBXI           ; number of bits
+        csrw r7, DADDR
+gapstart:
+        ldi  r5, G-2
+        sync                    ; silent tick 1
+        csrr r6, DATA           ; next bit
+        ldi  r4, ZB
+        tz   r6
+        sync                    ; silent tick 2
+        bt   gz
+        ldi  r4, OB
+gz:
+gap:
+        sync                    ; silent ticks 3 .. G
+        djnz r5, gap
+burst:
+        xori r2, 1
+        csrw r2, TOUT
+        sync
+        djnz r4, burst
+        djnz r3, gapstart
+        ldi  r5, G-1            ; the gap that ends the last bit
+        sync
+        csrw r7, MBXO           ; tell the host the command is out
+fgap:
+        sync
+        djnz r5, fgap
+        ldi  r5, TRAIL
+trail:
+        xori r2, 1
+        csrw r2, TOUT
+        sync
+        djnz r5, trail
+        jmp  idle

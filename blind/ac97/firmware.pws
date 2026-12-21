@@ -1,0 +1,117 @@
+; AC'97 controller (AC-link, the digital side of the 1997 Intel audio codec link) at the REAL bit rate: BIT_CLK = 12.288 MHz
+; from the codec (input), SYNC and SDATA_OUT from the chip, SDATA_IN from the codec captured into data memory, RESET# from the chip.
+;
+; Pins:   input  P0 = BIT_CLK (from the codec)        input  P1 = SDATA_IN (from the codec)
+;         output P0 = SYNC (thread 1)                 output P1 = SDATA_OUT (thread 0)        output P2 = RESET# (thread 0)
+; Method: three threads, no instruction runs per bit. Each thread's bit clock is hard-resynced to the RISING edge of BIT_CLK
+;         (TCFG: resync pin P0, T_RISE, T_RSRUN), so one tick = one BIT_CLK period, with no drift against the codec's crystal. STEP only
+;         has to make the free-running tick slower than BIT_CLK (8 clocks), so every edge reloads the phase before it can fire.
+;         INIT decides how many clocks after the detected edge the tick comes (1 clock for the transmitters, INIT_RX for the receiver).
+;         The serial unit shifts one bit per tick, so all three streams are exactly one bit per BIT_CLK period.
+;   thread 0  SDATA_OUT: plays a ring of 8 frames (128 words, data memory words 0..127) as 16-bit chunks, LSB first, gapless.
+;   thread 1  SYNC:      one chunk of 16 ones, then 15 chunks of zeros, forever: SYNC is high for 16 BIT_CLKs of every 256.
+;   thread 2  SDATA_IN:  the receiver shifts 16 bits per word; each word is stored in data memory words 128..255 (8 frames); then it halts.
+; Alignment: threads 0 and 1 stage their first chunk, then arm the resync. Nothing ticks until the first rising edge of BIT_CLK, so the
+;         first tick is the same clock for all three lanes. SYNC goes high on tick PRE (the link idles for PRE BIT_CLKs first, as a
+;         real link does), and SDATA_OUT tick t carries bit t-PRE-1 of the frame sequence, so the first tag bit follows the rising SYNC
+;         by one BIT_CLK, as AC-link requires (the host stores the ring that way).
+; Start:  thread 0 releases RESET# (P2) when the host sends one mailbox word; the codec starts BIT_CLK after that.
+; Defs:   STEP_LO, STEP_HI (a tick period longer than BIT_CLK: 8 clocks at the real rate, STEP = 2^21), INIT_TX, INIT_RX, PRE
+; Registers: r1 data, r2 = 16, r3, r4 ring pointer, r5 word count
+
+.equ SYNC_A, (0xFFFF << PRE) & 0xFFFF   ; SYNC pattern of chunk 0 of a frame: PRE ticks low, then high (PRE is a -D, 4 in check.py)
+.equ SYNC_B, 0xFFFF >> (16 - PRE)       ; chunk 1: the remaining high ticks, then low
+.equ ARM,    T_RSRUN | T_RISE   ; resync on the rising edge of input P0, an edge starts the bit clock
+.equ TXCFG_D, 0x10              ; plain levels, output pin P1
+.equ TXCFG_S, 0x00              ; plain levels, output pin P0
+.equ RXCFG_V, 0x11              ; receiver on, input pin P1
+
+t0:     li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, INIT_TX
+        csrw r0, INIT
+        ldi  r0, TXCFG_D
+        csrw r0, TXCFG
+        ldi  r0, 0
+        csrw r0, DADDR
+        csrr r1, DATA           ; first chunk, staged before the clock runs
+        csrw r1, TXD
+        ldi  r2, 16
+        csrw r2, TXN
+        ldi  r0, ARM
+        csrw r0, TCFG
+w0:     csrr r0, MBXS           ; the host's go: release RESET#
+        tbit r0, 0
+        bf   w0
+        csrr r0, MBXI
+        ldi  r0, 4
+        csrw r0, POUT
+l0:     csrr r0, SUS            ; the next chunk as soon as the holding slot is free
+        tbit r0, 1
+        bt   l0
+        csrr r1, DATA
+        csrw r1, TXD
+        csrw r2, TXN
+        csrr r4, DADDR          ; the ring is words 0..127
+        andi r4, 0x7F
+        csrw r4, DADDR
+        jmp  l0
+
+t1:     li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, INIT_TX
+        csrw r0, INIT
+        ldi  r0, TXCFG_S
+        csrw r0, TXCFG
+        li   r1, SYNC_A         ; chunk 0: SYNC low for PRE ticks, then high
+        csrw r1, TXD
+        ldi  r2, 16
+        csrw r2, TXN
+        ldi  r0, ARM
+        csrw r0, TCFG
+f1:     csrr r0, SUS            ; chunk 1: the rest of the 16 high ticks, then low
+        tbit r0, 1
+        bt   f1
+        li   r1, SYNC_B
+        csrw r1, TXD
+        csrw r2, TXN
+        ldi  r3, 14
+z1:     csrr r0, SUS            ; 14 chunks of zeros
+        tbit r0, 1
+        bt   z1
+        ldi  r1, 0
+        csrw r1, TXD
+        csrw r2, TXN
+        djnz r3, z1
+o1:     csrr r0, SUS            ; the next frame's chunk 0
+        tbit r0, 1
+        bt   o1
+        li   r1, SYNC_A
+        csrw r1, TXD
+        csrw r2, TXN
+        jmp  f1
+
+t2:     li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, INIT_RX
+        csrw r0, INIT
+        ldi  r0, RXCFG_V
+        csrw r0, RXCFG
+        ldi  r0, 128
+        csrw r0, DADDR
+        ldi  r5, 128
+        ldi  r0, ARM
+        csrw r0, TCFG
+l2:     csrr r0, SUS
+        tbit r0, 2
+        bf   l2
+        csrr r1, RXD
+        csrw r1, DATA
+        djnz r5, l2
+        halt

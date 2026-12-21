@@ -9,7 +9,7 @@ import json
 import os
 
 import cocotb
-from cocotb.triggers import RisingEdge
+from cocotb.triggers import RisingEdge, Timer
 
 from pwtb import Pw
 
@@ -20,10 +20,18 @@ async def test_blind_run_matches_on_the_rtl(dut):
     pw = Pw(dut)
     await pw.start()
 
+    async def until(c):
+        # Pw._monitor, which counts the clocks, is another task woken by the same edge. Look at the count only after it has run
+        # (1 ns later), or a frame that follows another one at once starts a clock late (that showed as a 1-clock offset
+        # in the first I2C runs replayed).
+        await Timer(1, unit="ns")
+        while pw.cycle < c:
+            await RisingEdge(dut.clk)
+            await Timer(1, unit="ns")
+
     async def inputs():
         for c, ui, uio in d["inputs"]:
-            while pw.cycle < c:
-                await RisingEdge(dut.clk)
+            await until(c)
             pw.set_ui(0, ui & 1)
             for b in range(1, 5):
                 pw.set_ui(b, (ui >> b) & 1)
@@ -32,11 +40,9 @@ async def test_blind_run_matches_on_the_rtl(dut):
 
     cocotb.start_soon(inputs())
     for c, cmd, addr, wdata in d["frames"]:
-        while pw.cycle < c:
-            await RisingEdge(dut.clk)
+        await until(c)
         await pw.frame(cmd, addr, wdata)
-    while pw.cycle < d["cycles"]:
-        await RisingEdge(dut.clk)
+    await until(d["cycles"])
 
     def levels(changes, n):
         out, k, cur = [], 0, (0, 0, 0)
@@ -47,6 +53,8 @@ async def test_blind_run_matches_on_the_rtl(dut):
             out.append(cur)
         return out
     n = d["cycles"]
+    if os.environ.get("BLIND_RTL_OUT"):
+        json.dump(pw.log, open(os.environ["BLIND_RTL_OUT"], "w"))
     model = levels([(c, uo & 0x7F, uio, oe) for c, uo, uio, oe in d["outputs"]], n)
     rtl = levels([(c, uo & 0x7F, uio, oe) for c, uo, uio, oe in pw.log], n)
     bad = [i + 1 for i in range(n) if model[i] != rtl[i]]

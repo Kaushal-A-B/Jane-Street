@@ -1,0 +1,57 @@
+; NES / SNES-style gamepad (the 4021 shift register of a standard NES controller), chip = the pad.
+; The console (or the bench) drives LATCH = P2 and CLOCK = P3, the pad answers on DATA = P8 (uio[0]).
+; Mailbox word from the host: the buttons that are PRESSED, bit 7..0 = A, B, Select, Start, Up, Down, Left, Right
+; (1 = pressed). The last word stays in force; it is taken over at the next latch pulse, like a real pad that
+; samples its buttons when LATCH goes high.
+; Wire level, as on a real pad: DATA is active low (0 = pressed), the A button is on DATA as soon as LATCH is high
+; (the 4021 loads in parallel), every rising edge of CLOCK shifts to the next button (A, B, Select, Start, Up, Down,
+; Left, Right), and after the eighth the line stays high (the shift register is fed with ones). A new LATCH pulse
+; at any time reloads the register.
+; The program polls the two input pins, no bit clock is used: one clock phase has to last more than about 70 system
+; clocks (about 1.2 us at 60 MHz); a real pad has 6 us.
+
+        .equ LATCH, 2
+        .equ CLOCK, 3
+        li   r7, 0x100          ; DATA bit in POUT and POE
+        csrw r7, POE            ; the data pin is driven all the time
+        ldi  r5, 0              ; nothing pressed until the host says otherwise
+        ldi  r2, 255
+        call out
+idle:
+        tpin LATCH, 1
+        bf   idle
+load:                           ; LATCH is high: take the newest button word and put the A button on DATA
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   nomb
+        csrr r5, MBXI
+nomb:
+        mov  r2, r5
+        xori r2, 255            ; buttons are active low on the wire
+        call out
+wl:
+        tpin LATCH, 0           ; wait for the end of the latch pulse
+        bf   wl
+chi:
+        tpin LATCH, 1           ; a new latch pulse reloads, whatever the position
+        bt   load
+        tpin CLOCK, 1
+        bf   chi
+        shli r2, 1              ; rising clock edge: shift, fill with ones
+        ori  r2, 1
+        call out
+clo:
+        tpin LATCH, 1
+        bt   load
+        tpin CLOCK, 0
+        bf   clo
+        jmp  chi
+
+out:                            ; DATA = bit 7 of r2
+        ldi  r0, 0
+        tbit r2, 7
+        bf   o0
+        mov  r0, r7
+o0:
+        csrw r0, POUT
+        ret

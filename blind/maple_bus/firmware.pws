@@ -1,0 +1,130 @@
+; SEGA Dreamcast Maple bus transmitter (thread 0): SDCKA = P0, SDCKB = P1, both idle high.
+;
+; Mailbox: one word, N = number of frame bytes before the checksum (4 + 4*size). The N bytes are in data memory from
+; FRAME (one byte per 16-bit word, in wire order: length, source, destination, command, data...). The firmware computes
+; the XOR checksum, appends it, and sends: start pattern (A low, B pulsed four times, A high), every byte (a bit pair per
+; four timer steps: B is the data and A the clock for the first bit, then the roles swap), and the end pattern.
+; Replies 0 when the frame is out.
+;
+; One timer tick = one step of the two wires. Each pair of bits (hi on B, lo on A) is four steps, taken from a 16 word
+; table built at start-up (index = 4 * pair value). The state word is bit0 = A, bit1 = B:
+;     step 1  A high,  B = hi      step 2  A low,  B = hi     (A falls: B is sampled)
+;     step 3  A = lo,  B high      step 4  A = lo, B low      (B falls: A is sampled)
+; Defs: STEP_LO, STEP_HI
+
+        .equ FRAME, 32
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 3
+        csrw r0, POUT           ; both lines high
+        ldi  r0, 0
+        ldi  r1, 1
+        ldi  r2, 2
+        csrw r0, DADDR
+        ldi  r3, 3
+        csrw r1, DATA           ; pair 00:  1 0 2 0
+        csrw r0, DATA
+        csrw r2, DATA
+        csrw r0, DATA
+        csrw r1, DATA           ; pair 01:  1 0 3 1
+        csrw r0, DATA
+        csrw r3, DATA
+        csrw r1, DATA
+        csrw r3, DATA           ; pair 10:  3 2 2 0
+        csrw r2, DATA
+        csrw r2, DATA
+        csrw r0, DATA
+        csrw r3, DATA           ; pair 11:  3 2 3 1
+        csrw r2, DATA
+        csrw r3, DATA
+        csrw r1, DATA
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r4, MBXI           ; N
+        ldi  r7, FRAME
+        csrw r7, DADDR
+        ldi  r3, 0
+        mov  r5, r4
+cks:
+        csrr r1, DATA
+        xor  r3, r1
+        djnz r5, cks
+        csrw r3, DATA           ; the checksum byte follows the frame
+        addi r4, 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r0, 2
+        ldi  r1, 0
+        ldi  r3, 1              ; (kept for the end pattern)
+        csrw r0, TOUT           ; A low, B high
+        sync
+        ldi  r5, 4
+st:
+        csrw r1, TOUT           ; B falls (four times)
+        sync
+        csrw r0, TOUT
+        sync
+        djnz r5, st
+        ldi  r6, 3
+        csrw r6, TOUT           ; A rises: start pattern done
+        ldi  r0, 3              ; (kept for the end pattern)
+        sync
+byte:                           ; TOUT keeps its last level for the three ticks in which the next byte is fetched
+        csrw r7, DADDR
+        csrr r1, DATA
+        addi r7, 1
+        sync
+        shli r1, 8              ; byte in the top eight bits, the next pair at the top
+        mov  r2, r1
+        shri r2, 12
+        sync
+        andi r2, 12             ; table offset of the first pair
+        csrw r2, DADDR
+        shli r1, 2
+        ldi  r5, 4
+        sync
+pair:
+        csrr r6, DATA
+        csrw r6, TOUT
+        mov  r2, r1
+        shri r2, 12
+        sync
+        csrr r6, DATA
+        csrw r6, TOUT
+        andi r2, 12             ; offset of the next pair
+        shli r1, 2
+        sync
+        csrr r6, DATA
+        csrw r6, TOUT
+        sync
+        csrr r6, DATA
+        csrw r6, TOUT
+        csrw r2, DADDR
+        sync
+        djnz r5, pair
+        djnz r4, byte
+        csrw r0, TOUT           ; A and B high
+        ldi  r2, 0
+        sync
+        csrw r3, TOUT           ; B falls with A high
+        sync
+        csrw r2, TOUT           ; A falls with B low
+        sync
+        csrw r3, TOUT           ; A rises
+        sync
+        csrw r2, TOUT           ; A falls again: end pattern
+        sync
+        csrw r0, TOUT           ; both lines high
+        sync
+        ldi  r0, 0
+        csrw r0, TCFG
+        ldi  r0, 2
+        csrw r0, TSTAT          ; (the last tick is consumed here)
+        ldi  r0, 0
+        csrw r0, MBXO
+        jmp  main

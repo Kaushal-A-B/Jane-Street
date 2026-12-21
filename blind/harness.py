@@ -36,6 +36,22 @@ import sigrok_util  # noqa: E402
 step_defs = pwsim.step_defs      # step_defs(clocks_per_tick) -> {"STEP_LO": .., "STEP_HI": ..}
 
 
+class _RecorderLast(list):
+    """The chip's hook list, iterated with the pin recorder last. A device model that an agent adds with chip.hooks.append(...) after the
+    bench exists would otherwise run after the recorder, and its pin changes would be logged one clock late; replayed on the RTL, the input
+    would then arrive one clock after the model saw it (this showed up as a constant 4-clock offset in the first I2C runs replayed)."""
+
+    def __init__(self, recorder):
+        super().__init__()
+        self.recorder = recorder
+
+    def __iter__(self):
+        for h in list.__iter__(self):
+            if h != self.recorder:
+                yield h
+        yield self.recorder
+
+
 class Bench:
     def __init__(self):
         self.chip = pwsim.Chip()
@@ -43,6 +59,7 @@ class Bench:
         self.trace = []                  # (cycle, ui_in, uo_out, uio_in, uio_out, uio_oe) at every change
         self._last = None
         self._device = None
+        self.chip.hooks = _RecorderLast(self._hook)    # the recorder must see what every other hook did in this clock (see _RecorderLast)
         self.chip.hooks.append(self._hook)
         self.frames = []                 # (cycle, cmd, addr, wdata): every host frame, for replaying on the RTL
         orig = self.host.frame

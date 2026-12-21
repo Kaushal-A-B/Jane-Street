@@ -27,11 +27,18 @@ and decoded by sigrok. To avoid showing only what we chose, a public random draw
 DCF77, stepper motor, HDMI-CEC, FlexRay at 10 Mbit/s (header and frame CRC checked by the decoder), the Commodore IEC bus, and the
 MLX90614 at the I2C layer (sigrok's decoder for that chip is unfinished; see [decoders.md](decoders.md)). 10BASE-T Ethernet and HDLC are checked against zlib's CRC-32 and the CRC-16/X.25 check value.
 
-**Blind test.** Six more protocols were drawn at random (seed fixed and committed before anything was written) and handed to six
-separate agents with a fresh context, who had only the instruction set, the assembler and a bench: Qi wireless charging, TDM audio, RC-6
-infrared, STM8 SWIM, S/PDIF and the ENC28J60 Ethernet controller. All six decode exactly as sent in sigrok, and the firmware replays identically on the RTL
-at every clock. The limits they hit (BCLK about 1.2 MHz, S/PDIF at 19.5 kHz frames, SWIM filling program memory, no carrier for
-infrared) are listed with the results in [blind/RESULTS.md](../blind/RESULTS.md).
+**Blind test.** To avoid showing only what we chose, 26 more protocols were drawn at random (two draws, seeds fixed and committed
+before anything was written) and handed to 26 separate agents with a fresh context, who had only the instruction set, the assembler
+and a bench. First six: Qi wireless charging, TDM audio, RC-6 infrared, STM8 SWIM, S/PDIF and the ENC28J60 Ethernet controller.
+Then twenty: ATSHA204A, DS28EA00, MXC6225XU, MRF24J40, nRF24L01, Oregon Scientific OOK, Amulet ASCII, DSI, CC1101, AC'97, OOK,
+Maple Bus, PCA9571, GPIB, IEEE-488, RTC-8564, NES gamepad, ADE77xx, EM4100 and T55xx. All 26 decode exactly as sent in sigrok, and
+the firmware replays on the RTL with every output pin equal to the model's at every clock. Seven of the twenty needed new firmware;
+the others ran on programs we already had (`spi_host`, `i2c_master`, `stream_tx` and so on). Sixteen of the twenty are proven on
+time by the certifier; four are not (the three that reuse `stream_tx`, and AC'97), and are shown only by running. The limits they hit
+(BCLK about 1.2 MHz, S/PDIF at 19.5 kHz frames, SWIM filling program memory, no carrier for infrared or radio, AC'97's receiver
+above 2.5 MHz, Maple Bus at half speed, no timeout on GPIB handshakes) are listed with the results in
+[blind/RESULTS.md](../blind/RESULTS.md). The agents are language models of the same family as our own assistant, not human
+strangers; that file says so.
 
 ## 2. Protocols shown
 
