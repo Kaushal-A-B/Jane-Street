@@ -31,7 +31,7 @@ A control run with the last frames removed fails, as it must.
 | tdm_audio, 8 slots | 97,000 | 1,547 | identical |
 | spdif | 665,583 | 13,610 | identical |
 | swim | 682,700 | 666 | identical |
-| enc28j60 | 2,039,780 | 5,441 | identical |
+| enc28j60 | 2,039,780 | 5,221 | identical |
 
 This shows that the RTL does what the model does with this firmware. It does not decode the RTL's pins with sigrok again (the pins
 are identical, so the decode is too).
@@ -90,11 +90,51 @@ Everything that decodes does so unpatched, except `amulet_ascii` (a private copy
 
 ## Replayed on the RTL
 
-Same method as before. This time every replay agrees with the model at every clock:
+Same method as before. All 41 runs of the second batch agree with the model at every clock (the seven first-batch runs in the table above were replayed again with the fixed harness and still agree; the output-change counts changed slightly because the recorder now logs pins after every device model):
 
 | Run | Clocks compared | Output changes |
 |---|---|---|
-RTLROWS
+| ac97, run 1 | 219,100 | 54,090 |
+| ac97, run 2 | 219,100 | 53,953 |
+| ac97, run 3 | 265,100 | 12,850 |
+| ac97, run 4 | 265,100 | 13,090 |
+| ade77xx, run 1 | 3,306,080 | 8,279 |
+| amulet_ascii, run 1 | 407,972 | 406 |
+| amulet_ascii, run 2 | 641,540 | 228 |
+| amulet_ascii, run 3 | 205,004 | 176 |
+| amulet_ascii, run 4 | 47,140 | 24 |
+| atsha204a, run 1 | 3,067,500 | 8,492 |
+| cc1101, run 1 | 1,807,800 | 4,797 |
+| ds28ea00, run 1 | 3,807,100 | 3,600 |
+| dsi, run 1 | 186,700 | 218 |
+| em4100, run 1 | 118,060 | 869 |
+| em4100, run 2 | 72,492 | 413 |
+| em4100, run 3 | 49,708 | 201 |
+| gpib, run 1 | 98,060 | 321 |
+| gpib, run 2 | 70,300 | 199 |
+| ieee488, run 1 | 108,340 | 362 |
+| ieee488, run 2 | 85,580 | 263 |
+| ieee488, run 3 | 394,700 | 220 |
+| ieee488, run 4 | 878,300 | 527 |
+| maple_bus, run 1 | 102,200 | 816 |
+| mrf24j40, run 1 | 2,971,540 | 7,618 |
+| mxc6225xu, run 1 | 242,700 | 558 |
+| nes_gamepad, run 1 | 111,100 | 237 |
+| nrf24l01, run 1 | 1,038,140 | 2,649 |
+| ook, run 1 | 230,700 | 208 |
+| ook, run 2 | 265,500 | 234 |
+| ook, run 3 | 533,900 | 896 |
+| ook, run 4 | 377,900 | 576 |
+| ook, run 5 | 43,644 | 208 |
+| ook, run 6 | 45,644 | 234 |
+| ook, run 7 | 65,244 | 896 |
+| ook, run 8 | 54,044 | 576 |
+| ook_oregon, run 1 | 583,500 | 842 |
+| pca9571, run 1 | 314,300 | 726 |
+| rtc8564, run 1 | 605,500 | 1,725 |
+| t55xx, run 1 | 964,120 | 22,916 |
+| t55xx, run 2 | 300,040 | 7,043 |
+| t55xx, run 3 | 193,520 | 4,377 |
 
 ### A false alarm worth recording
 
