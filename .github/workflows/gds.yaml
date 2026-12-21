@@ -37,6 +37,44 @@ jobs:
       - name: GL test
         uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
 
+  equiv:
+    # Is the routed netlist the same circuit as the RTL? (formal/netlist_equiv.sh: registers matched one to one, a SAT proof
+    # of the logic between them, and a planted fault that the proof must catch.)
+    needs: gds
+    runs-on: ubuntu-26.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v7
+
+      - name: Download GDS artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: tt_submission
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Yosys and the PDK manager
+        run: pip install yowasp-yosys ciel
+
+      - name: Fetch the standard cell library of the PDK version the flow used
+        run: |
+          VERSION=$(jq -r '.PDK_VERSION' tt_submission/pdk.json)
+          ciel fetch --pdk-root "$PWD/pdk" --pdk-family ihp-sg13 -l sg13cmos5l_stdcell "$VERSION"
+          LIB=$(find "$PWD/pdk" -name sg13cmos5l_stdcell_typ_1p20V_25C.lib | head -1)
+          echo "LIB=$LIB" >> "$GITHUB_ENV"
+
+      - name: Prove the netlist equivalent to the RTL
+        run: |
+          NL=$(ls tt_submission/tt_um_*.v | head -1)
+          EQUIV_WORK=$PWD/equiv_work formal/netlist_equiv.sh "$NL" "$LIB" | tee equiv.txt
+          { echo '### Netlist against RTL'; echo '```'; cat equiv.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The proof must catch a planted fault
+        run: EQUIV_WORK=$PWD/equiv_work_plant formal/netlist_equiv.sh "$(ls tt_submission/tt_um_*.v | head -1)" "$LIB" plant
+
   viewer:
     needs: gds
     runs-on: ubuntu-26.04

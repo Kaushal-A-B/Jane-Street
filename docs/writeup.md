@@ -236,6 +236,8 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   memory state to be identical. A random test adds programs that use every CSR, with random
   input pins, pin ownership and host traffic. The model needs no HDL simulator, so it can
   also draw the waveform of a program in a browser.
+- Netlist against RTL: a SAT proof, run in CI after every GDS build, that the routed netlist computes the same function as the RTL at every
+  register, output and SRAM pin (5,079 registers matched one to one; `docs/equivalence.md`), with a planted fault that it must catch.
 - Gate-level simulation: a short subset runs in the Tiny Tapeout flow. The
   first run found a real problem that RTL simulation had hidden: the register
   file had no reset and the RTL test bench started it at zero, so on the

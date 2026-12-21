@@ -64,7 +64,7 @@ FCS; transmit only). Thirty-five programs in all, with an assembler and a browse
 | Cycle model | `tools/pwsim.py` matches the RTL's pins at every clock on all programs and on random chips |
 | Formal | SymbiYosys proofs of thread isolation and pin timing |
 | Timing proof for firmware | `tools/pwcheck.py` |
-| Gate level | simulation of the placed netlist in CI (`gl_test`) |
+| Gate level | simulation of the placed netlist in CI (`gl_test`), and a SAT proof that the routed netlist is the same circuit as the RTL, registers matched one to one, with a planted-fault control ([equivalence.md](equivalence.md)) |
 | Mutation testing | `tools/mutate.py` breaks the RTL one token at a time: 33 of 40 random mutants were caught, the 7 survivors exposed four real test gaps (fixed) and three equivalent or dead changes ([mutation.md](mutation.md)) |
 | Flow | Tiny Tapeout GDS, precheck, gate-level test and viewer all pass in CI; 8x4 tiles at 66.7 MHz |
 
