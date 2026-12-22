@@ -34,3 +34,14 @@ ieee488, rtc8564, nes_gamepad, ade77xx, em4100, t55xx
 
 Nothing was removed from the draw because it looked hard (MIPI DSI and the AC'97 link are likely beyond the chip, and the agents are
 asked to say so if they are). Same rules as before; results in `RESULTS.md`.
+
+## Third batch: twelve more
+
+The pool after the first two batches had 17 decoders. The seed string `jane-street-protocol-emulator-blind-batch3-2027-01-18` was
+committed (with the `--blind3` option of `tools/draw_protocols.py`) before the draw, which was run with
+`tools/draw_protocols.py --blind3 -n 12`:
+
+sda2506, adns5020, em4305, x2444m, sdcard_sd, tca6408a, rfm12, am230x, avr_pdi, tlc5620, ook_vis, rc_encode
+
+Only twelve of the seventeen were run, to bound the cost; the other five (adf435x, aud, avr_isp, pan1321, pwm) were not tried and are not
+claimed. Nothing was dropped because it looked hard. Same rules as before; results in `RESULTS.md`.
