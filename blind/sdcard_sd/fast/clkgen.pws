@@ -1,0 +1,24 @@
+; SD clock from the serial transmitter: Manchester-coded ones on P1 are a square wave, one CLK period per two ticks, no instruction per bit.
+; Free running after the start word (any mailbox word). Defs: STEP_LO, STEP_HI (STEP of ONE TICK = HALF a CLK period).
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0x12           ; Manchester, output pin P1
+        csrw r0, TXCFG
+        li   r2, 0xFFFF
+w:      csrr r0, MBXS
+        tbit r0, 0
+        bf   w
+        csrr r0, MBXI
+        ldi  r3, 16
+        csrw r2, TXD
+        csrw r3, TXN            ; the first chunk is queued before the bit clock starts, so no tick finds the sender idle
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+loop:   csrr r1, SUS
+        tbit r1, 1
+        bt   loop
+        csrw r2, TXD
+        csrw r3, TXN
+        jmp  loop

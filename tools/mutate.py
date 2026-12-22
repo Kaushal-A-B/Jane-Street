@@ -20,6 +20,7 @@ import json
 import os
 import random
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -88,6 +89,13 @@ def apply(mut, workdir):
     return lines[n - 1].strip()
 
 
+MEM_LIMIT = 3 << 30        # address space of one mutant's simulation; a runaway mutant must not take the machine down
+
+
+def limit_memory():
+    resource.setrlimit(resource.RLIMIT_AS, (MEM_LIMIT, MEM_LIMIT))
+
+
 def stage_commands():
     # (modules, per-stage timeout seconds): the first failing test ends the mutant
     return [
@@ -122,11 +130,12 @@ def run_mutant(idx, mut, keep=False):
     env = dict(os.environ)
     env["PATH"] = os.path.join(ROOT, ".venv/bin") + ":" + env["PATH"]
     env.setdefault("REQUIRE_SIGROK", "0")
+    env["PLUSARGS"] = "+nodump"                  # no waveform file: a mutant that loops would grow it without bound
     env["PWD"] = os.path.join(work, "test")      # the test Makefile builds its paths from $(PWD)
     for mod, flt, limit in stage_commands():
         try:
             args = ["make", "-s", f"COCOTB_TEST_MODULES={mod}"] + ([f"COCOTB_TEST_FILTER='{flt}'"] if flt else [])
-            subprocess.run(args, cwd=os.path.join(work, "test"), env=env, capture_output=True, text=True, timeout=limit)
+            subprocess.run(args, cwd=os.path.join(work, "test"), env=env, capture_output=True, text=True, timeout=limit, preexec_fn=limit_memory)
         except subprocess.TimeoutExpired:
             result["status"] = "killed"
             result["killed_by"] = f"{mod} (timeout: the mutant hangs or loops)"
@@ -173,6 +182,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--out", default="mutation.json")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--resume", help="a result file of an interrupted run with the same --count and --seed: keep its results and run the rest")
     ap.add_argument("--retest", help="a result file from an earlier run: run the mutants that survived it again")
     a = ap.parse_args()
     if a.retest:
@@ -224,10 +234,13 @@ def main():
     print(f"control run of the unmodified design: {'pass' if ok else 'FAIL'} ({n} tests)", flush=True)
     if not ok:
         sys.exit("the unmodified design does not pass the first stage; fix that before mutating")
-    results = []
+    results = json.load(open(a.resume)) if a.resume else []
+    done = len(results)
+    if done:
+        print(f"resuming: {done} mutants already have a result", flush=True)
     with ThreadPoolExecutor(a.jobs) as ex:
-        futs = [ex.submit(run_mutant, i, m) for i, m in enumerate(chosen)]
-        for n, fu in enumerate(futs, 1):
+        futs = [ex.submit(run_mutant, i, m) for i, m in enumerate(chosen) if i >= done]
+        for n, fu in enumerate(futs, done + 1):
             r = fu.result()
             results.append(r)
             print(f"[{n}/{len(chosen)}] {r['status']:9} {r['file']}:{r['line']}  {r['text'][:90]}  {r['killed_by'] or ''}", flush=True)

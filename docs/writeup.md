@@ -219,13 +219,15 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
 - Independent decoders: the pin waveforms of forty-one protocols and devices are decoded by sigrok's
   protocol decoders, which other people wrote, and compared with what was sent (`docs/decoders.md`,
   `test/sigrok_util.py`). That catches a misreading of a standard that a model written by us would share.
-- Blind test (`blind/RESULTS.md`): 26 protocols drawn at random in two draws, 26 separate agents, each writes firmware (or host-side
-  sequences on an existing program) and a sigrok check from the instruction set alone; all 26 decode exactly as sent, and the runs
+- Blind test (`blind/RESULTS.md`): 38 protocols drawn at random in three draws, 38 separate agents, each writes firmware (or host-side
+  sequences on an existing program) and a sigrok check from the instruction set alone; all 38 decode exactly as sent, and the runs
   replay on the RTL with every output pin equal to the model's at every clock (`test/test_blind_replay.py`). Limits and decoder bugs
   they found are listed in the results file.
 - Mutation testing: `tools/mutate.py` breaks the RTL one token at a time and counts what the suite notices (`docs/mutation.md`).
   Of 40 random mutants 33 were caught at first; the seven survivors exposed four gaps in the tests (flags after reset, clearing
   the error flag, host reset of the serial unit, rewriting TCFG while the clock runs), now covered, and three equivalent or dead changes.
+  A second campaign (30 mutants, another seed) caught 26 and exposed two more gaps (a host command clearing every thread's late flag;
+  the serial transmitter's pin enable lost after a timed pin write), now covered; the other two survivors are equivalent.
 - Negative tests: a program that is too slow must set the late flag; bad CRC,
   bad PID, bad parity and framing errors must be rejected.
 - Cycle model: `tools/pwsim.py` is a second, independently written description of the

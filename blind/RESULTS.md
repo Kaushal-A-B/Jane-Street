@@ -160,3 +160,71 @@ start phase agree. The bench's recorder also logged pin changes from devices add
 - **ook:** NRZ cannot carry five equal bits in a row and differential Manchester reads two double-width pulses as an error, so the host stuffs bits.
 - **rtc8564:** it ignores ACK and the slave address, keeps stale fields across partial accesses and swaps the read/write annotation classes.
 - **ade77xx:** it only knows the ADE7758 map.
+
+# Third batch
+
+Twelve more, drawn from the 17 left (`README.md`; the seed was committed before the draw). Same brief, one fresh agent each, and I re-ran
+every check myself. Eight needed new firmware, four reuse a stock program unchanged. Eleven are timing-certified by `pwasm --check`.
+
+| Drawn | Result | Firmware | Timing proven by `pwasm --check` | Real limits found |
+|---|---|---|---|---|
+| sda2506 | works | new, 118 words | yes, ticks 44 and up (rejected at 40) | read, write and erase against an EEPROM model; the real part's pinout and timing were not available, so the wire format is the decoder's |
+| adns5020 | works | new, 84 words | yes, ticks 34 and up (rejected at 33; the check runs at 40, SCLK 750 kHz) | SCLK 750 kHz; one register per mailbox word, no burst mode; the sensor is a model |
+| em4305 | works | new, 49 words | yes, ticks 28 and up | reader-to-tag writes only (all the decoder reads); the decoder's gap and burst windows have to be matched |
+| x2444m | works with limits | `spi_host` unchanged, 130 words | yes, ticks 58 and 80 (57 rejected) | bytes of one transaction are about 1000 clocks apart because the host feeds the mailbox; the NOVRAM is a model |
+| sdcard_sd | works with limits | new, **160 of 160 words** | yes, tick 78 and up (the probe is not) | 1-bit bus, at most about 385 kHz; a command-only probe reached 20 MHz and failed at 25; 512-byte blocks do not fit; sigrok reads only CMD, so data blocks and CRC-16 are checked by the card model |
+| tca6408a | works | `i2c_master` unchanged, 136 words | yes, tick 125 | one mailbox word per bus event |
+| rfm12 | works | `spi_host` unchanged, 130 words | yes, ticks 58 and 80 | SCK about 375 kHz; the radio is a model; two mailbox-overwrite hazards flagged as informational |
+| am230x | works | new, 81 words | yes, ticks 52 and up | none; the host MCU is modelled in the check, the chip is the sensor |
+| avr_pdi | works with limits | new, 110 words | yes, ticks 39 and up | 750 kHz PDI clock; the decoder crashes on a BREAK and cannot decode one other BREAK case; the clock stops between frames |
+| tlc5620 | works | new, 70 words | yes, ticks 26 and up | none |
+| ook_vis | works with limits | `stream_tx` unchanged, 46 words | **no**, same reason as `ook` | baseband only; the decoder sits on `ook`, which cannot carry five equal bits in NRZ |
+| rc_encode | works | new, 57 words | yes (ticks 96 and 21000 used) | baseband only, no 433 MHz or IR carrier |
+
+Decoders that needed a private patched copy to decode at all: `avr_pdi` (BREAK crash) and `rfm12` (two bugs, below). The rest decode unpatched.
+
+## Replayed on the RTL
+
+All 19 runs of the twelve were replayed on the RTL (cocotb) with the pin recorder, and compared with the model clock by clock. All agree.
+Long jobs ran in memory-capped systemd units, with no waveform dump.
+
+| Run | Clocks compared | Output changes |
+|---|---|---|
+| adns5020, run 1 | 235,700 | 1,043 |
+| am230x, run 1 | 2,880,000 | 518 |
+| avr_pdi, run 1 | 856,860 | 4,019 |
+| em4305, run 1 | 1,494,600 | 39,661 |
+| em4305, run 2 | 565,000 | 15,054 |
+| em4305, run 3 | 224,400 | 5,742 |
+| em4305, run 4 | 215,600 | 5,770 |
+| ook_vis, run 1 | 295,900 | 394 |
+| ook_vis, run 2 | 173,900 | 146 |
+| ook_vis, run 3 | 48,844 | 394 |
+| rc_encode, run 1 | 296,780 | 1,001 |
+| rc_encode, run 2 | 77,676 | 151 |
+| rfm12, run 1 | 3,687,500 | 8,284 |
+| sda2506, run 1 | 1,724,300 | 639 |
+| sda2506, run 2 | 278,700 | 95 |
+| sdcard_sd, run 1 | 872,700 | 8,345 |
+| tca6408a, run 1 | 912,300 | 2,499 |
+| tlc5620, run 1 | 111,700 | 352 |
+| x2444m, run 1 | 1,187,140 | 2,966 |
+
+The speed probe for `sdcard_sd` (`fast/`) is not replayed and not certified: it is a probe, not the claimed result.
+
+## What sigrok's decoders got wrong in this batch
+
+- **avr_pdi:** it crashes on a BREAK; a second BREAK case (an aborted instruction) prints `LDS BREAK` and cannot be decoded further. The check
+  patches the crash in a private copy.
+- **rfm12:** `cmd[2]` raises an IndexError on a short command and `pattern` is used undefined. Patched in a private copy; the rest is unmodified.
+- **sdcard_sd:** after a command with no response (CMD0) it eats the next rising edge, so a command that follows at once loses its start bit;
+  CMD16 is missing; CMD7 is parsed as an R6 response; it never reads DAT0 to DAT3, so it decodes no data block and no CRC-16, and it does not
+  check CRC-7.
+- **adns5020:** it reports the Delta_X and Delta_Y registers as unsigned.
+- **tca6408a:** it prints a warning for any address other than 0x20 and 0x21, including a NACKed write, and ignores ACK and NACK.
+- **x2444m:** it does not look at the write-enable state, so a WRITE issued while the latch is clear (and ignored by the device) is still annotated as a WRITE.
+- **sda2506:** its wait for read data is `int(2.5 * (1e6 / samplerate))` samples, labelled 25 us but not in seconds: it shrinks as the sample rate rises and is 0 at 60 MHz, so the check sets the rate to make the wait one bit.
+- **em4305, t55xx:** the gap and burst windows disagree with the datasheet's timing, so the firmware has to match the decoder's.
+- **am230x:** the default `device` value is not in the list of valid values (sigrok-cli accepts it anyway).
+- **ook_vis (on ook):** `ook` delivers one extra bit per packet, the idle level that closes it, and `ook_vis` counts it, so an incomplete trailing nibble is dropped; NRZ cannot carry five equal bits.
+- **rc_encode:** it takes the first edge as the start of the first bit, so the line must idle low and the capture must begin before a rising edge; the stock `stream_tx` idles high.

@@ -1,0 +1,143 @@
+; SDA 2506-5 style serial EEPROM controller (the chip is the master), the three-wire interface sigrok's `sda2506` decoder reads.
+;   CLK = P1 (uo[1]), CE = P2 (uo[2]), DATA = P8 (uio[0], bidirectional: the chip drives it for commands, the EEPROM answers on it)
+; Wire protocol as the decoder defines it. CE high = command mode (idle level), CE low = data mode.
+;   Command bits go out with CE high, one CLK pulse each, the decoder samples DATA at the rising edge, LSB first.
+;     read   : addr[6:0] (LSB first), CB = 0
+;     write  : data[7:0] (LSB first), addr[6:0] (LSB first), CB = 1, then DATA = 0 when CE falls
+;     erase  : addr[6:0] (LSB first), CB = 1, then DATA = 1 when CE falls
+;   CE falls with CLK low. Write and erase keep CE low for the programming time (PROG ticks), then CE rises.
+;   Read: CE falls, the chip lets go of DATA, and clocks 8 pulses; the EEPROM puts the next bit (LSB first) on DATA after every falling
+;   edge of CLK; the chip samples DATA a full tick after the falling edge; CE rises after the 8th bit.
+; Mailbox word 1 (every command): bits 9:8 = op (0 read, 1 write, 2 erase), bits 6:0 = address.
+; Mailbox word 2 (write only): bits 7:0 = data byte.
+; Reply (one word per command): the byte read, or 0 once a write or erase is finished.
+; A command bit takes 3 ticks (data set, CLK high, CLK low); a read bit takes 3 ticks (CLK high, CLK low, one tick for the EEPROM to put
+; the bit on DATA before it is sampled). Defs: STEP_LO, STEP_HI (tick), PROG (ticks of CE low for write/erase).
+; Registers: r1 op, r2 address, r3 data / read byte, r4 counter, r5 command bits, r6 DATA level at CE fall (1 = erase)
+
+        .equ CLK, 2
+        .equ CE, 4
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, TCFG           ; clock stopped while waiting for the host
+        csrw r0, POE            ; DATA released
+        ldi  r0, CE
+        csrw r0, POUT           ; idle: CE high, CLK low
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        mov  r2, r1
+        andi r2, 127
+        shri r1, 8
+        andi r1, 3
+        tz   r1
+        bt   rdcmd
+        teqi r1, 1
+        bt   wrcmd
+        mov  r5, r2             ; erase: addr, CB = 1, DATA = 1 at CE fall
+        ori  r5, 0x80
+        ldi  r4, 8
+        ldi  r6, 1
+        jmp  go
+rdcmd:
+        mov  r5, r2             ; read: addr, CB = 0
+        ldi  r4, 8
+        ldi  r6, 0
+        jmp  go
+wrcmd:
+        csrr r0, MBXS           ; the data byte is the next mailbox word
+        tbit r0, 0
+        bf   wrcmd
+        csrr r3, MBXI
+        andi r3, 255
+        mov  r5, r2
+        shli r5, 8
+        or   r5, r3             ; data in 7:0, addr in 14:8
+        li   r0, 0x8000         ; CB = 1
+        or   r5, r0
+        ldi  r4, 16
+        ldi  r6, 0
+go:
+        li   r0, 0x100
+        csrw r0, POE            ; the chip drives DATA
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+bit:                            ; three ticks per command bit
+        mov  r0, r5
+        andi r0, 1
+        shli r0, 8
+        ori  r0, CE
+        csrw r0, TOUT           ; DATA = the bit, CLK low
+        sync
+        ori  r0, CLK
+        csrw r0, TOUT           ; CLK rises: the EEPROM takes the bit
+        sync
+        xori r0, CLK
+        csrw r0, TOUT           ; CLK falls
+        sync
+        shri r5, 1
+        djnz r4, bit
+        mov  r0, r6             ; DATA = write/erase level, a tick before CE falls
+        shli r0, 8
+        ori  r0, CE
+        csrw r0, TOUT
+        sync
+        xori r0, CE
+        csrw r0, TOUT           ; CE falls
+        sync
+        tz   r1
+        bt   rdata
+        li   r4, PROG           ; write or erase: CE stays low for the programming time
+prog:
+        sync
+        djnz r4, prog
+        ldi  r0, CE
+        csrw r0, TOUT           ; CE rises, DATA low
+        sync
+        ldi  r0, 0
+        csrw r0, TOE            ; let go of DATA
+        sync
+        csrw r0, TCFG           ; clock stopped: the wait for the host reading the last reply has no deadline
+reply0:
+        csrr r1, MBXS
+        tbit r1, 1
+        bt   reply0
+        csrw r0, MBXO           ; finished
+        jmp  main
+rdata:
+        ldi  r0, 0
+        csrw r0, TOE            ; the EEPROM drives DATA now
+        sync
+        ldi  r4, 8
+        ldi  r3, 0
+rbit:
+        ldi  r0, CLK
+        csrw r0, TOUT
+        sync                    ; CLK rises
+        ldi  r0, 0
+        csrw r0, TOUT
+        sync                    ; CLK falls: the EEPROM answers
+        sync                    ; a tick later DATA is valid
+        csrr r0, SMP
+        shri r0, 8
+        andi r0, 1
+        shli r0, 7
+        shri r3, 1
+        or   r3, r0             ; LSB first: the first bit ends up in bit 0 after eight shifts
+        djnz r4, rbit
+        ldi  r0, CE
+        csrw r0, TOUT           ; CE rises
+        sync
+        ldi  r0, 0
+        csrw r0, TCFG
+rwait:
+        csrr r1, MBXS
+        tbit r1, 1
+        bt   rwait
+        csrw r3, MBXO
+        jmp  main

@@ -1,0 +1,103 @@
+; AM230x / DHT22 / DHT11 sensor emulator (the chip is the sensor, the host MCU is the master).
+; Single wire on P8 (uio[0]), open drain: POUT stays 0, the output enable pulls the line low, the external pull-up
+; (the bench) lifts it. One tick is 2 us (120 clocks at 60 MHz), so every time below is a whole number of ticks:
+;   host start: line low >= 1 ms, then released (waited for with wpin, the tick clock is off)
+;   sensor    : 30 us after the release: low 80 us, high 80 us            (response)
+;               40 times: low 50 us, then high 26 us (0) or 70 us (1)     (data, MSB first)
+;               low 50 us, then release                                   (end of transmission)
+; Data memory words, written by the host with RAMW (no firmware polling):
+;   ram[0] = humidity word    AM230x: 0.1 % units, 16 bit.  DHT11: integer % in the high byte, 0 in the low byte
+;   ram[1] = temperature word AM230x: bit 15 sign, 15 bit magnitude in 0.1 C.  DHT11: integer C in the high byte
+;   ram[2] = checksum error mask (XORed into the checksum byte; 0 = a good sensor, nonzero = a faulty one)
+; The five bytes (RH hi, RH lo, T hi, T lo, checksum = sum of the four mod 256 xor mask) are built in ram[16..20]
+; between the end of the host start pulse and the response, then clocked out from there.
+; Defs: STEP_LO, STEP_HI = 2 us as a bit-clock step
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r1, 0
+        csrw r1, POUT
+        csrw r1, POE
+        li   r2, 0x100          ; output enable of P8
+idle:
+        csrw r1, TCFG           ; tick clock off while idle
+        wpin 8, 0               ; the host pulls the line low
+        wpin 8, 1               ; and lets go: its start pulse is over
+        csrw r1, DADDR
+        csrr r3, DATA           ; humidity word
+        csrr r4, DATA           ; temperature word
+        csrr r5, DATA           ; checksum error mask
+        ldi  r0, 16
+        csrw r0, DADDR
+        mov  r6, r3
+        shri r6, 8
+        csrw r6, DATA           ; byte 0: RH high
+        mov  r7, r3
+        andi r7, 255
+        csrw r7, DATA           ; byte 1: RH low
+        add  r6, r7
+        mov  r0, r4
+        shri r0, 8
+        csrw r0, DATA           ; byte 2: T high
+        add  r6, r0
+        mov  r0, r4
+        andi r0, 255
+        csrw r0, DATA           ; byte 3: T low
+        add  r6, r0
+        xor  r6, r5
+        andi r6, 255
+        csrw r6, DATA           ; byte 4: checksum
+        ldi  r0, 16
+        csrw r0, DADDR
+        ldi  r0, T_RUN
+        csrw r0, TCFG           ; start the tick clock
+        ldi  r5, 14
+w30:
+        sync
+        djnz r5, w30            ; about 30 us between the release and the response
+        csrw r2, TOE
+        sync                    ; response low begins
+        ldi  r5, 39
+rl:
+        sync
+        djnz r5, rl
+        csrw r1, TOE
+        sync                    ; released: 40 ticks (80 us) low
+        ldi  r5, 39
+rh:
+        sync
+        djnz r5, rh             ; 80 us high (the last tick of it is the first one of bit 7 of byte 0)
+        ldi  r7, 5              ; bytes
+byte:
+        csrr r3, DATA
+        ldi  r4, 8
+bit:
+        csrw r2, TOE
+        sync                    ; low begins
+        ldi  r6, 12            ; 0: 12 more ticks, 26 us high in all
+        tbit r3, 7
+        bf   b0
+        ldi  r6, 34             ; 1: 35 ticks, 70 us high in all
+b0:
+        shli r3, 1
+        ldi  r5, 24
+lowl:
+        sync
+        djnz r5, lowl
+        csrw r1, TOE
+        sync                    ; released: 25 ticks (50 us) low
+highl:
+        sync
+        djnz r6, highl
+        djnz r4, bit
+        djnz r7, byte
+        csrw r2, TOE
+        sync                    ; end of transmission: low 50 us
+        ldi  r5, 24
+el:
+        sync
+        djnz r5, el
+        csrw r1, TOE
+        sync                    ; released
+        jmp  idle

@@ -1,0 +1,90 @@
+; TI TLC5620 quad 8-bit DAC controller (the chip is the host of the three-wire interface), as sigrok's `tlc5620` decoder reads it.
+;   CLK = P0 (uo[0], idle low), DATA = P1 (uo[1]), LOAD = P2 (uo[2], idle high), LDAC = P3 (uo[3], idle high)
+; A DAC write is 11 bits, MSB first: A1 A0 RNG D7..D0 (A1 A0 pick DACA..DACD, RNG = 1 gives gain x2). DATA changes with CLK rising and
+; is taken on CLK falling; then LOAD goes low for one tick (the DAC register is loaded) and high again. LDAC low updates the outputs.
+; Mailbox command word, one per operation:
+;   bit 15 set  : pulse LDAC low for one tick (update all outputs)
+;   bit 14 set  : set the LDAC level, bit 0 = level (0 holds LDAC low: every LOAD updates the output at once)
+;   otherwise   : DAC write, bits 10:0 = the 11 bits above; bits 15:11 must be 0
+; The chip answers each command with one mailbox word (the command echoed) when the pins are finished
+; (the host must read it before the next command can finish: the firmware waits for the reply slot to be free).
+; One tick is a half CLK period (CLK high one tick, low one tick); the tick is a whole number of clocks, at least 24.
+; Defs: STEP_LO, STEP_HI
+; Registers: r1 command / shifting data, r2 command copy, r3 LOAD-low word, r4 next TOUT word, r5 bit counter, r6 LOAD/LDAC levels, r7 the same with CLK high
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, TCFG           ; clock stopped while waiting for the host
+        ldi  r6, 0x0C           ; LOAD and LDAC high
+        ldi  r7, 0x0D
+        csrw r6, POUT
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        mov  r2, r1
+        tbit r1, 15
+        bt   ldacp
+        tbit r1, 14
+        bt   ldacs
+        mov  r4, r1             ; first bit: DATA = bit 10 (P1 = value 2), CLK high
+        shri r4, 9
+        andi r4, 2
+        or   r4, r7
+        ldi  r5, 11
+        ldi  r3, 0xFB           ; the word that pulls LOAD low, ready before the loop
+        and  r3, r6
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+wbit:
+        csrw r4, TOUT           ; CLK rises, the data bit appears
+        sync
+        xori r4, 1
+        csrw r4, TOUT           ; CLK falls: the bit is taken
+        shli r1, 1
+        mov  r4, r1
+        sync
+        shri r4, 9              ; next bit, ready for the next rising CLK
+        andi r4, 2
+        or   r4, r7
+        djnz r5, wbit
+        csrw r3, TOUT           ; LOAD low
+        sync
+        csrw r6, TOUT           ; LOAD high
+        sync
+        jmp  fin
+ldacp:
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r4, 0xF7
+        and  r4, r6
+        csrw r4, TOUT           ; LDAC low
+        sync
+        csrw r6, TOUT           ; LDAC high
+        sync
+        jmp  fin
+ldacs:
+        ldi  r6, 0x0C
+        tbit r1, 0
+        bt   lset
+        ldi  r6, 0x04           ; LDAC held low
+lset:
+        mov  r7, r6
+        ori  r7, 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        csrw r6, TOUT
+        sync
+fin:
+        ldi  r0, 0
+        csrw r0, TCFG
+fw:
+        csrr r0, MBXS           ; the host must have read the previous reply
+        tbit r0, 1
+        bt   fw
+        csrw r2, MBXO
+        jmp  main

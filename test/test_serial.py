@@ -510,3 +510,40 @@ async def test_serial_flags_after_reset_clear_and_host_reset(dut):
     await pw.frame(0x0C, 1, syms["readsus"])
     await pw.run(0b0010)
     assert await pw.mbx_recv(1) == 0, "SUS is not clear after a host reset"
+
+
+@cocotb.test(**skip_gl)
+async def test_transmitter_output_enable_survives_a_timed_pin_write(dut):
+    """Found by mutation testing (tools/mutate.py): the transmitter switches its pin's output enable on in both POE and TOE.
+    A program that writes TOUT after the transmitter has run copies TOE into POE at the next tick, so a TOE that missed the
+    bit released the pin. No test wrote TOUT after sending."""
+    pw = await start(dut)
+    period = 60
+    prog = """
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, {txcfg}
+        csrw r0, TXCFG
+        ldi  r2, 0x55
+        csrw r2, TXD
+        ldi  r0, 8
+        csrw r0, TXN
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+wait:
+        csrr r1, SUS
+        tbit r1, 0
+        bt   wait
+        ldi  r3, 0
+        csrw r3, TOUT           ; another timed pin write: POE takes its value from TOE at this tick
+        sync
+        sync
+        halt
+""".format(txcfg=(8 << 4) | (1 << 14))      # plain levels, P8, enable the output while sending
+    await pw.load_asm(0, prog, step_defs(period))
+    await pw.run(0b0001)
+    await pw.wait_halt(0b0001, limit=2000)
+    await settle(pw, period * 4)
+    assert int(dut.uio_oe.value) & 1, "the transmitter's pin was released by a later TOUT write"

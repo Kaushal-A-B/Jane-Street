@@ -34,10 +34,23 @@ The four test gaps are the real result: before this, a wrong reset value or a wr
 have failed any test. After the new tests those four mutants are caught: **37 of 40 (92%), and the other three are
 equivalent or dead logic**.
 
-## Second campaign
+## Second campaign: 30 mutants, seed 2
 
-A second campaign with another seed (`--seed 2`, 40 mutants) is still running at the time of writing; its numbers
-are added here when it finishes. Until then the figure above is the only one.
+26 were caught (86%). Four survived. Reading them:
+
+| Survivor | What it was | What was done |
+|---|---|---|
+| `pw_core.v` host command clears the late flag | `h_late = cmd_pulse \| (cmd == H_CLRLATE) & ...`: every host command cleared every thread's late flag. The old late-flag test hid it, because its thread kept running and set the flag again at once | new test: a thread that goes late once and stops its own bit clock keeps the flag through a STAT read, another host command and CLRLATE for other threads, and loses it only to its own CLRLATE |
+| `pw_core.v` transmitter sets TOE's bit to 0 | the transmitter switches its pin's output enable on in `POE` and `TOE`; a later `TOUT` write copies `TOE` into `POE` at the next tick, which released the pin. No test wrote `TOUT` after sending | new test: the pin stays driven after a `TOUT` write that follows a transmission |
+| `pw_core.v` reset value of the transmit level | equivalent: the level is read only while the transmitter is active, and it is written in the same cycle it becomes active | none |
+| `pw_core.v` reset value of the host RAM read strobe | judged equivalent by reading: a one-clock level on a strobe that nothing is waiting for in the cycle after reset (not proven) | none |
+
+After the two new tests those two are caught: **28 of 30 (93%)**, and the other two are equivalent. One of the 26 was caught only because the mutant did not finish: it turned `i = i + 1` in a loop into `i = i - 1`, the simulation never
+ended, and its memory grew until the 3 GB cap the tool now gives each mutant stopped it. A runaway mutant of this kind, not proven to be
+this one, is the likely cause of three out-of-memory kills of the machine we build on during the first runs of this tool, before it had
+the cap (it now also writes no waveform file). It is counted as caught: a design whose tests never finish is a broken design.
+
+Across both campaigns: 70 mutants, 59 caught at first, six real test gaps found and closed, and the rest equivalent or dead logic.
 
 ## What this does not show
 

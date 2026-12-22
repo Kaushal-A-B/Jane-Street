@@ -399,6 +399,37 @@ loop:
     assert (await pw.stat()) & 0x80 == 0
 
 
+@cocotb.test()
+async def test_late_flag_is_cleared_only_by_its_own_clrlate(dut):
+    """Found by mutation testing (tools/mutate.py): a mutant that cleared every thread's late flag on any host command
+    survived. The thread here goes late once and then stops its own bit clock, so nothing sets the flag again."""
+    pw = await reset_and_start(dut)
+    src = """
+        li   r1, STEP_LO
+        csrw r1, STEPL
+        ldi  r1, STEP_HI
+        csrw r1, STEPH
+        ldi  r6, T_RUN
+        csrw r6, TCFG
+        sync
+""" + "        addi r0, 1\n" * 18 + """
+        ldi  r6, 0
+        csrw r6, TCFG           ; the bit clock stops, so the flag stays where it is
+        halt
+    """
+    await pw.load_asm(3, src, step_defs(16))
+    await pw.run(0b1000)
+    await pw.wait_halt(0b1000)
+    assert (await pw.stat()) & 0x80, "thread 3 should have gone late"
+    assert (await pw.stat()) & 0x80, "reading STAT cleared the late flag"
+    await pw.frame(CLRLATE, 0, 0b0111)
+    assert (await pw.stat()) & 0x80, "CLRLATE for other threads cleared thread 3's late flag"
+    await pw.frame(0x0A, 3, 0)                 # another host command (RDPC)
+    assert (await pw.stat()) & 0x80, "another host command cleared the late flag"
+    await pw.frame(CLRLATE, 0, 0b1000)
+    assert (await pw.stat()) & 0x80 == 0, "CLRLATE did not clear it"
+
+
 # -------------------------------------------------------------------- I2C
 class I2CSlave:
     """Behavioural I2C device: write sets a register pointer then data,

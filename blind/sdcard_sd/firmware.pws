@@ -1,0 +1,186 @@
+; SD card host on the native SD bus: CLK, CMD and DAT0 (a 1-bit bus), one thread. The chip is the host; a card answers.
+; CLK = output P1 (idle low), CMD = bidirectional P8, DAT0 = bidirectional P9. DAT1..DAT3 are not driven.
+; One tick is half a CLK period: the data pins change when CLK falls and the card (or host) reads them when CLK rises;
+; the response is sampled at the rising edge. Frames are built here: start bit, transmission bit, index, argument, CRC-7
+; (the CRC unit, x^7+x^3+1), end bit. A data block gets a start bit, the data, CRC-16 (x^16+x^12+x^5+1, CRC unit), end bit.
+;
+; Bit order: words are in WIRE order, the first bit on the wire is bit 0 (the same convention as stream_tx).
+; Mailbox command word: bits 15:8 command, bits 7:0 argument. Every command gets one reply word.
+;   1 CMD   arg = index in wire order (bit 0 = index bit 5, the first one sent) | response type << 6 (0 none, 1 48 bit, 2 136 bit).
+;           Two more words follow: argument bits 31..16 and 15..0, each in wire order.
+;           The response goes to data memory from word 0xF0, first bit received in bit 15 of word 0xF0, 16 bits per word, the
+;           last (partial) word right aligned. Reply: clocks counted until the start bit (1..64), 0 = no start bit seen.
+;   2 WAIT  no frame: up to 64 clocks with CMD released (power-up clocks, busy). Reply 0.
+;   3 BLOCK arg = number of 16-bit words (1..235) from data memory word 0, in wire order, sent on DAT0 with start bit,
+;           CRC-16 and end bit. The chip does not read the card's CRC status token. Reply 0.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r7, 0x0100
+        csrw r7, POUT           ; CMD high, CLK low
+        csrw r7, POE            ; CMD driven
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        mov  r2, r1
+        shri r2, 8
+        andi r1, 255
+        teqi r2, 1
+        bt   scmd
+        teqi r2, 2
+        bt   wait
+        teqi r2, 3
+        bt   wblk
+        ldi  r6, 0
+reply:
+        csrw r6, MBXO
+        jmp  main
+getw:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   getw
+        csrr r0, MBXI
+        ret
+crci:                           ; CRC state 0, one bit per CRCIN write, data pointer 0
+        ldi  r0, 0
+        csrw r0, CRCPH
+        csrw r0, CRCSL
+        csrw r0, CRCSH
+        csrw r0, DADDR
+        ldi  r0, 1
+        csrw r0, CRCN
+        ret
+sbits:                          ; send the low r3 bits of r2, bit 0 first, on CMD and DAT0 (the pin enables pick the driven one)
+        mov  r0, r2
+        shli r0, 8
+        and  r0, r7             ; 0x100 or 0
+        mov  r4, r0
+        add  r0, r0
+        or   r0, r4             ; the bit on P8 and P9
+        csrw r2, CRCIN
+        csrw r0, TOUT
+        sync                    ; CLK low, new bit
+        ori  r0, 2
+        csrw r0, TOUT
+        sync                    ; CLK high: the receiver takes the bit
+        shri r2, 1
+        djnz r3, sbits
+        ret
+cyc:                            ; one clock cycle with the pins at r0, returns the CMD level sampled at the rising edge in r4
+        csrw r0, TOUT
+        sync
+        ori  r0, 2
+        csrw r0, TOUT
+        sync
+        xori r0, 2
+        csrr r4, SMP
+        shri r4, 8
+        andi r4, 1
+        ret
+
+scmd:                           ; r1 = index | response << 6
+        call getw
+        mov  r5, r0
+        call getw
+        mov  r6, r0
+        ldi  r0, 0x48
+        csrw r0, CRCPL          ; CRC-7 0x09, reflected
+        call crci
+        mov  r2, r1
+        andi r2, 0x3F
+        shli r2, 2
+        ori  r2, 2              ; start bit 0, transmission bit 1 (host), index
+        ldi  r3, 8
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        call sbits
+        mov  r2, r5
+        ldi  r3, 16
+        call sbits
+        mov  r2, r6
+        ldi  r3, 16
+        call sbits
+        shri r1, 6              ; response type
+        ldi  r5, 7
+tail:   csrr r2, CRCSL          ; the CRC, bit 0 first
+        mov  r3, r5
+        call sbits
+        ldi  r2, 1              ; end bit
+        ldi  r3, 1
+        call sbits
+        ldi  r0, 0
+        csrw r0, POE            ; every pin released: the card answers
+        ldi  r6, 0
+        tz   r1
+        bt   fin
+resp:   ldi  r0, 0xF0
+        csrw r0, DADDR
+        ldi  r3, 47             ; bits after the start bit
+        teqi r1, 1
+        bt   short
+        ldi  r3, 135
+short:  mov  r0, r7
+        ldi  r6, 64
+wst:    call cyc
+        tz   r4
+        bt   got
+        djnz r6, wst
+        jmp  fin
+got:    ldi  r0, 65             ; the reply: clocks counted until the start bit
+        sub  r0, r6
+        mov  r6, r0
+        mov  r0, r7
+        ldi  r2, 0              ; the start bit
+        ldi  r5, 1
+rcv:    call cyc
+        shli r2, 1
+        or   r2, r4
+        addi r5, 1
+        teqi r5, 16
+        bf   ns
+        csrw r2, DATA
+        ldi  r5, 0
+        ldi  r2, 0
+ns:     djnz r3, rcv
+        tz   r5
+        bt   fin
+        csrw r2, DATA
+fin:                            ; CLK back low, stop the bit clock, CMD driven again, reply r6
+        mov  r0, r7
+        csrw r0, TOUT
+        sync
+        ldi  r0, 0
+        csrw r0, TCFG
+        csrw r7, POE
+        jmp  reply
+
+wait:   ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r0, 0
+        csrw r0, POE
+        ldi  r1, 1
+        jmp  resp
+
+wblk:                           ; r1 = words
+        li   r0, 0x8408
+        csrw r0, CRCPL          ; CRC-16 0x1021, reflected
+        call crci
+        mov  r0, r7
+        add  r0, r0
+        csrw r0, POE            ; DAT0 driven, CMD pulled up
+        ldi  r2, 0              ; start bit
+        ldi  r3, 1
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        call sbits
+wl:     csrr r2, DATA
+        ldi  r3, 16
+        call sbits
+        djnz r1, wl
+        ldi  r5, 16
+        jmp  tail

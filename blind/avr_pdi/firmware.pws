@@ -1,0 +1,132 @@
+; AVR XMEGA PDI programmer (the PDI_CLK = RESET pin and the half duplex PDI_DATA pin), one byte frame per mailbox command.
+; CLK = output P1 (idle low, a rising edge samples the data), DATA = bidirectional P8 (pull-up outside; released while the device answers).
+; One tick is half a clock period; the host picks the tick with STEP_LO/STEP_HI. DATA changes on the falling edge, as the device does.
+; A PDI frame is: start bit (0), 8 data bits LSB first, even parity, two stop bits (1), 12 clocks.
+;
+; Mailbox command word: bits 15:8 command, bits 7:0 argument. Every command answers with one word on MBXO.
+;   1 BYTE   a second word follows, its low 8 bits are the data byte. The frame (with the parity bit) is built here. Reply 0.
+;   2 RECV   release DATA and clock until the device sends a start bit, at most (argument) clocks, then take the 11 further
+;            bits. Reply: bits 7:0 data, bit 8 parity bit, bits 10:9 stop bits as seen (3 = good); 0x8000 = no start bit seen.
+;   3 BREAK  (argument) clocks with DATA low, then DATA high again (PDI: 12 or more clocks). Reply 0.
+;   4 IDLE   (argument) clocks with DATA driven high (also the enable sequence). Reply 0.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT
+        csrw r0, POE
+        li   r7, 0x100          ; DATA output enable
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+        mov  r2, r1
+        shri r2, 8              ; command
+        andi r1, 255            ; argument
+        teqi r2, 2
+        bt   recv
+        teqi r2, 1
+        bt   byte
+        ldi  r3, 0              ; BREAK: DATA low
+        ldi  r6, 0
+        teqi r2, 3
+        bt   go
+        li   r3, 0xFFFF         ; IDLE: DATA high, filled in from the top
+        ldi  r6, 0
+        ldh  r6, 0x80
+go:
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+sbit:
+        mov  r4, r3
+        andi r4, 1
+        shli r4, 8
+        csrw r7, TOE            ; drive DATA
+        csrw r4, TOUT           ; DATA changes with the clock low
+        sync
+        ori  r4, 2
+        csrw r4, TOUT           ; clock high: the device samples here
+        sync
+        shri r3, 1
+        or   r3, r6
+        djnz r1, sbit
+        ldi  r4, 0
+        ldh  r4, 1              ; DATA high, clock low
+        csrw r4, TOUT
+        sync
+        ldi  r3, 0
+done:
+        ldi  r0, 0
+        csrw r0, TCFG
+        csrw r3, MBXO
+        jmp  main
+byte:
+w2:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w2
+        csrr r3, MBXI
+        andi r3, 255
+        mov  r5, r3             ; even parity bit: xor of the eight bits
+        mov  r6, r3
+        shri r6, 4
+        xor  r5, r6
+        mov  r6, r5
+        shri r6, 2
+        xor  r5, r6
+        mov  r6, r5
+        shri r6, 1
+        xor  r5, r6
+        andi r5, 1
+        shli r5, 9
+        shli r3, 1              ; the start bit is the 0 in bit 0
+        or   r3, r5
+        ldi  r6, 12
+        shli r6, 8              ; 0xC00: the two stop bits
+        or   r3, r6
+        ldi  r6, 0
+        ldi  r1, 12
+        jmp  go
+recv:
+        ldi  r4, 0
+        ldi  r2, 2
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        csrw r4, TOE            ; release DATA
+rwait:
+        csrw r4, TOUT           ; clock low
+        sync
+        csrw r2, TOUT           ; clock high
+        sync
+        csrr r5, SMP
+        tbit r5, 8
+        bf   rgot               ; a low level is the start bit
+        djnz r1, rwait
+        ldi  r3, 0
+        ldh  r3, 0x80           ; no answer
+        jmp  rfin
+rgot:
+        ldi  r1, 11
+        ldi  r3, 0
+        ldi  r6, 4
+        shli r6, 8              ; 0x400
+rbit:
+        csrw r4, TOUT           ; clock low (DATA changes now)
+        sync
+        csrw r2, TOUT           ; clock high: sample
+        sync
+        csrr r5, SMP
+        shri r3, 1
+        tbit r5, 8
+        bf   rz
+        or   r3, r6
+rz:
+        djnz r1, rbit
+rfin:
+        csrw r4, TOUT           ; clock low
+        sync
+        jmp  done

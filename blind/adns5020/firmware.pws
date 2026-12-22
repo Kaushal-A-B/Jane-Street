@@ -1,0 +1,102 @@
+; ADNS-5020 optical mouse sensor: serial port master (Avago two-wire port: SCLK, bidirectional SDIO, NCS).
+; SCLK = P1 (idle high), NCS = P3 (active low), SDIO = P8 (bidirectional pin, the program switches its output enable).
+; One tick is half an SCLK period. Data changes on the falling edge, the sensor samples on the rising edge (SPI mode 3, MSB first).
+;
+; Mailbox word in:  bits 15:8 = the address byte exactly as it goes on the wire (bit 7 = 1 write, 0 read), bits 7:0 = data (writes)
+; Mailbox word out: the byte read (reads), 0 (writes). One mailbox word does the whole two-byte transaction by itself, including the
+; waits the datasheet asks for:
+;   TSRAD ticks  between the address byte and the first data bit of a read (SDIO is released by the chip for that time and after)
+;   TSCW  ticks  NCS stays low after the last SCLK rising edge of a write
+;   GAP   ticks  NCS stays high after a transaction (tSWW / tSWR / tSRW and tSRR)
+; Defs: STEP_LO, STEP_HI, TSRAD, TSCW, GAP  (each count 1..255)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, 0x10A          ; idle: SDIO high, SCLK high, NCS high
+        csrw r0, POUT
+        li   r0, 0x100
+        csrw r0, POE            ; SDIO driven
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI           ; r3 = the 16 bits that go out: address byte, then data byte
+        mov  r7, r3
+        shri r7, 15             ; 1 = write
+        ldi  r5, 8              ; a read sends only the address byte
+        tz   r7
+        bt   rdset
+        ldi  r5, 16
+rdset:
+        mov  r0, r3
+        shri r0, 15
+        shli r0, 8              ; first bit in the SDIO position
+        ldi  r4, 0
+        ldi  r6, 2              ; constants for the read loop: r7 = 0 (read), r6 = 2 (SCLK high)
+        li   r1, 0x102
+        csrw r1, POUT           ; NCS low
+        ldi  r1, T_RUN
+        csrw r1, TCFG
+        ldi  r2, 2
+        call wt                 ; NCS to SCLK setup
+        call outn
+        bt   rd                 ; F still holds (r7 == 0) from above: nothing in between sets it
+        ldi  r2, TSCW           ; write: NCS stays low for a while after the last rising edge
+        call wt
+        jmp  done
+rd:
+        csrw r7, POE            ; release SDIO (r7 = 0)
+        ldi  r5, 8
+        ldi  r2, TSRAD
+        call wt
+        call in8
+done:
+        ldi  r0, 0
+        csrw r0, TCFG           ; stop the clock: nothing below is on a tick
+        li   r0, 0x10A          ; NCS high, SCLK high, SDIO high
+        csrw r0, POUT
+        li   r0, 0x100
+        csrw r0, POE
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r2, GAP
+        call wt
+        ldi  r0, 0
+        csrw r0, TCFG
+        csrw r4, MBXO
+        jmp  main
+
+wt:                             ; wait r2 ticks
+        sync
+        djnz r2, wt
+        ret
+
+outn:                           ; shift r3 out on SDIO, MSB first, r5 bits; r0 = the first bit in the SDIO position
+ob:
+        csrw r0, TOUT           ; SCLK falls, bit on SDIO, NCS low
+        ori  r0, 2
+        sync
+        csrw r0, TOUT           ; SCLK rises
+        shli r3, 1
+        mov  r0, r3
+        shri r0, 15
+        shli r0, 8              ; the next bit
+        sync
+        djnz r5, ob
+        ret
+
+in8:                            ; shift 8 bits in from SDIO into r4, MSB first (r7 = 0, r6 = 2, r5 = 8, r4 = 0 on entry)
+ib:
+        csrw r7, TOUT           ; SCLK falls, the sensor puts the next bit out
+        sync
+        csrw r6, TOUT           ; SCLK rises
+        shli r4, 1
+        sync
+        csrr r1, SMP            ; SDIO at that edge
+        shri r1, 8
+        andi r1, 1
+        or   r4, r1
+        djnz r5, ib
+        ret

@@ -1,0 +1,81 @@
+; PT2262 / HX2262 / SC5262 remote-control encoder, one data line on P0 (idles low).
+; One tick is the encoder's oscillator period T (about 350 us for the real part). A frame is 12 trits (A0..A11 / A6..A11 as
+; data), each sent as four pulses (high, low, high, low); a sync gap of one T high and 31 T low ends the frame:
+;   trit 0 : 1 0 0 0 1 0 0 0      (short, long, short, long)
+;   trit 1 : 1 1 1 0 1 1 1 0      (long, short, long, short)
+;   trit f : 1 0 0 0 1 1 1 0      (short, long, long, short; the pin floating)
+; Mailbox, three words per transmission:
+;   word 0: trits 0..5   (trit 0 in bits 1:0, trit 1 in bits 3:2, ...; 0 = '0', 1 = '1', 2 or 3 = 'f')
+;   word 1: trits 6..11  (same layout)
+;   word 2: how many times the frame is repeated (1..255; the real encoder repeats while a key is held)
+; Replies 0 in the mailbox when the last frame has gone out. The frame is built here from the two payload words; the host
+; supplies only the trits.
+; Defs: STEP_LO, STEP_HI = tick as a bit-clock step (2^24 / clocks per tick)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT           ; idle low
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r4, MBXI           ; trits 0..5
+w1:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w1
+        csrr r5, MBXI           ; trits 6..11
+w2:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w2
+        csrr r6, MBXI           ; repeats
+        ldi  r0, T_RUN
+        csrw r0, TCFG           ; start the tick clock
+frame:
+        mov  r1, r4
+        call six
+        mov  r1, r5
+        call six
+        ldi  r0, 1              ; sync: one T high ...
+        csrw r0, TOUT
+        sync
+        ldi  r0, 0              ; ... then 31 T low
+        csrw r0, TOUT
+        ldi  r3, 31
+gap:
+        sync
+        djnz r3, gap
+        djnz r6, frame
+        ldi  r0, 0
+        csrw r0, TCFG           ; stop the tick clock, line stays low
+        ldi  r0, 0
+        csrw r0, MBXO           ; done
+        jmp  main
+
+six:                            ; send the six trits in r1, two bits each, first trit in the low bits
+        ldi  r7, 6
+trit:
+        ldi  r2, 0x11           ; '0'
+        tbit r1, 0
+        bf   not1
+        ldi  r2, 0x77           ; '1'
+not1:
+        tbit r1, 1
+        bf   notf
+        ldi  r2, 0x71           ; 'f'
+notf:
+        ldi  r3, 8              ; eight T per trit
+pulse:
+        mov  r0, r2
+        andi r0, 1
+        csrw r0, TOUT           ; takes effect on the next tick
+        shri r2, 1
+        sync
+        djnz r3, pulse
+        shri r1, 2
+        djnz r7, trit
+        ret
