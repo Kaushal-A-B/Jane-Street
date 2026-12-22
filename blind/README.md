@@ -43,5 +43,5 @@ committed (with the `--blind3` option of `tools/draw_protocols.py`) before the d
 
 sda2506, adns5020, em4305, x2444m, sdcard_sd, tca6408a, rfm12, am230x, avr_pdi, tlc5620, ook_vis, rc_encode
 
-Only twelve of the seventeen were run, to bound the cost; the other five (adf435x, aud, avr_isp, pan1321, pwm) were not tried and are not
-claimed. Nothing was dropped because it looked hard. Same rules as before; results in `RESULTS.md`.
+Only twelve of the seventeen were run in this batch, to bound the cost. The other five (adf435x, aud, avr_isp, pan1321, pwm) were run afterwards as a
+fourth batch, nothing chosen or dropped. Nothing was dropped because it looked hard. Same rules as before; results in `RESULTS.md`.

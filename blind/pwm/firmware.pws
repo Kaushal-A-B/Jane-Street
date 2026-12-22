@@ -1,0 +1,65 @@
+; PWM generator on P0 (idles low). A table of periods is played from data memory, one PWM period after another with no gap, so
+; the duty cycle can change from period to period (a servo sweep, a DAC ramp, a motor profile).
+; Data memory, from word 0, two words per period:   word 2i   = period length in ticks (>= 2)
+;                                                   word 2i+1 = ticks the line is high (1 .. period-1)
+; Mailbox: one word = number of table entries to play (1 .. 128). The firmware plays them, then adds one extra rising edge, held for
+; one tick (a closing edge, so that a decoder which measures rising edge to rising edge sees the last period end), then drops the
+; line low, stops the tick clock and replies 0 in the mailbox.
+; Every edge is made by TOUT, so it sits on the tick grid whatever the instruction timing, as long as the work between two syncs
+; fits in one tick (see --check).
+; Defs: STEP_LO, STEP_HI = tick as a bit-clock step (2^24 / clocks per tick)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT           ; idle low
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r6, MBXI           ; number of entries
+        ldi  r0, 0
+        csrw r0, DADDR          ; table starts at word 0
+        ldi  r0, T_RUN
+        csrw r0, TCFG           ; start the tick clock
+entry:
+        csrr r1, DATA           ; period
+        csrr r2, DATA           ; high ticks
+        ldi  r0, 1
+        csrw r0, TOUT
+        sync                    ; rising edge: tick 0 of the period
+        mov  r3, r2
+        addi r3, -1
+        tz   r3
+        bt   hdone
+hloop:
+        sync
+        djnz r3, hloop             ; now at tick high-1
+hdone:
+        ldi  r0, 0
+        csrw r0, TOUT
+        sync                    ; falling edge: tick high
+        sub  r1, r2
+        addi r1, -1
+        tz   r1
+        bt   ldone
+lloop:
+        sync
+        djnz r1, lloop             ; now at tick period-1
+ldone:
+        djnz r6, entry          ; the next rising edge follows on the next tick
+        ldi  r0, 1
+        csrw r0, TOUT
+        sync                    ; the closing rising edge
+        ldi  r0, 0
+        csrw r0, TOUT
+        sync                    ; one tick later it falls
+        csrw r0, TCFG           ; stop the tick clock (r0 = 0)
+free:
+        csrr r1, MBXS
+        tbit r1, 1
+        bt   free               ; wait until the host has read the previous reply
+        csrw r0, MBXO           ; done
+        jmp  main

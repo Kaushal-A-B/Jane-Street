@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pinwheel: a protocol processor ASIC</title>
-<meta name="description" content="Pinwheel is a four-thread barrel processor whose pin I/O is timed by hardware. Software decides what a pin does, hardware decides when.">
+<title>Rotor: a protocol processor ASIC</title>
+<meta name="description" content="Rotor is a four-thread barrel processor whose pin I/O is timed by hardware. Software decides what a pin does, hardware decides when.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 16V3a8 8 0 0 1 8 8z' fill='%230b6bcb'/%3E%3Cpath d='M16 16h13a8 8 0 0 1-8 8z' fill='%23d9480f'/%3E%3Cpath d='M16 16v13a8 8 0 0 1-8-8z' fill='%232b8a3e'/%3E%3Cpath d='M16 16H3a8 8 0 0 1 8-8z' fill='%239c36b5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/site.css">
 <script src="js/theme.js"></script>
@@ -12,9 +12,9 @@
 <body>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="index.html" aria-label="Pinwheel home">
+    <a class="brand" href="index.html" aria-label="Rotor home">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 16V3a8 8 0 0 1 8 8z" fill="var(--t0)"/><path d="M16 16h13a8 8 0 0 1-8 8z" fill="var(--t1)"/><path d="M16 16v13a8 8 0 0 1-8-8z" fill="var(--t2)"/><path d="M16 16H3a8 8 0 0 1 8-8z" fill="var(--t3)"/></svg>
-      <span class="keep">Pinwheel</span>
+      <span class="keep">Rotor</span>
     </a>
     <nav class="nav" aria-label="Main">
       <a href="#idea">Idea</a>
@@ -37,7 +37,7 @@
   <div class="wrap grid">
     <div>
       <div class="eyebrow">Jane Street protocol-emulator ASIC competition</div>
-      <h1>Pinwheel</h1>
+      <h1>Rotor</h1>
       <p class="lede">A four-thread barrel processor whose pin I/O is timed by hardware.
         <strong>Software decides what a pin does, hardware decides when.</strong>
         UART, SPI and I2C run as firmware, all at once, one per thread.</p>
@@ -187,7 +187,7 @@
     <div class="figure">
       <div class="scroll-x">
 <svg viewBox="0 0 1120 700" role="img" aria-labelledby="ar-t ar-d">
-  <title id="ar-t">Pinwheel block diagram</title>
+  <title id="ar-t">Rotor block diagram</title>
   <desc id="ar-d">A host microcontroller talks over SPI to the host link. The host link writes program and data memory and controls threads, mailboxes and pin ownership. A four-stage barrel pipeline fetches from program memory and reaches per-thread tickers, pin engines and serial units, and a shared CRC unit, over the CSR bus. Pin engines and serial units drive the pins through the ownership table.</desc>
   <defs>
     <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow-head"/></marker>
@@ -381,7 +381,7 @@ cd ../formal && SBY=sby ./run.sh prove <span class="c"># needs SymbiYosys and Z3
 
 <footer class="site-footer">
   <div class="wrap">
-    <span>Pinwheel: entry for the Jane Street protocol emulator ASIC competition. Kaushal Aditya Bhooshan and Divyaansh Dhingra, IIT Dharwad.</span>
+    <span>Rotor: entry for the Jane Street protocol emulator ASIC competition. Kaushal Aditya Bhooshan and Divyaansh Dhingra, IIT Dharwad.</span>
     <span><a href="playground.html">Playground</a> &middot; <a href="viewer.html">3D layout</a> &middot; <a href="https://github.com/Kaushal-A-B/Jane-Street">Source</a> &middot; <a href="https://github.com/Kaushal-A-B/Jane-Street/blob/main/docs/writeup.md">Writeup</a></span>
   </div>
 </footer>

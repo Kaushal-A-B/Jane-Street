@@ -1,6 +1,6 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg)
 
-# Pinwheel: protocol emulator ASIC
+# Rotor: protocol emulator ASIC
 
 A four-thread barrel processor whose pin I/O is timed by hardware. Software picks
 what a pin does, the per-thread bit clock picks when. UART, SPI and I2C run as

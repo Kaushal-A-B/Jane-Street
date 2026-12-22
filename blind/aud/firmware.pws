@@ -1,0 +1,77 @@
+; AUD (Renesas/Hitachi Advanced User Debugger) trace port transmitter: AUDCK, nAUDSYNC and a 4-bit AUDATA nibble bus.
+; Pins (all push-pull, thread 0):  P0 = AUDCK (idles low)   P1 = nAUDSYNC   P2..P5 = nibble bit 0..3 (low bit on P2)
+; Idle line state: SYNC high, nibble 0x3 (the AUD idle code), clock low.
+; One tick is half an AUDCK period; the nibble and SYNC change while AUDCK is low and are taken at the rising edge.
+;
+; Mailbox, three words per message:
+;   word 0: bits 3:0 = the command nibble sent with SYNC high, bits 7:4 = number of data nibbles that follow with SYNC low (0..8)
+;   word 1: bits 15:0  of the value, sent least-significant nibble first
+;   word 2: bits 31:16 of the value
+; The firmware knows nothing about what the command nibbles mean. The reply is 0 when the pins are idle again.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0x0E           ; idle: SYNC high, nibble 3, clock low
+        csrw r0, POUT
+        csrw r0, TOUT
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r1, MBXI
+w2:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w2
+        csrr r2, MBXI
+w3:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w3
+        csrr r3, MBXI
+        mov  r5, r1             ; command clock: SYNC high, nibble = bits 3:0
+        andi r5, 15
+        shli r5, 2
+        ori  r5, 2
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        csrw r5, TOUT
+        sync                    ; data and SYNC are up, clock low
+        ori  r5, 1
+        csrw r5, TOUT
+        shri r1, 4
+        andi r1, 15
+        mov  r4, r1             ; number of data nibbles
+        sync                    ; clock high: the command is taken
+        tz   r4
+        bt   fin
+nib:
+        mov  r5, r2             ; SYNC low, nibble = low 4 bits of the value
+        andi r5, 15
+        shli r5, 2
+        csrw r5, TOUT
+        shri r2, 4
+        sync                    ; nibble up, clock low
+        ori  r5, 1
+        csrw r5, TOUT
+        mov  r0, r3             ; 32-bit shift right by 4 (low word already shifted)
+        shli r0, 12
+        or   r2, r0
+        shri r3, 4
+        sync                    ; clock high: the nibble is taken
+        djnz r4, nib
+fin:
+        ldi  r0, 0x0E
+        csrw r0, TOUT
+        sync                    ; back to idle, clock low
+        ldi  r0, 0
+        csrw r0, TCFG
+wo:
+        csrr r1, MBXS
+        tbit r1, 1
+        bt   wo                 ; the previous reply must have been read
+        csrw r0, MBXO
+        jmp  main

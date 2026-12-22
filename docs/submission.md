@@ -1,4 +1,4 @@
-# Pinwheel in five minutes
+# Rotor in five minutes
 
 Entry for the Jane Street protocol emulator ASIC competition, by Kaushal Aditya Bhooshan and Divyaansh
 Dhingra (IIT Dharwad). This page follows the order in which the competition says entries are judged:
@@ -7,7 +7,7 @@ The long version is [writeup.md](writeup.md).
 
 ## 1. Flexibility: can it speak a protocol it was not designed for?
 
-Pinwheel has no UART block, no SPI block and no I2C block. It is a four-thread processor whose pins are
+Rotor has no UART block, no SPI block and no I2C block. It is a four-thread processor whose pins are
 driven by hardware timers: software decides **what** a pin does, a per-thread bit clock decides **when**.
 Every protocol below is firmware loaded into the same silicon, and none of it is known to the hardware.
 
@@ -27,15 +27,15 @@ and decoded by sigrok. To avoid showing only what we chose, a public random draw
 DCF77, stepper motor, HDMI-CEC, FlexRay at 10 Mbit/s (header and frame CRC checked by the decoder), the Commodore IEC bus, and the
 MLX90614 at the I2C layer (sigrok's decoder for that chip is unfinished; see [decoders.md](decoders.md)). 10BASE-T Ethernet and HDLC are checked against zlib's CRC-32 and the CRC-16/X.25 check value.
 
-**Blind test.** To avoid showing only what we chose, 38 more protocols were drawn at random (three draws, seeds fixed and committed
-before anything was written) and handed to 38 separate agents with a fresh context, who had only the instruction set, the assembler
+**Blind test.** To avoid showing only what we chose, 43 more protocols were drawn at random (three draws, seeds fixed and committed
+before anything was written; the five left over from the third were run afterwards) and handed to 43 separate agents with a fresh context, who had only the instruction set, the assembler
 and a bench. First six: Qi wireless charging, TDM audio, RC-6 infrared, STM8 SWIM, S/PDIF and the ENC28J60 Ethernet controller.
 Then twenty: ATSHA204A, DS28EA00, MXC6225XU, MRF24J40, nRF24L01, Oregon Scientific OOK, Amulet ASCII, DSI, CC1101, AC'97, OOK,
 Maple Bus, PCA9571, GPIB, IEEE-488, RTC-8564, NES gamepad, ADE77xx, EM4100 and T55xx. Then twelve: SDA2506, ADNS-5020, EM4305, X2444M,
-SD card, TCA6408A, RFM12, AM230x, AVR PDI, TLC5620, OOK visualisation and the PT2262 remote-control encoder. All 38 decode exactly as
-sent in sigrok, and the firmware replays on the RTL with every output pin equal to the model's at every clock. Fifteen of the thirty-two
-in the last two draws needed new firmware; the others ran on programs we already had (`spi_host`, `i2c_master`, `stream_tx` and so on).
-Twenty-seven of those thirty-two are proven on time by the certifier; five are not (the four that reuse `stream_tx`, and AC'97), and are
+SD card, TCA6408A, RFM12, AM230x, AVR PDI, TLC5620, OOK visualisation and the PT2262 remote-control encoder; the last five were ADF435x, AUD, AVR ISP, PAN1321 and PWM. All 43 decode exactly as
+sent in sigrok, and the firmware replays on the RTL with every output pin equal to the model's at every clock. Eighteen of the thirty-seven
+after the first six needed new firmware; the others ran on programs we already had (`spi_host`, `i2c_master`, `stream_tx` and so on).
+Thirty-two of those thirty-seven are proven on time by the certifier; five are not (the four that reuse `stream_tx`, and AC'97), and are
 shown only by running. The limits they hit
 (BCLK about 1.2 MHz, S/PDIF at 19.5 kHz frames, SWIM filling program memory, no carrier for infrared or radio, AC'97's receiver
 above 2.5 MHz, Maple Bus at half speed, no timeout on GPIB handshakes, an SD card at 385 kHz on one data line) are listed with the results in

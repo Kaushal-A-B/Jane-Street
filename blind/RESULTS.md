@@ -228,3 +228,50 @@ The speed probe for `sdcard_sd` (`fast/`) is not replayed and not certified: it 
 - **am230x:** the default `device` value is not in the list of valid values (sigrok-cli accepts it anyway).
 - **ook_vis (on ook):** `ook` delivers one extra bit per packet, the idle level that closes it, and `ook_vis` counts it, so an incomplete trailing nibble is dropped; NRZ cannot carry five equal bits.
 - **rc_encode:** it takes the first edge as the start of the first bit, so the line must idle low and the capture must begin before a rising edge; the stock `stream_tx` idles high.
+
+# Fourth batch: the five left over
+
+The five decoders left in the pool after the third batch (adf435x, aud, avr_isp, pan1321, pwm) were all run; nothing was chosen or dropped.
+With these, every decoder that was in the pool after the first draws has been run.
+Same brief, one fresh agent each, and I re-ran every check myself. Two needed new firmware, two reuse
+`spi_host` unchanged, one is `uart_tx` with the output pin chosen at assembly. All five are timing-certified.
+
+| Drawn | Result | Firmware | Timing proven by `pwasm --check` | Real limits found |
+|---|---|---|---|---|
+| adf435x | works | `spi_host` unchanged, 130 words | yes, ticks 58 and up | SCK at most about 517 kHz; one mailbox word per SPI byte, so bytes in a word are about 1000 clocks apart (legal: the part latches on LE); no CE or lock detect; no VCO calibration time |
+| aud | works with limits | new, 60 words | yes, ticks 32 and up | AUDCK about 0.94 MHz, a reduced-clock waveform and not a full-rate trace port; only the branch-address messages the decoder understands |
+| avr_isp | works with limits | `spi_host` unchanged, 130 words | yes, ticks 58 and up (57 rejected) | SCK 187 kHz by default; every byte is one mailbox word, so the chip does not run an ISP sequence on its own; the target is a model and its waits are shortened tenfold |
+| pan1321 | works | new, 29 words (`uart_tx` with the pin chosen at assembly) | yes, ticks 28 and up | the module's replies are scripted by the check, there is no RF and no flow control; one mailbox word per byte |
+| pwm | works | new, 48 words | yes, ticks 42 and up (41 rejected) | resolution one tick, at least 42 clocks (about 1400 duty levels at 1 kHz, about 70 at 20 kHz); at most 128 entries per table; every pulse and gap is at least one tick |
+
+Everything decodes unpatched.
+
+## Replayed on the RTL
+
+| Run | Clocks compared | Output changes |
+|---|---|---|
+| adf435x, run 1 | 468,780 | 1,344 |
+| aud, run 1 | 170,572 | 340 |
+| avr_isp, run 1 | 14,420,140 | 41,869 |
+| pan1321, run 1 | 713,564 | 713 |
+| pan1321, run 2 | 2,377,845 | 829 |
+| pwm, run 1 | 63,820 | 17 |
+| pwm, run 2 | 702,220 | 17 |
+| pwm, run 3 | 99,932 | 21 |
+| pwm, run 4 | 520,236 | 259 |
+| pwm, run 5 | 63,820 | 17 |
+
+## What sigrok's decoders got wrong in this batch
+
+- **adf435x:** it decodes a word when CS falls at the start of the next write, not when LE rises, so the last register of a capture is never
+  annotated (the check appends one empty LE pulse); a word that is not exactly 32 bits is dropped without an error; register 5 shows only the LD pin mode.
+- **aud:** it prints only the address and ignores the command nibbles and the idle code; an address is announced only when the next SYNC-high edge arrives,
+  so the last message is lost unless an idle code follows; it treats SYNC high as the command phase, despite the channel name nAUDSYNC.
+- **avr_isp:** any signature not in its short table raises `KeyError` (ATtiny85 and others); vendor code 0xFF also raises one although the table has a
+  "target missing" entry (reproduced with a probe, not in the check); fuse and lock writes are annotated "Chip erase"; it knows only 8 commands, so page
+  load and write, flash and EEPROM reads, lock read and polling print as "Unknown command". sigrok-cli still exits 0 after the KeyError.
+- **pan1321:** JSEC takes the last four characters of the line as the PIN whatever the length says; JSDA splits on a comma (read in the source, not run); only
+  JAAC, JPRO, JRES, JSDA, JSEC, JSLN and the ROK, OK and ERR replies are known.
+- **pwm:** a period is reported only when the next same-polarity edge arrives, so the last period is lost unless one more edge follows (the firmware ends with a
+  closing pulse); idle time between bursts becomes one bogus long period; 0% and 100% duty have no edges and are invisible; active-low shows the low time
+  as the duty over a fall-to-fall period.

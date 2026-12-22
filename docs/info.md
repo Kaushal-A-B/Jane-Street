@@ -4,7 +4,7 @@ This file is used to generate the project datasheet.
 
 ## How it works
 
-Pinwheel is a small processor built to emulate serial protocols on its pins. It
+Rotor is a small processor built to emulate serial protocols on its pins. It
 has four hardware threads that share one pipeline in strict rotation, so every
 thread runs one instruction every four clocks no matter what the other three
 are doing. A thread's timing never depends on its neighbours.

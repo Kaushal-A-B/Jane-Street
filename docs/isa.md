@@ -1,4 +1,4 @@
-# Pinwheel instruction set
+# Rotor instruction set
 
 ## Machine
 
