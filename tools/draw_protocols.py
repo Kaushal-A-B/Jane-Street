@@ -25,6 +25,13 @@ COVERED = {"uart", "spi", "i2c", "jtag", "swd", "mdio", "can", "lin", "onewire_l
 BLIND_ONE = {"qi", "tdm_audio", "ir_rc6", "swim", "spdif", "enc28j60"}   # the six of the first blind test
 BLIND_TWO = {"atsha204a", "ds28ea00", "mxc6225xu", "mrf24j40", "nrf24l01", "ook_oregon", "amulet_ascii", "dsi", "cc1101", "ac97", "ook",
              "maple_bus", "pca9571", "gpib", "ieee488", "rtc8564", "nes_gamepad", "ade77xx", "em4100", "t55xx"}   # the twenty of the second batch
+# batches 3 and 4 (seventeen drawn from what was left; twelve first, then the five that remained)
+BLIND_THREE = {"sda2506", "adns5020", "em4305", "x2444m", "sdcard_sd", "tca6408a", "rfm12", "am230x", "avr_pdi", "tlc5620", "ook_vis",
+               "rc_encode", "adf435x", "aud", "avr_isp", "pan1321", "pwm"}
+# batch 5 is not a draw: the pool was empty, so every decoder that the team's own NOT_PROTOCOLS list had set aside but that reads a pin or a
+# bus (a CPU bus, a line code, a bus-attached register map, ARM trace) was run. NOT_PROTOCOLS above is left as it was so earlier draws repeat.
+BLIND_FIVE = {"lpc", "usb_power_delivery", "miller", "morse", "graycode", "seven_segment", "cfp", "xfp", "edid", "hdcp", "jtag_ejtag",
+              "jtag_stm32", "ssi32", "usb_request", "arm_tpiu", "arm_itm", "arm_etmv3", "z80", "mcs48"}
 FIRST_DRAW = {"iec", "nunchuk", "ds2408", "parallel", "ds243x", "st7735", "dcf77", "flexray", "mlx90614", "cec", "eeprom93xx",
               "stepper_motor", "microwire"}
 

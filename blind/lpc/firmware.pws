@@ -1,0 +1,181 @@
+; LPC (Low Pin Count bus) host: runs a list of bus cycles that the host left in data memory, one LCLK per two ticks.
+; I/O, memory and firmware-memory reads and writes, with START, CYCTYPE, ADDR, TAR, SYNC (wait states, error, timeout), DATA.
+;
+; Pins:  LCLK P0 (uo0), LFRAME# P1 (uo1), LRESET# P2 (uo2, held high), LAD[3:0] P8..P11 (uio0..3, tri-stated when the target drives)
+; One bus clock = two ticks: LAD and LFRAME# change on the falling LCLK tick, LCLK rises on the second tick, the target's LAD
+; is read from SMP at that rising tick (a full clock after the target launched it).
+; Data memory, from word 0, four words per cycle:
+;     [0] header   bit0 write, bit1 memory (else I/O), bit2 firmware-memory cycle (bit0 = write), bit3 repeat START with LFRAME#
+;                  high (the one-clock-late START that sigrok's decoder needs; not LPC), bits 11:8 IDSEL (firmware cycles)
+;                  bit 15 = end of list
+;     [1] address low 16 bits   (I/O: the 16-bit address; memory: A[15:0]; firmware: A[15:0])
+;     [2] address high 16 bits  (memory: A[31:16]; firmware: A[27:16]; unused for I/O)
+;     [3] write data (8 bits); the firmware stores the result here: [7:0] data read, [11:8] last SYNC seen, [15:12] wait clocks
+; Mailbox: the host sends one word to start the list; the program answers 0x0001 when the list is finished.
+; SYNC: 0000 ready; 0101 / 0110 wait (up to 15 clocks); 1010 error (no data, cycle ends); anything else for 15 clocks = no target,
+; the host aborts the cycle (START 1111 with LFRAME# low).
+; Defs: STEP_LO, STEP_HI (one tick = half a bus clock)
+; Registers: r0 pin value, r1 address low / result, r2 address high / scratch, r3 header, r4 counter, r5 sampled LAD, r6 data, r7 0x0F00
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r7, 0x0F00
+idle:
+        ldi  r0, 0
+        csrw r0, TCFG           ; bit clock stopped
+        csrw r0, POE            ; LAD released (pulled up)
+        csrw r0, DADDR
+        ldi  r0, 7              ; LCLK, LFRAME#, LRESET# high
+        csrw r0, POUT
+wait:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   wait
+        csrr r0, MBXI
+cyc:
+        csrr r3, DATA           ; header
+        tbit r3, 15
+        bt   done
+        csrr r1, DATA
+        csrr r2, DATA
+        csrr r6, DATA
+        ; ---- set-up while the clock is stopped
+        tbit r3, 2
+        bt   s1
+        mov  r0, r3
+        shli r0, 1
+        andi r0, 6              ; CYCTYPE: bit 2 memory, bit 1 write
+        shli r0, 8
+        or   r3, r0             ; kept in r3[11:8] (the IDSEL of a firmware cycle is already there)
+s1:     ldi  r4, 8              ; address nibbles: 8 for memory, 7 + MSIZE for firmware, 4 for I/O
+        tbit r3, 1
+        bt   s3
+        tbit r3, 2
+        bt   s2
+        mov  r2, r1             ; I/O: the 16-bit address, most significant nibble first
+        ldi  r4, 4
+        jmp  s3
+s2:     shli r2, 4              ; firmware: A[27:0] shifted up one nibble, MSIZE = 0 (one byte) follows
+        mov  r0, r1
+        shri r0, 12
+        or   r2, r0
+        shli r1, 4
+s3:     ldi  r0, 0
+        tbit r3, 2
+        bf   st1
+        ldi  r0, 0x0D           ; firmware memory read
+        tbit r3, 0
+        bf   st1
+        ldi  r0, 0x0E           ; firmware memory write
+st1:    shli r0, 8
+        ori  r0, 4              ; LFRAME# low
+        ldi  r5, T_RUN
+        csrw r5, TCFG
+        csrw r7, TOE            ; the host drives LAD
+        call nib                ; ---- START
+        tbit r3, 3
+        bf   ct
+        xori r0, 3              ; the same START again, LFRAME# high, clock low
+        call nib
+ct:     mov  r0, r3             ; ---- CYCTYPE (or IDSEL)
+        and  r0, r7
+        ori  r0, 6
+        call nib
+a2:     mov  r0, r2             ; ---- ADDR, most significant nibble first
+        shri r0, 4
+        and  r0, r7
+        ori  r0, 6
+        call nib
+        shli r2, 4
+        mov  r0, r1
+        shri r0, 12
+        or   r2, r0
+        shli r1, 4
+        djnz r4, a2
+        ; ---- DATA of a write, low nibble first
+        tbit r3, 0
+        bf   tar
+        ldi  r4, 2
+dw:     mov  r0, r6
+        shli r0, 8
+        and  r0, r7
+        ori  r0, 6
+        call nib
+        shri r6, 4
+        djnz r4, dw
+        ; ---- TAR: the host drives 1111 for one clock, then lets go for one clock
+tar:    mov  r0, r7
+        ori  r0, 6
+        call nib
+        ldi  r0, 0
+        csrw r0, TOE            ; LAD released from the next tick on
+        mov  r0, r7
+        ori  r0, 6
+        call nib
+        ; ---- SYNC: wait states while the target says short or long wait
+        ldi  r6, 0
+        ldi  r1, 0              ; last SYNC seen
+        ldi  r4, 15             ; clocks left to wait
+sy:     ldi  r0, 6
+        call nib
+        shri r5, 8
+        andi r5, 15
+        tz   r5
+        bt   ok
+        teqi r5, 10             ; error
+        bt   bad
+        djnz r4, sy
+        ; no target answered: abort with START = 1111 and LFRAME# low
+        mov  r1, r5
+        mov  r0, r7
+        ori  r0, 4
+        csrw r7, TOE
+        call nib
+        xori r0, 3
+        call nib
+        jmp  fin
+bad:    mov  r1, r5
+        jmp  tail               ; error: no data, straight to the turn-around
+ok:     tbit r3, 0
+        bt   tail               ; a write has no data from the target
+        ldi  r2, 2
+dr:     ldi  r0, 6
+        call nib
+        shri r6, 4
+        shri r5, 4
+        andi r5, 0xF0
+        or   r6, r5
+        djnz r2, dr
+        ; ---- TAR: the target drives 1111 for one clock, then lets go
+tail:   ldi  r2, 2
+tl:     ldi  r0, 6
+        call nib
+        djnz r2, tl
+fin:    ldi  r0, 0
+        csrw r0, TCFG           ; clock stopped, LCLK high
+        shli r1, 8              ; result: [11:8] last SYNC, [15:12] wait clocks, [7:0] data
+        ldi  r2, 15
+        sub  r2, r4
+        shli r2, 12
+        or   r1, r2
+        or   r1, r6
+        csrr r0, DADDR
+        addi r0, -1
+        csrw r0, DADDR
+        csrw r1, DATA           ; the result replaces the data word
+        jmp  cyc
+done:   ldi  r0, 1
+        csrw r0, MBXO
+        jmp  idle
+
+; one bus clock: r0 = LAD<<8 | LRESET# | LFRAME# | LCLK(0); LAD, LFRAME# change on the first tick, LCLK rises on the second.
+; Returns the pins sampled at the rising tick in r5 (LAD of the target is in bits 11:8).
+nib:    csrw r0, TOUT
+        sync
+        ori  r0, 1
+        csrw r0, TOUT
+        sync
+        csrr r5, SMP
+        ret

@@ -12,7 +12,7 @@ driven by hardware timers: software decides **what** a pin does, a per-thread bi
 Every protocol below is firmware loaded into the same silicon, and none of it is known to the hardware.
 
 The evidence is not our own models agreeing with our own firmware. The pin waveforms of **forty-one protocols and
-devices** are decoded by **sigrok**, the open-source logic-analyser decoders other people wrote, and must
+devices** (and, with the blind test below, every protocol decoder sigrok has: 104 of its 112, the other eight measure or filter) are decoded by **sigrok**, the open-source logic-analyser decoders other people wrote, and must
 read back exactly what was sent ([decoders.md](decoders.md)):
 
 UART in seven frame formats (5 to 9 data bits, parity, 1 or 2 stop bits), SPI in all four modes, I2C,
@@ -42,6 +42,15 @@ above 2.5 MHz, Maple Bus at half speed, no timeout on GPIB handshakes, an SD car
 [blind/RESULTS.md](../blind/RESULTS.md). The agents are language models of the same family as our own assistant, not human
 strangers; that file says so.
 
+**Every sigrok decoder.** After those draws the random pool was empty. Our own list had set aside 28 decoders as "not protocols" before the first draw; nineteen of
+them read a pin or a bus, so they were run the same way: LPC, USB Power Delivery, Miller coding, Morse, Gray-code encoders, seven-segment displays, a Z80 and an 8048 bus,
+CFP and XFP module registers, EDID and HDCP over DDC, MIPS EJTAG, STM32 JTAG, SSI32, USB control requests, and ARM TPIU, ITM and ETM trace. This batch is **not a random draw**
+(there was nothing left to draw from; nothing was chosen or dropped), and it needed nine new firmware programs for ten protocols (the two JTAG ones share one) against nine
+that reused programs we already had. The remaining eight of sigrok's 112 decoders (`counter`, `jitter`, `timing`, `guess_bitrate`, `signature`, `common`, `i2cdemux`,
+`i2cfilter`) measure or filter and read no wire. So every protocol decoder sigrok has, 104 of 112, has run on the chip; a script
+(`tools/sigrok_accounting.py`, output in [sigrok_accounting.md](sigrok_accounting.md)) fails if one has no entry. Honest limits: the Z80 bus needs two external
+latches (modelled in the check), five of the nineteen are shown on time only by running, and the four ARM and USB-PD ones only play bits that the host built.
+
 ## 2. Protocols shown
 
 The three required ones (UART, SPI, I2C) run **together, one per thread**, with the UART edges staying on their bit
@@ -68,7 +77,7 @@ FCS; transmit only). Thirty-five programs in all, with an assembler and a browse
 
 | Layer | What |
 |---|---|
-| Independent decoders | sigrok decodes forty-one protocols and devices from the pins ([decoders.md](decoders.md)) |
+| Independent decoders | sigrok decodes forty-one protocols and devices from the pins ([decoders.md](decoders.md)), and with the blind test every protocol decoder it has ([sigrok_accounting.md](sigrok_accounting.md)) |
 | RTL tests | cocotb on Icarus: every protocol against a model of the other end; a lockstep test against a Python model of the ISA on random programs |
 | Cycle model | `tools/pwsim.py` matches the RTL's pins at every clock on all programs and on random chips |
 | Formal | SymbiYosys proofs of thread isolation and pin timing |

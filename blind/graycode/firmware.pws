@@ -1,0 +1,66 @@
+; Rotary encoder simulator: incremental quadrature (Gray code) outputs A = P0, B = P1 and an index pulse Z = P2.
+; The chip plays the encoder, the host is the shaft: each command moves the "shaft" by a number of edges, forward or backward.
+; One edge = one change of A or B (a 2-bit Gray code: 00 01 11 10 forward, the other way backward; A leads B going forward).
+; The position `pos` (r1) counts edges and wraps at 16 bits. The Gray code is gray(pos & 3) = x ^ (x >> 1), bit 0 = A, bit 1 = B.
+; Z is high in every state whose position is a multiple of ZMASK+1 (one revolution = ZMASK+1 edges, a power of two), so the
+; chip produces an index pulse once per revolution in either direction, and Z is high at the start (position 0).
+; Mailbox, three words per command:
+;   1: ticks per edge (the speed; one tick = STEP clocks, set with -D STEP_LO / STEP_HI)
+;   2: number of edges to move (0 does nothing)
+;   3: flags: bit 0 = backward
+; Defs: STEP_LO, STEP_HI, ZMASK
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r1, 0              ; position 0
+        ldi  r0, 4
+        csrw r0, POUT           ; A = B = 0, Z = 1 (position 0 is the index)
+        ldi  r0, T_RUN
+        csrw r0, TCFG           ; the clock runs all the time, every wait below polls once per tick
+main:
+        call getw
+        mov  r5, r0             ; ticks per edge
+        call getw
+        mov  r6, r0             ; edges to move
+        call getw
+        mov  r7, r0             ; flags
+        sync                    ; split the setup over ticks so that no stretch between two syncs exceeds one tick
+        ldi  r2, 1
+        tbit r7, 0
+        bf   fwd
+        ldi  r3, 0
+        sub  r3, r2
+        mov  r2, r3             ; r2 = -r2
+fwd:
+        tz   r6
+        bt   main
+        sync
+step:
+        add  r1, r2             ; the next position
+        mov  r0, r1
+        andi r0, 3
+        mov  r3, r0
+        shri r3, 1
+        xor  r0, r3             ; Gray code: bit 0 = A, bit 1 = B
+        mov  r3, r1
+        andi r3, ZMASK
+        tz   r3
+        bf   noz
+        ori  r0, 4              ; index
+noz:
+        csrw r0, TOUT           ; takes effect at the next tick
+        mov  r4, r5
+wt:
+        sync                    ; the first sync is the tick of the edge; r5 ticks in all until the next edge
+        djnz r4, wt
+        djnz r6, step
+        jmp  main
+
+getw:                           ; wait for a mailbox word, polling once per tick
+        sync
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   getw
+        csrr r0, MBXI
+        ret

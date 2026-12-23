@@ -1,0 +1,168 @@
+; Intel MCS-48 (8048 family) external program memory master: the chip is the CPU side. It fetches opcodes and operands over the multiplexed
+; bus the way an 8048 does (ALE, /PSEN, port 0 = A0..A7 then data, port 2 low nibble = A8..A11) from a ROM that is a Python model on the pins,
+; follows the program counter through jumps, loops and table reads, and keeps A and R0..R7. sigrok's mcs48 decoder reads address and data
+; at the falling ALE and rising /PSEN edges.
+;
+; Pins:  P0 ALE (idle low)   P1 /PSEN (idle high)   P2..P5 A8..A11 (the 8048's P20..P23)   P6 not used (A12, optional, not wired)
+;        P8..P15 (uio) BUS D0..D7: low address byte while ALE is high, released, then the ROM drives the opcode while /PSEN is low
+; Mailbox in:  two words per run: the start PC (12 bits), then the number of instructions to execute. Mailbox out: A after the last one.
+; Subset executed (anything else is treated as a 2-byte NOP, which is not meaningful):
+;   00 NOP  17 INC A  27 CLR A  23 n MOV A,#n  03 n ADD A,#n  A3 MOVP A,@A  A8+r MOV Rr,A  F8+r MOV A,Rr  B8+r n MOV Rr,#n
+;   E8+r a DJNZ Rr,a  aaa00100 a JMP addr11 (a10..a8 in the opcode)
+; Not modelled: SEL MB0/MB1 (A11 stays 0 after a JMP), CALL/RET, the conditional jumps, the 8048's wrap of the PC inside a 2K bank.
+; Registers: r1 PC, r2 A, r3 operand byte, r4 bus address, r5 data, r6 instructions left, r7 opcode, r0 scratch. R0..R7 live in data memory 0x10..0x17.
+; The bit clock is never used (pins are written with POUT), so nothing in this program has a deadline.
+        ldi  r0, 0
+        csrw r0, TCFG           ; bit clock stopped
+        csrw r0, POE            ; bus released
+        ldi  r0, 2
+        csrw r0, POUT           ; ALE low, /PSEN high, A8..A11 = 0
+idle:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   idle
+        csrr r1, MBXI           ; start PC
+w2:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   w2
+        csrr r6, MBXI           ; instruction count
+        ldi  r2, 0
+run:
+        mov  r4, r1
+        call cyc                ; opcode fetch
+        addi r1, 1
+        mov  r7, r5
+        teqi r7, 0x00
+        bt   next
+        teqi r7, 0x17
+        bt   inca
+        teqi r7, 0x27
+        bt   clra
+        teqi r7, 0xA3
+        bt   movp
+        mov  r0, r7
+        andi r0, 0xF8
+        teqi r0, 0xA8
+        bt   movrna
+        teqi r0, 0xF8
+        bt   movarn
+        mov  r4, r1             ; every other opcode is followed by one byte
+        call cyc
+        addi r1, 1
+        mov  r3, r5
+        teqi r7, 0x23
+        bt   mova
+        teqi r7, 0x03
+        bt   adda
+        mov  r0, r7
+        andi r0, 0xF8
+        teqi r0, 0xB8
+        bt   movrn
+        teqi r0, 0xE8
+        bt   djnz
+        mov  r0, r7
+        andi r0, 0x1F
+        teqi r0, 0x04
+        bf   next               ; unknown 2-byte opcode: ignored
+        shri r7, 5              ; JMP: a10..a8 are the top three bits of the opcode
+        shli r7, 8
+        mov  r1, r7
+        or   r1, r3
+        jmp  next
+inca:
+        addi r2, 1
+        andi r2, 255
+        jmp  next
+clra:
+        ldi  r2, 0
+        jmp  next
+mova:
+        mov  r2, r3
+        jmp  next
+adda:
+        add  r2, r3
+        andi r2, 255
+        jmp  next
+movp:
+        mov  r4, r1             ; the PC has already moved on: its page is the page of the table
+        shri r4, 8
+        shli r4, 8
+        or   r4, r2
+        call cyc
+        mov  r2, r5
+        jmp  next
+movrn:
+        mov  r0, r7
+        andi r0, 7
+        addi r0, 0x10
+        csrw r0, DADDR
+        csrw r3, DATAN
+        jmp  next
+movrna:
+        mov  r0, r7
+        andi r0, 7
+        addi r0, 0x10
+        csrw r0, DADDR
+        csrw r2, DATAN
+        jmp  next
+movarn:
+        mov  r0, r7
+        andi r0, 7
+        addi r0, 0x10
+        csrw r0, DADDR
+        csrr r2, DATAN
+        jmp  next
+djnz:
+        mov  r0, r7
+        andi r0, 7
+        addi r0, 0x10
+        csrw r0, DADDR
+        csrr r0, DATAN
+        addi r0, -1
+        andi r0, 255
+        csrw r0, DATAN
+        tz   r0
+        bt   next               ; reached 0: fall through
+        addi r1, -1             ; the page of the operand byte
+        shri r1, 8
+        shli r1, 8
+        or   r1, r3
+next:
+        addi r6, -1
+        tz   r6
+        bf   run
+wait:
+        csrr r0, MBXS
+        tbit r0, 1
+        bt   wait
+        csrw r2, MBXO
+        jmp  idle
+
+; one external program memory read. in: r4 = 12-bit address. out: r5 = byte. Clobbers r0, r5.
+cyc:
+        li   r0, 0xFF00
+        csrw r0, POE            ; bus driven
+        mov  r0, r4
+        andi r0, 255
+        shli r0, 8              ; A0..A7 on D0..D7
+        mov  r5, r4
+        shri r5, 8
+        shli r5, 2              ; A8..A11 on P2..P5
+        or   r0, r5
+        ori  r0, 3              ; ALE high, /PSEN high
+        csrw r0, POUT
+        xori r0, 1
+        csrw r0, POUT           ; ALE falls: the address is taken here
+        ldi  r5, 0
+        csrw r5, POE            ; bus released
+        xori r0, 2
+        csrw r0, POUT           ; /PSEN low: the ROM drives the bus
+        nop
+        nop
+        csrr r5, PINS
+        shri r5, 8
+        andi r5, 255
+        xori r0, 2
+        csrw r0, POUT           ; /PSEN rises: the byte is taken here
+        ret

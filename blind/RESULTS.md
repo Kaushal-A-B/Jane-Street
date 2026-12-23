@@ -275,3 +275,118 @@ Everything decodes unpatched.
 - **pwm:** a period is reported only when the next same-polarity edge arrives, so the last period is lost unless one more edge follows (the firmware ends with a
   closing pulse); idle time between bursts becomes one bogus long period; 0% and 100% duty have no edges and are invisible; active-low shows the low time
   as the duty over a fall-to-fall period.
+
+# Fifth batch: every decoder that had been set aside
+
+After the fourth batch the random pool was empty (`tools/sigrok_accounting.py` shows it). But the pool had been made by removing 28 decoders that the team's own
+list called "not protocols" before any draw. On re-reading, nineteen of those read a pin or a bus: a CPU bus (`z80`, `mcs48`), a line code or a pin-level
+protocol (`lpc`, `usb_power_delivery`, `miller`, `morse`, `graycode`, `seven_segment`), a register map on a bus the chip already runs (`cfp`, `xfp`,
+`edid`, `hdcp`, `jtag_ejtag`, `jtag_stm32`, `ssi32`, `usb_request`) and ARM trace over a serial line (`arm_tpiu`, `arm_itm`, `arm_etmv3`). **This batch is
+not a random draw**: there was nothing left to draw from, so all nineteen were run, none chosen or dropped. The remaining eight decoders in sigrok
+(`common`, `counter`, `guess_bitrate`, `jitter`, `timing`, `signature`, `i2cdemux`, `i2cfilter`) measure or filter and read no wire; they are listed in
+`docs/sigrok_accounting.md`, which a script generates and which fails if a decoder has no entry.
+
+Same brief, one fresh agent each (three agents took two related protocols each), and I re-ran every check myself, then replayed every run on the RTL.
+Nine pieces of new firmware (ten protocols, because the two JTAG ones share one program) and nine protocols on programs we already had. Fourteen are
+timing-certified by `pwasm --check`, two of those only vacuously (see the notes); five are not certified and are shown only by running.
+
+| Protocol | Result | Firmware | Timing proven by `pwasm --check` | Real limits found |
+|---|---|---|---|---|
+| lpc | works with limits | new, 152 of 160 words | yes, ticks 76, 78 and 80 (72 rejected) | LCLK about 375 kHz, not 33 MHz; host side only, the target is a model; no DMA, bus master, SERIRQ or LDRQ#; LCLK is held high between cycles |
+| usb_power_delivery | works with limits | `stream_tx` unchanged, 46 words | no (loop without sync); shown by running, late flag 0 | the host builds the whole message (4b5b, CRC-32, BMC half-cells) and the chip only plays levels; transmit only, no GoodCRC timing or retries |
+| miller | works | new, 61 words | yes, ticks 100 and up (99 rejected) | no 13.56 MHz carrier, the 100% ASK pause is a low pulse; reader-to-card direction only; about 106 to 150 kbit/s |
+| morse | works with limits | new, 43 words | yes, ticks 82 and up (81 rejected) | the host link, not the chip, limits the speed (one mailbox frame costs 400 clocks); not run in real time (check scales time) |
+| graycode | works | new, 49 words | yes, tick 64 (62 and below rejected) | fastest edge one per 64 clocks; sigrok's decoder has no index input, so the index pulse is checked on the pins and not by sigrok |
+| seven_segment | works | new, 104 words | yes, ticks 168 and up (164 rejected) | four digits; the decoder has no digit-select input, so select lines are checked from the recorded pins; logic-level pins, no LED current drive |
+| z80 | works with limits | new, 135 words | CERTIFIED but vacuously: there are no timed deadlines to prove | a Z80 bus is 29 lines and the chip has 7 outputs and 8 bidirectional pins: address is multiplexed through two external latches, **modelled in the check**; a bus cycle takes 160 to 190 clocks (about 3 us); an interpreter for 9 instructions, not a Z80 |
+| mcs48 | works | new, 138 words | CERTIFIED but vacuously, as above | interpreter for 11 instructions; a program-memory read takes 130 to 180 clocks (about the speed of a real 8048 at 6 MHz); no CALL, MOVX or port instructions |
+| cfp | works | `sync2wire` unchanged, 86 words | yes, tick 50 and up (49 rejected) | host builds each clause-45 frame (about 8 mailbox words); the register values other than the module id are my own placeholders; block ranges not checked against the MSA text |
+| xfp | works | `i2c_master` unchanged, 136 words | yes, ticks 71 and up (70 rejected) | no 400 kHz; reading 256 bytes takes about 1.9 million clocks; the decoder needs one capture per module |
+| edid | works | `i2c_master` unchanged | yes, tick 150 (100 kHz DDC) | the display is a Python ROM; no E-DDC segment pointer; reading 128 bytes takes about 11.5 ms of SCL time plus the gaps |
+| hdcp | works | `i2c_master` unchanged | yes, as edid | the sink is a model, not HDCP cryptography (the hashes and the certificate are stand-ins); the 522-byte certificate read takes about 47 ms |
+| jtag_ejtag | works with limits | new, 60 words (shared with jtag_stm32) | yes, ticks 56 and 64 (48 rejected) | TCK about 469 kHz in bursts of at most 16 cycles; no DMA, TCB or PC sampling; the target is a model |
+| jtag_stm32 | works | the same 60 words | yes, as jtag_ejtag | boundary-scan TAP only modelled in BYPASS; ACK always OK, no WAIT or FAULT |
+| ssi32 | works with limits | `spi_host` unchanged, 130 words | yes, ticks 58, 80, 200 | the frame layout comes only from the decoder's source; the CRC-8 in the check is our assumption because the decoder never looks at it; one mailbox word per SPI byte |
+| usb_request | works with limits | new, 132 words (a low-speed packet sender: token, data, handshake) | **no**: the certifier needs ticks of 112 and up and the real 1.5 Mbit/s rate is tick 40; shown by running (late flag 0 at ticks 28 to 112, fails at 24) | the chip does not receive: the host sequencing is in Python; low speed only, no PRE, SOF, reset, NAK or STALL |
+| arm_tpiu | works with limits | `stream_tx` unchanged | no; late flag 0 at 1, 5 and 10 Mbaud | the host builds the TPIU frames and the chip plays the bits; UART-mode SWO only |
+| arm_itm | works with limits | `stream_tx` unchanged | no, as above | the host builds the ITM packets (text, timestamps, DWT, interrupt trace); the decoder's text output is held until a later packet, so the check ends with a non-text packet |
+| arm_etmv3 | works with limits | `stream_tx` unchanged | no, as above | the host builds the packets; the decoder handles only a-sync, I-sync, branch address, P-header, exception and trigger packets, the rest is "Unhandled" |
+
+The four that only play host-built bits (`usb_power_delivery`, `arm_tpiu`, `arm_itm`, `arm_etmv3`) show what the chip is for: a protocol that is only a different bit pattern
+needs no new firmware. The chip does not understand ETM or PD there; the point is that the waveform is exact, as sigrok's independent decoder reads it.
+
+Everything decodes with sigrok's unmodified decoders.
+
+## Replayed on the RTL
+
+Every run of the nineteen was played into the RTL simulation (`blind/replay_all.sh`) and the output pins compared with the model's at every clock: **45 runs, all agree, 34,823,830 clocks compared.**
+
+| Run | Clocks compared | Output changes |
+|---|---|---|
+| lpc, run 1 | 108,700 | 253 |
+| lpc, run 2 | 211,900 | 963 |
+| usb_power_delivery, run 1 | 450,700 | 1,986 |
+| miller, run 1 | 219,940 | 328 |
+| miller, run 2 | 297,420 | 594 |
+| miller, run 3 | 219,940 | 328 |
+| morse, run 1 | 37,639 | 39 |
+| morse, run 2 | 68,039 | 107 |
+| morse, run 3 | 59,830 | 165 |
+| morse, run 4 | 55,638 | 179 |
+| morse, run 5 | 125,239 | 137 |
+| morse, run 6 | 37,639 | 39 |
+| graycode, run 1 | 4,542,300 | 206 |
+| seven_segment, run 1 | 1,243,480 | 23 |
+| seven_segment, run 2 | 1,248,280 | 83 |
+| seven_segment, run 3 | 1,142,248 | 76 |
+| seven_segment, run 4 | 51,448 | 49 |
+| z80, run 1 | 76,900 | 739 |
+| mcs48, run 1 | 74,200 | 388 |
+| cfp, run 1 | 1,254,300 | 8,100 |
+| cfp, run 2 | 811,900 | 5,141 |
+| xfp, run 1 | 1,881,100 | 5,990 |
+| xfp, run 2 | 1,881,100 | 6,084 |
+| xfp, run 3 | 1,881,100 | 5,982 |
+| edid, run 1 | 4,072,700 | 11,985 |
+| hdcp, run 1 | 7,776,700 | 23,282 |
+| jtag_ejtag, run 1 | 324,700 | 1,565 |
+| jtag_stm32, run 1 | 418,300 | 2,181 |
+| ssi32, run 1 | 2,214,460 | 7,485 |
+| usb_request, run 1 | 557,130 | 3,131 |
+| arm_tpiu, run 1 | 122,380 | 876 |
+| arm_tpiu, run 2 | 104,140 | 876 |
+| arm_tpiu, run 3 | 272,300 | 876 |
+| arm_tpiu, run 4 | 34,620 | 122 |
+| arm_itm, run 1 | 122,380 | 876 |
+| arm_itm, run 2 | 104,140 | 876 |
+| arm_itm, run 3 | 272,300 | 876 |
+| arm_etmv3, run 1 | 88,940 | 688 |
+| arm_etmv3, run 2 | 45,820 | 200 |
+| arm_etmv3, run 3 | 45,820 | 196 |
+| arm_etmv3, run 4 | 76,220 | 688 |
+| arm_etmv3, run 5 | 83,100 | 200 |
+| arm_etmv3, run 6 | 41,060 | 196 |
+| arm_etmv3, run 7 | 33,420 | 50 |
+| arm_etmv3, run 8 | 32,220 | 54 |
+
+
+## What sigrok's decoders got wrong in this batch
+
+- **lpc:** it reads START one clock late, so a strictly correct LPC waveform makes it crash (`negative shift count`) or shifts every field by one; it counts
+  any LAD or LFRAME# change while LCLK is high as another clock edge, so the chip launches on the falling edge; it decodes writes in read order. The check
+  has a run that repeats START once (not real LPC) for sigrok and a strict-spec run that is checked by an independent monitor on the pins, not by sigrok.
+- **usb_power_delivery:** its comment says 600 kHz but its thresholds fit 300 kbit/s; the last bit is lost without one more transition; it emits the last packet only after 1 ms of silence.
+- **miller:** the first falling edge is reported as a data 0 and the frame closes with another 0, so every frame decodes as `0 d 0`; both annotation rows carry the same label.
+- **morse:** it needs its unit guess within about 10 to 20% and flushes a word only after 5 units of silence.
+- **graycode:** no index input (a third wire is read as the high Gray bit); the last count is never printed (one-change lag); a third, unconnected input is mapped automatically if not set.
+- **seven_segment:** no digit-select input; the last open run is not printed; equal neighbouring characters merge.
+- **z80, mcs48:** the Z80 decoder loses the whole address if one address line is unassigned and lags one cycle; the 8048 decoder needs the ROM data to be held about 2 clocks after /PSEN rises.
+- **cfp:** it labels clause-45 reads only, by register block; **xfp:** the TX bias scale looks wrong against the standard, the device-technology table has missing commas, a
+  non-zero AUX threshold crashes it, and it counts bytes from the start of the capture so each module needs its own capture.
+- **edid:** green and white chromaticity lose their two low bits, the vendor prints as three letters without `pnpids.txt`, "Speacker" is misspelt; **hdcp:** a read needs a
+  repeated START after the offset write, and most registers print only their name.
+- **jtag_ejtag:** it analyses each scan one scan late, so labels and control fields are shifted by one scan; **jtag_stm32:** DAPABORT is read from the TDO bits and not what was
+  written, so it always says "No DAP abort generated" and always warns about reserved bits (a slice-length bug); the APACC address prints as a raw 2-bit field.
+- **ssi32:** it never looks at the CRC byte. **usb_request:** it prints setup bytes and data in hex and no request names.
+- **arm_itm:** no sync handler (each `00` prints "Unhandled sync"); text is held until a later non-text packet arrives more than 16 byte times after the last character; **arm_tpiu:** `sync_offset=K` skips K-1 bytes and only the 4-byte full sync is recognised;
+  **arm_etmv3:** a 5-byte branch to ARM state prints a 33-bit address, two exception bytes leak the resume bits into the exception number, and context ID, timestamps and cycle counts are only "Unhandled".

@@ -87,6 +87,9 @@ To avoid showing only what we picked, `tools/draw_protocols.py` draws protocols 
 | eeprom93xx | done (row 35); needed an active-high chip select and 1 to 8 bit transfers in `spi_host` |
 | stepper_motor | done (row 38) |
 
+After the first draw, 43 more were drawn and run blind (`blind/RESULTS.md`), and then the 19 that our own list had set aside as "not protocols" were run too, so
+**every protocol decoder in sigrok is covered**: 42 here, 62 blind, and the other 8 of its 112 measure or filter and read no wire (`sigrok_accounting.md`).
+
 Twelve of twelve. Getting there changed the firmware in five places (the SPI host above, a 24-word parallel bus writer, a
 70-word CEC initiator, a 46-word bit-stream player, a 69-word IEC talker); the CPU, the serial unit and the RTL did not change.
 

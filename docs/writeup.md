@@ -16,8 +16,8 @@ sender's clock.
 On top of that sits a per-thread serial unit (NRZI, bit stuffing, Manchester,
 differential pin pairs, end-of-packet detection) and a shared CRC unit, for the
 protocols that are too fast or too fiddly to bit-bang. Thirty-five pieces of firmware
-run on the same silicon, and forty-one protocols and devices are decoded correctly by sigrok, an
-independent open-source logic-analyser toolkit (`docs/decoders.md`). Some programs drive a bus: UART (send and receive), SPI master,
+run on the same silicon, and every protocol decoder that sigrok has (104 of its 112; the other eight measure or filter) is run on the chip and decoded correctly by it:
+sigrok is an independent open-source logic-analyser toolkit (`docs/decoders.md`, `docs/sigrok_accounting.md`). Some programs drive a bus: UART (send and receive), SPI master,
 I2C master with clock stretching, USB low-speed packets (send and receive, CRC-5
 and CRC-16), 10BASE-T frame transmit, WS2812 LEDs, a JTAG master, a PS/2
 receiver, Modbus RTU requests (CRC-16, even parity), DShot motor commands, a
@@ -220,9 +220,10 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   protocol decoders, which other people wrote, and compared with what was sent (`docs/decoders.md`,
   `test/sigrok_util.py`). That catches a misreading of a standard that a model written by us would share.
 - Blind test (`blind/RESULTS.md`): 43 protocols drawn at random, 43 separate agents, each writes firmware (or host-side
-  sequences on an existing program) and a sigrok check from the instruction set alone; all 43 decode exactly as sent, and the runs
-  replay on the RTL with every output pin equal to the model's at every clock (`test/test_blind_replay.py`). Limits and decoder bugs
-  they found are listed in the results file.
+  sequences on an existing program) and a sigrok check from the instruction set alone; all 43 decode exactly as sent. When the random pool was empty, the 19
+  decoders that our own list had set aside as "not protocols" but that read a pin or a bus were run the same way (not a random draw; nothing chosen or dropped), so
+  62 protocols in all were written by agents that had only the instruction set. The runs replay on the RTL with every output pin equal to the model's at every clock
+  (`test/test_blind_replay.py`). Limits and decoder bugs they found are listed in the results file. `tools/sigrok_accounting.py` fails if any sigrok decoder has no entry.
 - Mutation testing: `tools/mutate.py` breaks the RTL one token at a time and counts what the suite notices (`docs/mutation.md`).
   Of 40 random mutants 33 were caught at first; the seven survivors exposed four gaps in the tests (flags after reset, clearing
   the error flag, host reset of the serial unit, rewriting TCFG while the clock runs), now covered, and three equivalent or dead changes.

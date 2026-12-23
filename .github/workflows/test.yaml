@@ -23,6 +23,9 @@ jobs:
         shell: bash
         run: pip install -r test/requirements.txt
 
+      - name: Every sigrok decoder is accounted for
+        run: python3 tools/sigrok_accounting.py --check
+
       - name: Run tests
         env:
           REQUIRE_SIGROK: "1"   # the protocol decoder checks must run, not skip

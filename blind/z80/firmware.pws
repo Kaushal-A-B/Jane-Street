@@ -1,0 +1,165 @@
+; Z80 bus master on the chip: executes a small Z80 subset from a memory that answers on the pins, and drives the bus the way sigrok's
+; z80 decoder reads it (opcode fetch with /M1, memory read/write, I/O read/write, interrupt acknowledge).
+;
+; The Z80 has 16 address + 8 data + 5 qualifying lines; the chip has 7 outputs + 8 bidirectional pins. So the address is MULTIPLEXED on
+; the data pins, like an 8085 / 8048 does, and two external 8-bit transparent latches (74HC573; modelled in check.py) rebuild A0..A15:
+;   P8..P15 (uio)  AD0..AD7: low address byte, then high address byte, then the data byte (D0..D7)
+;   P0 /M1  P1 /RD  P2 /WR  P3 /MREQ  P4 /IORQ     outputs, active low, idle high
+;   P5 ALEL  latch strobe for A0..A7   (latch closes on the falling edge)      P6 ALEH  latch strobe for A8..A15
+; The memory / I/O model answers on P8..P15 while /RD is low (or while /M1 and /IORQ are low = interrupt acknowledge).
+;
+; Mailbox in:  word that starts a run: [14:0] = PC, [15] = take an interrupt acknowledge cycle first (the vector byte is read from the
+;              bus, the chip does NOT execute the vector).  Mailbox out, at HALT: the accumulator A.
+; Subset executed (any other opcode is treated as a 3-byte instruction and is not meaningful):
+;   00 NOP, 3E n LD A,n, 3C INC A, 32 nn LD (nn),A, 3A nn LD A,(nn), D3 n OUT (n),A, DB n IN A,(n), C3 nn JP nn, 76 HALT
+; Registers: r1 PC, r2 A, r3 immediate / nn, r4 bus address, r5 data, r6 cycle pattern, r7 opcode, r0 scratch.
+; The bit clock is never used (pins are written with POUT), so nothing in this program has a deadline.
+        ldi  r0, 0
+        csrw r0, TCFG           ; bit clock stopped
+        csrw r0, POE            ; bus released
+        ldi  r0, 0x1F
+        csrw r0, POUT           ; all strobes inactive, ALE low
+idle:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   idle
+        csrr r1, MBXI
+        ldi  r2, 0
+        tbit r1, 15
+        shli r1, 1
+        shri r1, 1              ; PC = low 15 bits (flag F is kept)
+        bf   fetch
+        mov  r4, r1
+        ldi  r6, 0x0E           ; /M1 + /IORQ (and /MREQ high) = interrupt acknowledge
+        call cyc
+fetch:
+        mov  r4, r1
+        ldi  r6, 0x14           ; /M1 /MREQ /RD
+        call cyc
+        addi r1, 1
+        mov  r7, r5
+        teqi r7, 0x00
+        bt   fetch
+        teqi r7, 0x3C
+        bt   inc
+        teqi r7, 0x76
+        bt   hlt
+        mov  r4, r1             ; every other opcode has at least one operand byte
+        ldi  r6, 0x15           ; /MREQ /RD
+        call cyc
+        addi r1, 1
+        mov  r3, r5
+        teqi r7, 0x3E
+        bt   ldan
+        teqi r7, 0xD3
+        bt   outn
+        teqi r7, 0xDB
+        bt   inn
+        mov  r4, r1             ; second operand byte
+        ldi  r6, 0x15
+        call cyc
+        addi r1, 1
+        shli r5, 8
+        or   r3, r5             ; r3 = nn
+        teqi r7, 0xC3
+        bt   jp
+        teqi r7, 0x32
+        bt   ldnna
+        mov  r4, r3             ; 3A: LD A,(nn)
+        ldi  r6, 0x15
+        call cyc
+        mov  r2, r5
+        jmp  fetch
+ldnna:
+        mov  r4, r3
+        mov  r5, r2
+        ldi  r6, 0x13           ; /MREQ /WR
+        call cyc
+        jmp  fetch
+jp:
+        mov  r1, r3
+        jmp  fetch
+ldan:
+        mov  r2, r3
+        jmp  fetch
+outn:                           ; address bus = A in A15..A8, n in A7..A0
+        mov  r4, r2
+        shli r4, 8
+        or   r4, r3
+        mov  r5, r2
+        ldi  r6, 0x0B           ; /IORQ /WR
+        call cyc
+        jmp  fetch
+inn:
+        mov  r4, r2
+        shli r4, 8
+        or   r4, r3
+        ldi  r6, 0x0D           ; /IORQ /RD
+        call cyc
+        mov  r2, r5
+        jmp  fetch
+inc:
+        addi r2, 1
+        andi r2, 255
+        jmp  fetch
+hlt:
+wait:
+        csrr r0, MBXS
+        tbit r0, 1
+        bt   wait               ; previous output word not read yet
+        csrw r2, MBXO
+        jmp  idle
+
+; one bus cycle. in: r4 address, r6 pattern (bits 0..4 = /M1 /RD /WR /MREQ /IORQ with the strobing line low), r5 data for a write.
+; out: r5 data read. Clobbers r0, r5.
+cyc:
+        li   r0, 0xFF00
+        csrw r0, POE            ; AD0..AD7 driven
+        mov  r0, r4
+        andi r0, 255
+        shli r0, 8
+        ori  r0, 0x3F           ; low address byte on the bus, ALEL high
+        csrw r0, POUT
+        xori r0, 0x20
+        csrw r0, POUT           ; ALEL falls: the latch holds A0..A7
+        mov  r0, r4
+        shri r0, 8
+        shli r0, 8
+        ori  r0, 0x5F           ; high address byte, ALEH high
+        csrw r0, POUT
+        xori r0, 0x40
+        csrw r0, POUT           ; ALEH falls: the latch holds A8..A15
+        tbit r6, 2
+        bf   wr                 ; /WR low = write
+        ldi  r0, 0
+        csrw r0, POE            ; release the bus for the memory
+        mov  r5, r6
+        ori  r5, 6              ; qualifiers asserted, /RD and /WR still high
+        csrw r5, POUT
+        csrw r6, POUT           ; strobe
+        nop
+        nop
+        csrr r0, PINS           ; data byte, a few instructions after /RD fell
+        csrw r5, POUT           ; strobe off
+        shri r0, 8
+        andi r0, 255
+        mov  r5, r0
+        ldi  r0, 0x1F
+        csrw r0, POUT
+        ret
+wr:
+        mov  r0, r5
+        shli r0, 8
+        or   r0, r6             ; data on the bus + strobing pattern
+        mov  r5, r0
+        ori  r5, 6              ; data + qualifiers only
+        csrw r5, POUT
+        csrw r0, POUT           ; /WR low
+        nop
+        nop
+        csrw r5, POUT           ; /WR high, data still held
+        ldi  r0, 0x1F
+        csrw r0, POUT
+        ldi  r0, 0
+        csrw r0, POE
+        ret

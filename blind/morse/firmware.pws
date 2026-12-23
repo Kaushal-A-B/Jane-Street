@@ -1,0 +1,58 @@
+; Morse code keyer on P0 (key down = pin high). One bit-clock tick is one Morse time unit (a dit).
+; The firmware knows nothing about letters. The host sends one mailbox word per character:
+;   word = the elements of the character, first element in bit 0, 0 = dit and 1 = dah, followed by a single 1 bit as end marker
+;          (so "a" = .- is bit0 = 0 (dit), bit1 = 1 (dah), bit2 = marker: 0b110)
+;   bit 7 set = a word gap comes first (4 extra low units; the 3 of the letter gap before it make the 7 of ITU-R M.1677)
+; Timing on the wire: dit 1 unit, dah 3 units, 1 unit low after every element, 2 more units after the last element
+; (letter gap 3 units in total). If the host is late with the next word the line simply stays low longer.
+; The bit clock runs from the start, the idle loop consumes one tick per pass, so everything stays on the unit grid.
+; Defs: STEP_LO, STEP_HI = unit as a bit-clock step (2^24 / clocks per unit)
+
+        li   r1, STEP_LO
+        csrw r1, STEPL
+        ldi  r1, STEP_HI
+        csrw r1, STEPH
+        ldi  r0, 0
+        csrw r0, POUT           ; key up
+        csrw r0, TOUT
+        ldi  r0, T_RUN
+        csrw r0, TCFG           ; unit clock runs
+idle:
+        csrr r0, MBXS
+        tbit r0, 0
+        bt   got
+        sync                    ; one low unit passes
+        jmp  idle
+got:
+        csrr r3, MBXI
+        tbit r3, 7
+        bf   elem
+        andi r3, 0x7F
+        ldi  r5, 4              ; word gap
+        ldi  r0, 0
+        call emit
+elem:
+        teqi r3, 1              ; only the end marker left
+        bt   endch
+        ldi  r5, 1              ; dit
+        tbit r3, 0
+        bf   dit
+        ldi  r5, 3              ; dah
+dit:
+        shri r3, 1
+        ldi  r0, 1
+        call emit               ; key down
+        ldi  r5, 1
+        ldi  r0, 0
+        call emit               ; gap inside the character
+        jmp  elem
+endch:
+        ldi  r5, 2              ; the rest of the letter gap
+        ldi  r0, 0
+        call emit
+        jmp  idle
+emit:                           ; hold level r0 for r5 units
+        csrw r0, TOUT
+        sync
+        djnz r5, emit
+        ret

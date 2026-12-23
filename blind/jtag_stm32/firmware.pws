@@ -1,0 +1,79 @@
+; JTAG host engine (a general TAP driver, not only IDCODE): the host decides every TMS and TDI value, the chip clocks them out
+; and returns what TDO did. TCK = output P0, TMS = P1, TDI = P2, TDO = input pin TDOPIN. One TCK cycle = two ticks.
+;
+; Mailbox, three words per chunk of 1 to 16 TCK cycles:
+;   word 1: n, the number of TCK cycles (1..16)
+;   word 2: TMS value of each cycle, bit 0 = first cycle
+;   word 3: TDI value of each cycle, bit 0 = first cycle
+; The reply (one word) holds TDO, sampled at each rising TCK edge, bit 0 = first cycle, right aligned.
+; TCK is left high after a chunk (the next chunk lowers it on its first tick). The host builds Test-Logic-Reset, Shift-IR,
+; Shift-DR and so on out of TMS bits; the firmware knows nothing about the TAP state machine.
+; Defs: STEP_LO, STEP_HI, TDOPIN
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT
+main:
+        call rd
+        mov  r3, r0             ; n
+        call rd
+        mov  r1, r0             ; TMS bits
+        call rd
+        mov  r2, r0             ; TDI bits
+        mov  r5, r3
+        ldi  r4, 0
+        call prep               ; r0 = TCK low + TMS + TDI of the first cycle
+        ldi  r7, T_RUN
+        csrw r7, TCFG
+bit:
+        csrw r0, TOUT           ; lands on the next tick: TCK low, TMS and TDI valid
+        sync
+        ori  r0, 1
+        csrw r0, TOUT           ; lands on the next tick: TCK rises
+        call prep               ; meanwhile compute the next cycle's levels
+        sync
+        csrr r7, SMP            ; TDO at the rising edge
+        shri r7, TDOPIN
+        andi r7, 1
+        shli r7, 15
+        shri r4, 1
+        or   r4, r7
+        djnz r5, bit
+        ldi  r0, 0
+        csrw r0, TCFG
+        ldi  r5, 16
+        sub  r5, r3             ; right align the TDO bits
+al:
+        tz   r5
+        bt   done
+        shri r4, 1
+        addi r5, -1
+        jmp  al
+done:
+        csrr r0, MBXS
+        tbit r0, 1
+        bt   done
+        csrw r4, MBXO
+        jmp  main
+
+rd:                             ; r0 = next mailbox word
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   rd
+        csrr r0, MBXI
+        ret
+
+prep:                           ; r0 = TMS << 1 | TDI << 2 from the low bits of r1, r2; then shift them
+        mov  r0, r1
+        andi r0, 1
+        shli r0, 1
+        mov  r6, r2
+        andi r6, 1
+        shli r6, 2
+        or   r0, r6
+        shri r1, 1
+        shri r2, 1
+        ret

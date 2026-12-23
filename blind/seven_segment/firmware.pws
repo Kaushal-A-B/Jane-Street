@@ -1,0 +1,121 @@
+; seven_segment: a 4-digit multiplexed 7-segment display driven by the chip (what sigrok `seven_segment` decodes).
+; Pins (one POUT/TOUT word drives them all in the same clock):
+;   P0..P6  = segments a..g (bit 0 = a ... bit 6 = g)        P7 is not an output
+;   P8      = decimal point dp
+;   P9..P12 = digit select, digit 0 on P9 ... digit 3 on P12 (active low for a common-cathode display, active high for
+;             a common-anode display, as the real digit drivers would be)
+; The display is scanned 0,1,2,3,0,... forever, HOLD ticks per digit (a timed write TOUT changes segments and select together
+; on a tick, so the digit period is exactly HOLD ticks).
+; Defs: STEP_LO, STEP_HI = tick period (2^24 / clocks per tick), HOLD = ticks per digit.
+; Mailbox words from the host (one is taken per digit step, at the digit boundary):
+;   bit 15 = 0: set a digit   bits 9:8 = position 0..3, bits 3:0 = hex value 0..F, bit 4 = decimal point, bit 5 = blank
+;   bit 15 = 1: configure     bit 0 = 0 common cathode (segments active high, select active low, the default)
+;                                     = 1 common anode   (segments inverted incl. dp, select active high)
+; The font (hex digit -> segment bits) is built into data memory 0..15 at start, by the firmware; the display buffer is
+; data memory 32..35 (segment word with dp at bit 8).
+
+        .equ BUF, 32
+        li   r1, STEP_LO
+        csrw r1, STEPL
+        ldi  r1, STEP_HI
+        csrw r1, STEPH
+        li   r1, 0x1F00
+        csrw r1, POE            ; P8..P12 are outputs (P0..P6 always are)
+        ldi  r1, 0
+        csrw r1, DADDR
+        ldi  r0, 0x3F          ; 0
+        csrw r0, DATA
+        ldi  r0, 0x06          ; 1
+        csrw r0, DATA
+        ldi  r0, 0x5B          ; 2
+        csrw r0, DATA
+        ldi  r0, 0x4F          ; 3
+        csrw r0, DATA
+        ldi  r0, 0x66          ; 4
+        csrw r0, DATA
+        ldi  r0, 0x6D          ; 5
+        csrw r0, DATA
+        ldi  r0, 0x7D          ; 6
+        csrw r0, DATA
+        ldi  r0, 0x07          ; 7
+        csrw r0, DATA
+        ldi  r0, 0x7F          ; 8
+        csrw r0, DATA
+        ldi  r0, 0x6F          ; 9
+        csrw r0, DATA
+        ldi  r0, 0x77          ; A
+        csrw r0, DATA
+        ldi  r0, 0x7C          ; b
+        csrw r0, DATA
+        ldi  r0, 0x39          ; C
+        csrw r0, DATA
+        ldi  r0, 0x5E          ; d
+        csrw r0, DATA
+        ldi  r0, 0x79          ; E
+        csrw r0, DATA
+        ldi  r0, 0x71          ; F
+        csrw r0, DATA
+        ldi  r1, BUF
+        csrw r1, DADDR
+        ldi  r0, 0              ; four blank digits
+        csrw r0, DATA
+        csrw r0, DATA
+        csrw r0, DATA
+        csrw r0, DATA
+        li   r6, 0x1E00         ; common cathode: select lines inverted
+        ldi  r1, 1              ; one-hot digit select
+        ldi  r2, BUF            ; buffer pointer
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+scan:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   draw
+        csrr r0, MBXI
+        tbit r0, 15
+        bf   store
+        li   r6, 0x1E00         ; configure: bit 0 = common anode
+        tbit r0, 0
+        bf   draw
+        li   r6, 0x017F
+        jmp  draw
+store:
+        mov  r3, r0
+        shri r3, 8
+        andi r3, 3
+        addi r3, BUF            ; r3 = buffer address of the digit
+        ldi  r5, 0              ; blank
+        tbit r0, 5
+        bt   put
+        mov  r4, r0
+        andi r4, 15
+        csrw r4, DADDR
+        csrr r5, DATAN          ; font word
+put:
+        tbit r0, 4
+        bf   nodp
+        li   r4, 0x100
+        or   r5, r4
+nodp:
+        csrw r3, DADDR
+        csrw r5, DATA
+draw:
+        csrw r2, DADDR
+        csrr r5, DATA           ; segment word of this digit
+        mov  r4, r1
+        shli r4, 9
+        or   r4, r5
+        xor  r4, r6             ; polarity
+        csrw r4, TOUT           ; segments, dp and select change together on the next tick
+        shli r1, 1
+        addi r2, 1
+        teqi r1, 16
+        bf   nxt
+        ldi  r1, 1
+        ldi  r2, BUF
+nxt:
+        li   r3, HOLD
+hold:
+        sync
+        djnz r3, hold
+        jmp  scan

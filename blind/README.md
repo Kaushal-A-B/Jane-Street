@@ -45,3 +45,15 @@ sda2506, adns5020, em4305, x2444m, sdcard_sd, tca6408a, rfm12, am230x, avr_pdi, 
 
 Only twelve of the seventeen were run in this batch, to bound the cost. The other five (adf435x, aud, avr_isp, pan1321, pwm) were run afterwards as a
 fourth batch, nothing chosen or dropped. Nothing was dropped because it looked hard. Same rules as before; results in `RESULTS.md`.
+
+## Fifth batch: the nineteen that had been set aside
+
+After the fourth batch nothing was left to draw (`tools/sigrok_accounting.py --check`). The pool had been built by removing 28 decoders that the team's own
+list called "not protocols"; nineteen of them read a pin or a bus (a CPU bus, a line code, a register map on a bus the chip already runs, ARM trace over a serial line):
+
+lpc, usb_power_delivery, miller, morse, graycode, seven_segment, cfp, xfp, edid, hdcp, jtag_ejtag, jtag_stm32, ssi32, usb_request, arm_tpiu, arm_itm, arm_etmv3, z80, mcs48
+
+This batch is **not a random draw**: all nineteen were run, none chosen or dropped, and we say so in the write-up. Same rules as before; results in `RESULTS.md`.
+The eight decoders still not run (`common`, `counter`, `guess_bitrate`, `jitter`, `timing`, `signature`, `i2cdemux`, `i2cfilter`) measure or filter and read no wire.
+`docs/sigrok_accounting.md` lists every one of sigrok's 112 decoders with how it is covered, and `tools/sigrok_accounting.py --check` fails if one has no entry.
+

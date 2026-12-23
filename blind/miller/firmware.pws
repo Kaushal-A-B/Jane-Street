@@ -1,0 +1,82 @@
+; Miller / modified-Miller line coder on P0 (ISO 14443-2 type A reader to card, pause pulses), idles high.
+; The firmware turns a raw bit string into the line code. It knows no frame format (parity, CRC and byte order are the host's business).
+; Data memory from word 0: the bits to send, 16 per word, the first bit sent in the LSB of word 0.
+; Mailbox: one word = number of bits (1 .. 4080).  The firmware replies 0 in the mailbox when the frame is on the line.
+; One tick = a quarter of a bit period; every symbol is four ticks, one level per tick (1 = high):
+;     X (data 1)                                  high high low  high     pause in the middle of the bit
+;     Y (0 after a 1, and the idle that ends)     high high high high     no pause
+;     Z (0 after a 0, and start of communication) low  high high high     pause at the start of the bit
+; Frame on the line:  Z (start of communication), the data bits, then end of communication = a logic 0 (Y after a 1, else Z) followed by Y.
+; Defs: STEP_LO, STEP_HI = one tick (quarter bit) as a bit-clock step (2^24 / clocks per tick)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle high
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r6, MBXI           ; number of bits
+        ldi  r0, 0
+        csrw r0, DADDR
+        ldi  r3, 0              ; bits left in the current word
+        ldi  r7, 0              ; previous data bit (the start of communication counts as a 0)
+        ldi  r0, T_RUN
+        csrw r0, TCFG           ; start the tick clock
+        ldi  r1, 0xE            ; Z: start of communication
+        call sym
+nextbit:
+        tz   r3
+        bf   have
+        csrr r2, DATA
+        ldi  r3, 16
+have:
+        mov  r4, r2
+        andi r4, 1
+        shri r2, 1
+        addi r3, -1
+        tz   r4
+        bt   zero
+        ldi  r1, 0xB            ; X
+        ldi  r7, 1
+        jmp  emit
+zero:
+        ldi  r1, 0xE            ; Z after a 0 ...
+        tz   r7
+        bt   zdone
+        ldi  r1, 0xF            ; ... Y after a 1
+zdone:
+        ldi  r7, 0
+emit:
+        call sym
+        djnz r6, nextbit
+        ldi  r1, 0xE            ; end of communication: a logic 0 ...
+        tz   r7
+        bt   endz
+        ldi  r1, 0xF
+endz:
+        call sym
+        ldi  r1, 0xF            ; ... followed by Y
+        call sym
+        ldi  r0, 0
+        csrw r0, TCFG           ; stop the tick clock, the line stays high
+free:
+        csrr r1, MBXS
+        tbit r1, 1
+        bt   free               ; wait until the host has read the previous reply
+        csrw r0, MBXO           ; done
+        jmp  main
+
+sym:                            ; four ticks, one level each, from r1 bit 0 upwards
+        ldi  r5, 4
+s1:
+        mov  r0, r1
+        andi r0, 1
+        csrw r0, TOUT           ; takes effect on the next tick
+        shri r1, 1
+        sync                    ; that tick
+        djnz r5, s1
+        ret

@@ -1,0 +1,166 @@
+; USB low-speed packet sender for control transfers (host side, or any packet a device model needs a chip to send).
+; D+ = P8, D- = P9. The serial unit does NRZI, bit stuffing and the pins; the CRC unit computes CRC5 and CRC16.
+; New firmware for the blind test of sigrok's usb_request decoder; it replaces the fixed payload of programs/usb_tx.pws.
+;
+; One packet per command, all words come from the mailbox (16 bits each). The first word is the full PID byte
+; (type in the low nibble, its complement in the high nibble, e.g. SETUP 0x2D, IN 0x69, OUT 0xE1, DATA0 0xC3,
+; DATA1 0x4B, ACK 0xD2). The packet kind is taken from PID bits 1:0:
+;   01 token:      word 2 = address | endpoint << 7        (CRC5 added here)
+;   11 data:       word 2 = number of bytes n (0 to 64), then (n + 1) / 2 words, first byte in the low half  (CRC16 added here)
+;   10 handshake:  nothing more
+; All words of a packet are read first (data goes to data memory), so the packet leaves the pins gapless.
+; After the packet (SYNC, PID, fields, CRC, SE0 SE0 J) the program answers with one mailbox word (0).
+; Defs: STEP_LO, STEP_HI (tick = one bit time, 1.5 Mbit/s)
+
+.equ TXCFG_USB, 1 | 4 | 8 | (8 << 4) | (9 << 8) | (1 << 14)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, TXCFG_USB
+        csrw r0, TXCFG          ; NRZI, stuffing, differential, drive D+/D-
+        ldi  r2, 16
+main:
+        call getw
+        mov  r5, r6             ; PID byte
+        mov  r0, r5
+        andi r0, 3
+        teqi r0, 1
+        bt   token
+        teqi r0, 3
+        bt   data
+
+        ; handshake: SYNC + PID only
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        call pidchunk
+        jmp  done
+
+token:
+        call getw               ; address | endpoint << 7
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        call pidchunk
+        li   r0, 0x14           ; CRC5
+        csrw r0, CRCPL
+        ldi  r0, 0
+        csrw r0, CRCPH
+        ldi  r0, 0x1F
+        csrw r0, CRCSL
+        ldi  r0, 0
+        csrw r0, CRCSH
+        ldi  r0, 11
+        csrw r0, CRCN
+        csrw r6, CRCIN
+        csrr r0, CRCSL
+        xori r0, 0x1F
+        shli r0, 11
+        or   r6, r0
+        mov  r1, r6
+        call put
+        jmp  done
+
+data:
+        call getw               ; number of bytes
+        mov  r4, r6
+        ldi  r0, 0
+        csrw r0, DADDR
+        mov  r3, r4
+        addi r3, 1
+        shri r3, 1              ; words to fetch
+fetch:
+        tz   r3
+        bt   fetched
+        call getw
+        csrw r6, DATA
+        addi r3, -1
+        jmp  fetch
+fetched:
+        ldi  r0, 0
+        csrw r0, DADDR
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        call pidchunk
+        li   r0, 0xA001         ; CRC16
+        csrw r0, CRCPL
+        ldi  r0, 0
+        csrw r0, CRCPH
+        li   r0, 0xFFFF
+        csrw r0, CRCSL
+        ldi  r0, 0
+        csrw r0, CRCSH
+dloop:
+        tz   r4
+        bt   dcrc
+        csrr r1, DATA
+        teqi r4, 1
+        bt   last1
+        ldi  r0, 16
+        csrw r0, CRCN
+        csrw r1, CRCIN
+        addi r4, -2
+        call put
+        jmp  dloop
+last1:
+        andi r1, 255            ; odd length: one byte left
+        ldi  r0, 8
+        csrw r0, CRCN
+        csrw r1, CRCIN
+        ldi  r2, 8
+        call put
+        ldi  r2, 16
+        ldi  r4, 0
+        jmp  dloop
+dcrc:
+        csrr r1, CRCSL
+        li   r3, 0xFFFF
+        xor  r1, r3             ; transmitted CRC16 is the complement
+        call put
+
+done:
+        call eop
+        ldi  r0, 0
+        csrw r0, TCFG
+        csrw r0, MBXO           ; tell the host the packet is out
+        jmp  main
+
+getw:                           ; r6 = next mailbox word
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   getw
+        csrr r6, MBXI
+        ret
+
+pidchunk:                       ; SYNC (0x80, LSB first) and the PID byte in r5
+        mov  r1, r5
+        shli r1, 8
+        ori  r1, 0x80
+        ; falls into put
+
+; queue r1 as a chunk of r2 bits once the transmit queue has room
+put:
+        sync
+        csrr r0, SUS
+        tbit r0, 1
+        bt   put
+        csrw r1, TXD
+        csrw r2, TXN
+        ret
+
+; end of packet: wait for the last bit, then SE0 for two bit times, then J
+eop:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   eop
+        ldi  r0, 0
+        csrw r0, TOUT           ; SE0
+        sync
+        sync
+        li   r0, 0x200
+        csrw r0, TOUT           ; J
+        sync
+        ldi  r0, 0
+        csrw r0, POE            ; release the bus
+        ret
