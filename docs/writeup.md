@@ -16,7 +16,7 @@ sender's clock.
 On top of that sits a per-thread serial unit (NRZI, bit stuffing, Manchester,
 differential pin pairs, end-of-packet detection) and a shared CRC unit, for the
 protocols that are too fast or too fiddly to bit-bang. Thirty-five pieces of firmware
-run on the same silicon, and every protocol decoder that sigrok has (104 of its 112; the other eight measure or filter) is run on the chip and decoded correctly by it:
+run on the same silicon, and every protocol decoder that sigrok has (104 of its 112; the other eight measure or filter) has a test that drives the chip's pins into it (4 of them on a patched copy of the decoder, one at the I2C layer only, some reading only part of the wire; see below):
 sigrok is an independent open-source logic-analyser toolkit (`docs/decoders.md`, `docs/sigrok_accounting.md`). Some programs drive a bus: UART (send and receive), SPI master,
 I2C master with clock stretching, USB low-speed packets (send and receive, CRC-5
 and CRC-16), 10BASE-T frame transmit, WS2812 LEDs, a JTAG master, a PS/2
@@ -110,7 +110,7 @@ All numbers are from the simulation tests. "Words" is the program size.
 | CAN 2.0A transmit | 95 | six frames (data, remote, all-ones and all-zeros payloads) against an independent CRC-15 and stuffing model, the unstuffed 14-bit tail, bit grid exact |
 | HDLC transmit | 84 | seven payloads up to 32 bytes from data memory, FCS equals the CRC-16/X.25 check value for "123456789", flags are not stuffed |
 | SPI flash (device) | 77 | JEDEC ID, status, sequential read, unknown command ignored, command cut short by CS, MISO released while CS is high |
-| SPI host, modes 0 to 3 | 96 | CS held by the host; sigrok decodes all four modes, an SD card initialisation (CMD0, CMD8, ACMD41, CMD58), a MAX7219, WS2801 and APA102 strips, an SPI flash read |
+| SPI host, modes 0 to 3 | 130 | CS held by the host; sigrok decodes all four modes, an SD card initialisation (CMD0, CMD8, ACMD41, CMD58), a MAX7219, WS2801 and APA102 strips, an SPI flash read |
 | Clocked two-wire engine | 86 | ARM SWD (line reset, JTAG to SWD switch, IDCODE, CTRL/STAT write and read) and Ethernet MDIO (PHY register reads and a write), decoded by sigrok |
 | UART, any frame | 87 | 8N1, 7E1, 8O2, 5N1, 9N1, 8M1 and 6E2 decoded by sigrok without parity or framing errors |
 | Waveform recorder and player | 37 + 27 | record any pin activity into the data memory and play it back with the recorded timing to the tick: an NEC remote, a UART string and an RC5 frame, none of which the programs know, replayed and decoded by sigrok |
@@ -192,9 +192,10 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
 
 ## Timing guarantees and their limits
 
-- A queued pin value appears exactly on the tick. With an integer tick period
-  every edge is an exact multiple of it. With a fractional period every edge is
-  within one clock of the ideal, with no drift.
+- A queued pin value appears exactly on the tick. The bit clock is a phase accumulator, so the tick spacing is
+  exactly N clocks only when N divides 2^24 (a power of two, or the few other cases where the rounding happens to cancel). For any other N the spacing is N-1, N or N+1
+  clocks, the average rate is right to a few parts per million and the error does not accumulate (N = 24 gives spacings of 23 and 24; N = 100 gives 100 and 101).
+  The static timing check uses `floor(2^24/N)`, which never makes a tick closer than N clocks.
 - Thread independence is tested: the UART edge times are identical, cycle for
   cycle, with and without three other threads running busy loops.
 - Software has one tick to produce the next value. The six-instruction UART
@@ -206,7 +207,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
 
 ## Verification
 
-- 130 cocotb tests run on RTL (about 45 minutes on a four-core laptop): the protocol tests, the sigrok checks, the
+- 138 cocotb tests run on the RTL (28 minutes in CI): the protocol tests, the sigrok checks, the
   cycle-model matching of every program, memory, CRC and serial-unit tests.
 - A lockstep test runs 24 random programs, six on each of the four threads
   at once, and compares every register, the flag and the PC with a Python model
@@ -219,11 +220,14 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
 - Independent decoders: the pin waveforms of forty-one protocols and devices are decoded by sigrok's
   protocol decoders, which other people wrote, and compared with what was sent (`docs/decoders.md`,
   `test/sigrok_util.py`). That catches a misreading of a standard that a model written by us would share.
-- Blind test (`blind/RESULTS.md`): 43 protocols drawn at random, 43 separate agents, each writes firmware (or host-side
-  sequences on an existing program) and a sigrok check from the instruction set alone; all 43 decode exactly as sent. When the random pool was empty, the 19
-  decoders that our own list had set aside as "not protocols" but that read a pin or a bus were run the same way (not a random draw; nothing chosen or dropped), so
-  62 protocols in all were written by agents that had only the instruction set. The runs replay on the RTL with every output pin equal to the model's at every clock
-  (`test/test_blind_replay.py`). Limits and decoder bugs they found are listed in the results file. `tools/sigrok_accounting.py` fails if any sigrok decoder has no entry.
+- Blind test (`blind/RESULTS.md`): 43 protocols drawn at random (seeds committed before any agent started; the pools were filtered by us), each given to a fresh language-model agent that wrote firmware (or
+  host-side sequences on an existing program) and a sigrok check; all 43 decode exactly as sent. When the random pool was empty, the 19
+  decoders that our own list had set aside as "not protocols" but that read a pin or a bus were run the same way (not a random draw; nothing chosen or dropped). That makes 62 protocols
+  written by agents. The agents could read the whole repository (documentation, the cycle model, 35 example programs, sigrok's decoder source, earlier agents' work) and are of the
+  same model family as the assistant that helped build the project; 29 of the 62 reused our programs unchanged and wrote only host-side byte sequences. The test shows that the chip can be
+  programmed for a new protocol from its documentation, not that outside engineers can. sigrok decodes the pins of the cycle-accurate model; each run is then replayed on the RTL and every RTL output pin except
+  the host link's MISO equals the model's at every clock (`test/test_blind_replay.py`, `blind/replay_all.sh`; not part of CI). Limits, patched decoders and decoder bugs are listed in the results file.
+  `tools/sigrok_accounting.py` fails if any sigrok decoder has no entry.
 - Mutation testing: `tools/mutate.py` breaks the RTL one token at a time and counts what the suite notices (`docs/mutation.md`).
   Of 40 random mutants 33 were caught at first; the seven survivors exposed four gaps in the tests (flags after reset, clearing
   the error flag, host reset of the serial unit, rewriting TCFG while the clock runs), now covered, and three equivalent or dead changes.
@@ -234,7 +238,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
 - Cycle model: `tools/pwsim.py` is a second, independently written description of the
   whole chip in plain Python (threads and pipeline timing, bit clocks, timed writes,
   pin ownership, serial unit, CRC unit, mailboxes, data memory, host link), described in
-  `docs/model.md`. `test/test_model_match.py` runs the tests of all 22 programs and the rest
+  `docs/model.md`. `test/test_model_match.py` runs the tests of all 35 programs and the rest
   of the suite on the RTL while recording every input pin at every clock, feeds the same
   inputs to the model, and requires the pin traces (output values and output enables, MISO
   included) to be identical at every clock and the final register, timer, serial, CRC and
@@ -399,8 +403,9 @@ its GDS has no metal there. This is the same failure that at least four other co
 unmodified Tiny Tapeout SRAM example reach on this flow version
 (github.com/TinyTapeout/ttihp-cmos5l-sram-example, issue 1). The competition FAQ asks entrants not to edit only
 the LEF to get past precheck, so the LEF is not edited. `RUN_IRDROP_REPORT` is false in `src/config.json`.
-What was checked instead: LVS matches, the power-grid check in the flow passes, KLayout DRC and the
-Tiny Tapeout precheck pass, and the gate-level test passes.
+The same configuration also switches off the flow's own Magic DRC, KLayout DRC and XOR and the PDN-violation and illegal-overlap error exits (`RUN_MAGIC_DRC`, `RUN_KLAYOUT_DRC`, `RUN_KLAYOUT_XOR`,
+`ERROR_ON_PDN_VIOLATIONS`, `ERROR_ON_ILLEGAL_OVERLAPS`), which were added with the SRAM integration. What was checked instead: LVS matches, the power-grid check in the flow passes, the Tiny Tapeout precheck passes
+(it runs KLayout's DRC with the sg13cmos5l rule deck on the final GDS, and pin, boundary and layer checks), and the gate-level test passes. The numbers in this section come from the CI log of the final commit; the logs are CI artifacts and are not in the repository.
 
 Result of the 15 ns build of this version (the clock of this repository, 66.7 MHz): the GDS job, the
 gate-level test, the precheck, the viewer, the docs build and the RTL tests all pass. In the slowest
@@ -433,4 +438,4 @@ cd test && make                  # all tests
 python tools/pwasm.py programs/uart_tx.pws -DSTEP_LO=... -DSTEP_HI=... -o uart_tx.hex
 ```
 
-The bit-clock step for a tick every N system clocks is `round(2^24 / N)`.
+The bit-clock step for a tick every N system clocks is `floor(2^24 / N)` (with `round`, the spacing can be one clock shorter than N; see the timing guarantees).

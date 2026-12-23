@@ -11,45 +11,36 @@ Rotor has no UART block, no SPI block and no I2C block. It is a four-thread proc
 driven by hardware timers: software decides **what** a pin does, a per-thread bit clock decides **when**.
 Every protocol below is firmware loaded into the same silicon, and none of it is known to the hardware.
 
-The evidence is not our own models agreeing with our own firmware. The pin waveforms of **forty-one protocols and
-devices** (and, with the blind test below, every protocol decoder sigrok has: 104 of its 112, the other eight measure or filter) are decoded by **sigrok**, the open-source logic-analyser decoders other people wrote, and must
-read back exactly what was sent ([decoders.md](decoders.md)):
+The evidence is not our own models agreeing with our own firmware. The pin waveforms are decoded by **sigrok**, the open-source
+logic-analyser decoders other people wrote, and must read back exactly what was sent. Every protocol decoder sigrok has (104 of its 112; the other
+eight measure or filter and read no wire) has a test that drives the chip's pins into it ([sigrok_accounting.md](sigrok_accounting.md), checked by a script in CI).
+Where the 104 come from, and how much each group proves:
 
-UART in seven frame formats (5 to 9 data bits, parity, 1 or 2 stop bits), SPI in all four modes, I2C,
-JTAG, ARM SWD, Ethernet MDIO, CAN, LIN, 1-Wire, MIDI, Modbus RTU, DMX512, NEC and RC5 infrared, WS2812 and
-WS2801 LEDs, USB low-speed, I2S, Wiegand, DALI, and, with the chip on the other side of the wire, an SPI flash,
-an LM75 temperature sensor and a PS/2 keyboard. Two generic firmware programs, an SPI host and an I2C master,
-also drive an SD card, a MAX7219 display, an APA102 strip, a 24C02 EEPROM and a DS1307 clock. A new device is a
-new sequence of bytes. And for a protocol nobody wrote firmware for, `capture` records a real device's pins into the
-data memory and `replay` plays them back to the tick; an NEC remote, a UART string and an RC5 frame were replayed that way
-and decoded by sigrok. To avoid showing only what we chose, a public random draw of sigrok decoders (fixed seed, drawn once,
-`tools/draw_protocols.py`) gave twelve protocols; all twelve work: Nunchuk, DS2408, DS2433, ST7735, 93C46 Microwire, parallel bus,
-DCF77, stepper motor, HDMI-CEC, FlexRay at 10 Mbit/s (header and frame CRC checked by the decoder), the Commodore IEC bus, and the
-MLX90614 at the I2C layer (sigrok's decoder for that chip is unfinished; see [decoders.md](decoders.md)). 10BASE-T Ethernet and HDLC are checked against zlib's CRC-32 and the CRC-16/X.25 check value.
+| Group | How the protocols were chosen | How many | Who wrote the firmware |
+|---|---|---|---|
+| Hand-written | by us (UART in 7 frame formats, SPI modes 0 to 3, I2C, JTAG, SWD, MDIO, CAN, LIN, 1-Wire, MIDI, Modbus, DMX512, NEC, RC5, WS2812, WS2801, USB low-speed, I2S, Wiegand, DALI, SPI flash and LM75 with the chip as the device, PS/2, and devices on the generic SPI and I2C programs) | 29 decoders | us |
+| First public draw | 12 random draws from sigrok's decoder list (fixed seed; the draw was published with its first implementations, so it is not pre-registered) | 13 decoders (12 draws) | us |
+| Blind, random | 43 drawn at random in four steps (6, 20, 12, then the 5 left over from the third pool), seeds committed before any agent started; the pools were filtered by us | 43 | a fresh language-model agent each, which could read the repository |
+| Blind, not drawn | when the pool was empty, the 19 decoders our own list had set aside as "not protocols" but that read a pin or a bus; **not a random draw**, nothing chosen or dropped | 19 | the same kind of agent |
 
-**Blind test.** To avoid showing only what we chose, 43 more protocols were drawn at random (three draws, seeds fixed and committed
-before anything was written; the five left over from the third were run afterwards) and handed to 43 separate agents with a fresh context, who had only the instruction set, the assembler
-and a bench. First six: Qi wireless charging, TDM audio, RC-6 infrared, STM8 SWIM, S/PDIF and the ENC28J60 Ethernet controller.
-Then twenty: ATSHA204A, DS28EA00, MXC6225XU, MRF24J40, nRF24L01, Oregon Scientific OOK, Amulet ASCII, DSI, CC1101, AC'97, OOK,
-Maple Bus, PCA9571, GPIB, IEEE-488, RTC-8564, NES gamepad, ADE77xx, EM4100 and T55xx. Then twelve: SDA2506, ADNS-5020, EM4305, X2444M,
-SD card, TCA6408A, RFM12, AM230x, AVR PDI, TLC5620, OOK visualisation and the PT2262 remote-control encoder; the last five were ADF435x, AUD, AVR ISP, PAN1321 and PWM. All 43 decode exactly as
-sent in sigrok, and the firmware replays on the RTL with every output pin equal to the model's at every clock. Eighteen of the thirty-seven
-after the first six needed new firmware; the others ran on programs we already had (`spi_host`, `i2c_master`, `stream_tx` and so on).
-Thirty-two of those thirty-seven are proven on time by the certifier; five are not (the four that reuse `stream_tx`, and AC'97), and are
-shown only by running. The limits they hit
-(BCLK about 1.2 MHz, S/PDIF at 19.5 kHz frames, SWIM filling program memory, no carrier for infrared or radio, AC'97's receiver
-above 2.5 MHz, Maple Bus at half speed, no timeout on GPIB handshakes, an SD card at 385 kHz on one data line) are listed with the results in
-[blind/RESULTS.md](../blind/RESULTS.md). The agents are language models of the same family as our own assistant, not human
-strangers; that file says so.
+**What "blind" does and does not mean here.** Each agent got the instruction set, our documentation, the assembler, the cycle model, 35 example programs,
+sigrok's decoder source and the earlier agents' work; it could read the whole repository. They are language models of the same family as the
+assistant that helped build the project, not outside engineers. 33 of the 62 came with their own firmware (a few are small variants of ours); the other 29 reused our programs
+unchanged and wrote only the host-side byte sequence, so the host, not the chip, runs the sequence step by step (one mailbox word per bus byte, bytes about 1000 clocks apart
+on SPI and I2C). The test shows that the chip can be programmed for a new protocol from its documentation, not that outside people can. Details, limits and every decoder bug
+found are in [blind/RESULTS.md](../blind/RESULTS.md).
 
-**Every sigrok decoder.** After those draws the random pool was empty. Our own list had set aside 28 decoders as "not protocols" before the first draw; nineteen of
-them read a pin or a bus, so they were run the same way: LPC, USB Power Delivery, Miller coding, Morse, Gray-code encoders, seven-segment displays, a Z80 and an 8048 bus,
-CFP and XFP module registers, EDID and HDCP over DDC, MIPS EJTAG, STM32 JTAG, SSI32, USB control requests, and ARM TPIU, ITM and ETM trace. This batch is **not a random draw**
-(there was nothing left to draw from; nothing was chosen or dropped), and it needed nine new firmware programs for ten protocols (the two JTAG ones share one) against nine
-that reused programs we already had. The remaining eight of sigrok's 112 decoders (`counter`, `jitter`, `timing`, `guess_bitrate`, `signature`, `common`, `i2cdemux`,
-`i2cfilter`) measure or filter and read no wire. So every protocol decoder sigrok has, 104 of 112, has run on the chip; a script
-(`tools/sigrok_accounting.py`, output in [sigrok_accounting.md](sigrok_accounting.md)) fails if one has no entry. Honest limits: the Z80 bus needs two external
-latches (modelled in the check), five of the nineteen are shown on time only by running, and the four ARM and USB-PD ones only play bits that the host built.
+**What was checked, on what.** sigrok decodes the pins of the cycle-accurate model. Each run is then replayed on the RTL, and every RTL output pin
+except the host link's MISO equals the model's at every clock (45 runs, 34.8 million clocks for the last batch alone; `blind/replay_all.sh`, not part of CI).
+Of the 37 protocols of batches 2 to 4, 32 are proven on time by the certifier, 5 only by running. Of the last 19, 12 are certified, two vacuously (no deadlines to prove), and 5 are shown only by running.
+The limits they hit (BCLK about 1.2 MHz, S/PDIF at 19.5 kHz frames, SWIM filling program memory, no carrier for infrared or radio, AC'97's receiver
+above 2.5 MHz, Maple Bus at half speed, an SD card at 385 kHz on one data line, a Z80 bus that needs two external latches) are listed with the results.
+
+**What sigrok did not judge.** Four decoders crash or misbehave on correct input and ran on a private patched copy (SWIM, Amulet ASCII, AVR PDI, RFM12); `qi` avoids a header the decoder
+crashes on; for LPC the decoder reads START one clock late, so its run uses a waveform that is not strict LPC and the strict one is checked by our own monitor; for EM4305 and T55xx the
+firmware had to follow the decoder's timing windows, which disagree with the datasheets. Some decoders read only part of the wire (GPIB handshakes, the Z80 address latches, the Gray-code
+index, the seven-segment digit selects, SD data blocks): the rest is checked by our own models. MLX90614 is checked at the I2C layer only because sigrok's decoder for it is unfinished.
+The four ARM and USB-PD protocols are bits the host built and the chip plays. 10BASE-T and HDLC have no sigrok decoder and are checked against CRC check values.
 
 ## 2. Protocols shown
 
@@ -62,7 +53,7 @@ FCS; transmit only). Thirty-five programs in all, with an assembler and a browse
 ## 3. What is unique
 
 - **A barrel pipeline with hardware-timed pins.** Four threads share one pipeline, one instruction each in turn,
-  so a thread's timing never depends on the others. A pin write is queued and takes effect on the thread's next tick,
+  so a thread's timing does not depend on the other threads (the host's use of the one memory port can still delay it by 4 clocks, which the timing certifier does not model; see [timing-check.md](timing-check.md)). A pin write is queued and takes effect on the thread's next tick,
   so edges land on the grid however long the instructions around them took.
 - **A serial unit and a CRC unit** for what is too fast or too fiddly to bit-bang: NRZI, bit stuffing (USB, HDLC, CAN),
   Manchester, differential pins, end-of-packet detection, CRC-5/16/32 in one shared datapath.
@@ -88,11 +79,13 @@ FCS; transmit only). Thirty-five programs in all, with an assembler and a browse
 
 ## 5. Physical result, stated plainly
 
-Passing the Tiny Tapeout flow at a 15 ns clock: 34,528 standard cells and one SRAM macro, 45% of the core,
-0 DRC, LVS and antenna violations. The worst setup slack in the slowest corner is **+0.11 ns**, which is thin.
-OpenROAD's IR-drop report is switched off because it flags the SRAM macro's LEF obstruction band (a known
+Passing the Tiny Tapeout flow at a 15 ns clock (from the CI run of the final commit; the logs are CI artifacts, not in the repository): 34,528 standard cells and one SRAM macro, 45% of the core,
+0 routing DRC, LVS and antenna violations in the flow's own reports. The worst setup slack in the slowest corner is **+0.11 ns**, which is thin.
+The Tiny Tapeout precheck (KLayout DRC with the sg13cmos5l rule deck, pin, boundary and layer checks) and the gate-level test pass.
+**Checks that are switched off in `src/config.json`:** OpenROAD's IR-drop report (it flags the SRAM macro's LEF obstruction band, a known
 failure of this flow version that other entries and the unmodified Tiny Tapeout SRAM example reach too; the GDS has no metal there and
-LVS matches). The LEF is not edited. Details in [writeup.md](writeup.md#third-version-an-sram-data-memory).
+LVS matches), and, as part of the SRAM integration, the flow's own Magic DRC, KLayout DRC and XOR and the PDN-violation and illegal-overlap error exits.
+The DRC that is evidence for the final GDS is therefore the precheck's. The LEF is not edited. Details in [writeup.md](writeup.md#third-version-an-sram-data-memory).
 
 ## 6. Limits
 

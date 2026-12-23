@@ -148,7 +148,7 @@ To use the chip, a host microcontroller:
 3. assigns pins with `PINOWN` and a start address with `SETPC`
 4. starts it with `RUN`, then sends and receives data through the mailbox
 
-The bit-clock step for a tick every N system clocks is `round(2^24 / N)`.
+The bit-clock step for a tick every N system clocks is `floor(2^24 / N)`. The spacing between ticks is exactly N clocks only when N divides 2^24; otherwise it is N or N+1 clocks and the average rate is right to a few parts per million.
 
 ## External hardware
 

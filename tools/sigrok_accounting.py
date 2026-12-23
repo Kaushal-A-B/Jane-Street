@@ -6,7 +6,9 @@ decodes nothing on a wire. Fails if a decoder has no entry, or if an entry point
     tools/sigrok_accounting.py --sigrok-dir /usr/share/libsigrokdecode/decoders --write docs/sigrok_accounting.md
 """
 import argparse
+import glob
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,19 +29,54 @@ TOOLS = {
 }
 
 
+# decoders that are in the hand-written table but not decoded by their own sigrok decoder
+PARTIAL = {"mlx90614": "checked at the I2C layer only: sigrok's own mlx90614 decoder is unfinished (`docs/decoders.md`)"}
+
+
+_TOK = None
+
+
+def spec_tokens():
+    """Every decoder id that appears in a string literal of the tests (the specs handed to sigrok-cli look like "i2c,eeprom24xx:addr=..")."""
+    global _TOK
+    if _TOK is None:
+        _TOK = set()
+        for f in glob.glob(os.path.join(ROOT, "test", "*.py")):
+            for m in re.finditer(r'"([^"\n]*)"|\'([^\'\n]*)\'', open(f).read()):
+                _TOK.update(re.split(r"[,:]", m.group(1) if m.group(1) is not None else m.group(2)))
+    return _TOK
+
+
+# caveats of the blind runs that the table should show (see blind/RESULTS.md)
+BLIND_NOTES = {
+    "swim": "decoder needed a private patched copy", "amulet_ascii": "decoder needed a private patched copy", "avr_pdi": "decoder needed a private patched copy",
+    "rfm12": "decoder needed a private patched copy", "qi": "avoids a header the decoder crashes on",
+    "lpc": "decoder reads START one clock late: sigrok run uses a waveform that is not strict LPC, the strict one is checked by our own monitor",
+    "miller": "decoder reports every frame as 0 d 0", "graycode": "decoder has no index input: the index pulse is checked on the pins only",
+    "seven_segment": "decoder has no digit-select input: selects are checked on the pins only",
+    "z80": "needs two external address latches, modelled in the check", "em4305": "firmware follows the decoder's timing windows, which disagree with the datasheet",
+    "t55xx": "firmware follows the decoder's timing windows, which disagree with the datasheet",
+    "usb_power_delivery": "host builds the message, the chip plays the bits", "arm_tpiu": "host builds the frames, the chip plays the bits",
+    "arm_itm": "host builds the packets, the chip plays the bits", "arm_etmv3": "host builds the packets, the chip plays the bits",
+}
+
+
 def classify(ids):
     rows = []
     for i in ids:
         blind = os.path.join(ROOT, "blind", i)
         if i in TOOLS:
             rows.append((i, "tool", TOOLS[i], None))
-        elif os.path.isfile(os.path.join(blind, "check.py")):
+        elif os.path.isfile(os.path.join(blind, "check.py")) and i in open(os.path.join(blind, "check.py")).read():
             batch = ("1" if i in d.BLIND_ONE else "2" if i in d.BLIND_TWO else "3 or 4" if i in d.BLIND_THREE else "5" if i in d.BLIND_FIVE else "?")
-            rows.append((i, "blind", f"run by a separate agent (batch {batch}), `blind/{i}/`", batch))
+            rows.append((i, "blind", f"run by a separate agent (batch {batch}), `blind/{i}/`" + (f"; {BLIND_NOTES[i]}" if i in BLIND_NOTES else ""), batch))
         elif i in d.COVERED or i in d.FIRST_DRAW:
-            doc = open(os.path.join(ROOT, "docs", "decoders.md")).read()
-            rows.append((i, "table", "in the table of `docs/decoders.md`" if f" {i} " in doc or f"| {i} " in doc or f", {i}" in doc or f"{i}," in doc
-                         else "MISSING FROM docs/decoders.md", None))
+            if i in PARTIAL:
+                rows.append((i, "table", PARTIAL[i], None))
+            elif i in spec_tokens():
+                rows.append((i, "table", "in the table of `docs/decoders.md`, decoded in `test/`", None))
+            else:
+                rows.append((i, "missing", "listed as covered but no test in test/ passes it to sigrok", None))
         else:
             rows.append((i, "missing", "no entry", None))
     return rows

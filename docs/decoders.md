@@ -70,7 +70,8 @@ and in what the host sends.
 
 To avoid showing only what we picked, `tools/draw_protocols.py` draws protocols at random from sigrok's decoder list
 (112 decoders; 56 left after removing disassemblers, helpers and the protocols already covered). The seed string
-`jane-street-protocol-emulator-asic-2027-01-18` was fixed before the first draw and the draw was run once. The first twelve:
+`jane-street-protocol-emulator-asic-2027-01-18` (the date is the competition deadline, 18 January 2027) was the one used for the first draw and the draw was run once. Be aware that the script was committed together with the first
+implementations, so nothing in git shows the seed was fixed beforehand (the seeds of the blind draws were committed before any agent started), and that we removed decoders from the pool ourselves (the lists are in the script). The first twelve:
 
 | Drawn | Result |
 |---|---|
@@ -81,14 +82,14 @@ To avoid showing only what we picked, `tools/draw_protocols.py` draws protocols 
 | ds243x | done (row 33) |
 | st7735 | done (row 34); needed a D/C output pin and 1 to 8 bit transfers added to `spi_host` |
 | dcf77 | done (row 37), with a waveform table written by the host |
-| flexray | done (row 40): the host builds the bit stream (byte start sequences, CRC-11 and CRC-24), `stream_tx` plays it from the data memory at one bit per 6 clocks, 10 Mbit/s at 60 MHz |
+| flexray | done (row 40): the host builds the bit stream (byte start sequences, CRC-11 and CRC-24), `stream_tx` plays it from the data memory at one bit per 6 clocks, 10 Mbit/s at a 60 MHz clock (the demonstration clock; the design closes timing at 66.7 MHz, where the same program gives 11.1 Mbit/s) |
 | mlx90614 | done at the I2C layer. sigrok's mlx90614 decoder is marked "quick hack" in its source and only accepts a sequence a real device never sends; the SMBus read, with its PEC (CRC-8) checked in the test, is verified by the I2C decoder |
 | cec | done (row 39) |
 | eeprom93xx | done (row 35); needed an active-high chip select and 1 to 8 bit transfers in `spi_host` |
 | stepper_motor | done (row 38) |
 
 After the first draw, 43 more were drawn and run blind (`blind/RESULTS.md`), and then the 19 that our own list had set aside as "not protocols" were run too, so
-**every protocol decoder in sigrok is covered**: 42 here, 62 blind, and the other 8 of its 112 measure or filter and read no wire (`sigrok_accounting.md`).
+**every protocol decoder in sigrok has a test that drives the chip's pins into it**: 42 here, 62 blind, and the other 8 of its 112 measure or filter and read no wire (`sigrok_accounting.md`). "Has a test" is not "decoded everything": four decoders needed a patched private copy, MLX90614 is checked at the I2C layer only, and some read only part of the wire (`blind/RESULTS.md`).
 
 Twelve of twelve. Getting there changed the firmware in five places (the SPI host above, a 24-word parallel bus writer, a
 70-word CEC initiator, a 46-word bit-stream player, a 69-word IEC talker); the CPU, the serial unit and the RTL did not change.

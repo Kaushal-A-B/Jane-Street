@@ -51,3 +51,34 @@ jobs:
             test/tb.fst
             test/results.xml
             test/output/*
+
+  # Every blind-test check (blind/<protocol>/check.py): the cycle-accurate model drives the pins and sigrok's own decoders must read back what was sent.
+  blind:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Install sigrok
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y sigrok-cli
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Run every blind check
+        shell: bash
+        run: |
+          # some checks build a private decoder directory from $SIGROK_PREFIX/usr/share/libsigrokdecode
+          mkdir -p /tmp/sigrok/root/usr/share
+          ln -s /usr/share/libsigrokdecode /tmp/sigrok/root/usr/share/libsigrokdecode
+          export SIGROK_PREFIX=/tmp/sigrok/root
+          blind/run_all.sh
+
+      - name: Logs of the failed checks
+        if: failure()
+        shell: bash
+        run: for f in /tmp/blind_*.log; do echo "=== $f"; tail -15 "$f"; done
