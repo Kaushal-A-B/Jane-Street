@@ -48,7 +48,7 @@ The three required ones (UART, SPI, I2C) run **together, one per thread**, with 
 grid to the clock while the other threads run. Both stretch goals are covered: **USB low-speed** in both directions
 (SYNC, NRZI, bit stuffing, CRC-5, CRC-16, SE0) and **10BASE-T** frame transmit (Manchester, preamble, SFD,
 FCS; transmit only). Thirty-five programs in all, with an assembler and a browser playground
-(https://kaushal-a-b.github.io/Jane-Street/).
+(https://kaushal-a-b.github.io/Rotor/).
 
 ## 3. What is unique
 
@@ -101,4 +101,4 @@ LVS matches). The LEF is not edited. Details in [writeup.md](writeup.md#third-ve
 | Everything, in order | [writeup.md](writeup.md) |
 | Programs | `programs/`, assemble with `tools/pwasm.py` |
 | Run the tests | `cd test && make` (needs Icarus Verilog, cocotb, and `sigrok-cli` for the decoder checks) |
-| Waveforms and playground | https://kaushal-a-b.github.io/Jane-Street/ |
+| Waveforms and playground | https://kaushal-a-b.github.io/Rotor/ |

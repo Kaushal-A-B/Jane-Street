@@ -19,7 +19,7 @@ firmware, all at once, one per thread.
 `docs/site/` is a static project site (plain HTML, CSS and JavaScript, no build step): an overview with the
 architecture and a gallery of the protocols and their waveforms, an assembly playground that runs
 `tools/pwasm.py` unmodified in the browser (Pyodide), and a pin waveform viewer. The intended address is
-https://kaushal-a-b.github.io/Jane-Street/. To look at it locally:
+https://kaushal-a-b.github.io/Rotor/. To look at it locally:
 
 ```
 cd docs/site && python3 -m http.server 8000     # then open http://localhost:8000/
