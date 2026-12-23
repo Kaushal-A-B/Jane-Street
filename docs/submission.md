@@ -92,7 +92,7 @@ In the last batch the blind agents needed between about a dozen and thirty tool 
 | Formal | SymbiYosys proofs of thread isolation, pin timing and reset values, by k-induction on a copy of the core with 16-word memories (not protocol correctness; [formal.md](formal.md)) |
 | Timing proof for firmware | `tools/pwcheck.py` |
 | Gate level | simulation of the placed netlist in CI (`gl_test`), and a SAT proof that the routed netlist is the same circuit as the RTL, registers matched one to one, with a planted-fault control ([equivalence.md](equivalence.md)) |
-| Mutation testing | `tools/mutate.py` breaks the RTL one token at a time: 33 of 40 random mutants were caught, the 7 survivors exposed four real test gaps (fixed) and three equivalent or dead changes ([mutation.md](mutation.md)) |
+| Mutation testing | `tools/mutate.py` breaks the RTL one token or statement at a time. The unadapted score on the current RTL is 50 of 60 random mutants caught (83%); the 10 survivors are one proved equivalent, four real test gaps (since covered by tests), five not provable ([mutation.md](mutation.md)). Earlier campaigns scored 33 of 40 and 26 of 30, measured after adapting tests |
 | Flow | Tiny Tapeout GDS, precheck, gate-level test and viewer all pass in CI; 8x4 tiles at 66.7 MHz |
 
 ## 5. Physical result, stated plainly

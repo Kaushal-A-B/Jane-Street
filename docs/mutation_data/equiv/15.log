@@ -1,1 +1,7 @@
 mutant 15: src/pw_core.v:363 [slice-msb-1]  crc_d4 <= res3[14:6];
+result: NOT-PROVEN (registers of the mutant do not match the original's)
+Traceback (most recent call last):
+  File "/srv/asic-comp/docs/mutation_data/modeldiff.py", line 10, in <module>
+    lines = open(sys.argv[1], errors="replace").read().splitlines()
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/mutation_equiv/w15/prove.log'

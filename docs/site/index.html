@@ -89,7 +89,7 @@
       <div class="stat"><div class="n">66.7<small>MHz</small></div><div class="l">Clock, 15 ns</div><div class="d">Worst setup slack +1.63 ns in the slowest corner (1.08 V, 125 C)</div></div>
       <div class="stat"><div class="n">8x4<small>tiles</small></div><div class="l">Tiny Tapeout IHP</div><div class="d">36,251 standard cells filling 47% of the core</div></div>
       <div class="stat"><div class="n">35</div><div class="l">Firmware programs</div><div class="d">Buses, industrial and hobby protocols, and two device emulations</div></div>
-      <div class="stat"><div class="n">138</div><div class="l">RTL tests</div><div class="d">cocotb, including a lockstep run of random programs against a Python model</div></div>
+      <div class="stat"><div class="n">141</div><div class="l">RTL tests</div><div class="d">cocotb, including a lockstep run of random programs against a Python model</div></div>
       <div class="stat"><div class="n">5</div><div class="l">Formal property groups</div><div class="d">Proved for every program by k-induction; 3 of 3 injected faults caught</div></div>
       <div class="stat"><div class="n">6</div><div class="l">Gate-level tests pass</div><div class="d">On the final netlist, in the Tiny Tapeout flow and locally</div></div>
       <div class="stat"><div class="n">0</div><div class="l">DRC, LVS, antenna violations</div><div class="d">Magic DRC and Netgen LVS report no differences</div></div>
@@ -333,7 +333,7 @@
   <div class="wrap">
     <h2 id="ver-h">Verification</h2>
     <ul class="checks">
-      <li><div><b>138 cocotb tests on the RTL</b><span>About half an hour in CI. A lockstep test runs 24 random programs, six on each thread at once, and compares every register, the flag and the PC with a Python model of the instruction set.</span></div></li>
+      <li><div><b>141 cocotb tests on the RTL</b><span>About half an hour in CI. A lockstep test runs 24 random programs, six on each thread at once, and compares every register, the flag and the PC with a Python model of the instruction set.</span></div></li>
       <li><div><b>Every protocol against an independent model of the other end</b><span>Bit-level encoders and decoders for USB and Ethernet, device models for UART, SPI, I2C, PS/2, and a JTAG state machine. The CRC unit is checked against published CRC-32 and CRC-16/USB check values.</span></div></li>
       <li><div><b>Negative tests</b><span>A program that is too slow must set the late flag; bad CRC, bad PID, bad parity and framing errors must be rejected.</span></div></li>
       <li><div><b>Gate-level simulation passes</b><span>6 tests on the final netlist in the Tiny Tapeout flow, and the same 6 pass locally. The first run found a real problem that RTL simulation had hidden: a register file with no reset. It is now cleared by the flops' asynchronous reset.</span></div></li>

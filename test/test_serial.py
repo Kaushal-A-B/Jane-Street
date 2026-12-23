@@ -512,6 +512,91 @@ async def test_serial_flags_after_reset_clear_and_host_reset(dut):
     assert await pw.mbx_recv(1) == 0, "SUS is not clear after a host reset"
 
 
+RX_PLAIN = """
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, 0x8000
+        csrw r0, INIT
+        ldi  r0, 0
+        csrw r0, SCFG
+        ldi  r0, {tcfg}
+        csrw r0, TCFG
+        li   r0, {rxcfg}
+        csrw r0, RXCFG
+        {body}
+"""
+
+
+@cocotb.test(**skip_gl)
+async def test_reset_values_and_host_reset_of_flag_and_link_register(dut):
+    """Found by the third mutation campaign (docs/mutation.md): nothing read the branch flags straight after a chip reset
+    (they are read back by RDPC), and nothing checked that a host PCRST clears the link register."""
+    pw = await start(dut)
+    for t in range(4):
+        assert await pw.pc(t) == 0, f"thread {t}: PC or branch flag is not 0 after reset"
+    prog = """
+        call f
+        ldi  r1, 7
+        csrw r1, MBXO
+        halt
+f:      ldi  r0, 1
+        csrw r0, MBXO
+spin:   jmp  spin
+doret:  ret
+"""
+    syms = await pw.load_asm(1, prog)
+    await pw.run(0b0010)
+    assert await pw.mbx_recv(1) == 1
+    await pw.frame(0x03, 0, 0)                      # stop the thread, as the host does before a reset
+    await pw.frame(0x04, 0, 0b0010)                 # PCRST
+    await pw.frame(0x0C, 1, syms["doret"])          # SETPC: start at a RET
+    await pw.run(0b0010)
+    # the link register is 0 after PCRST, so the RET goes to address 0 and the program calls f again; a stale link register
+    # (the old call had set it to 1) would continue at address 1 and send 7
+    assert await pw.mbx_recv(1) == 1, "PCRST did not clear the link register"
+
+
+@cocotb.test(**skip_gl)
+async def test_receiver_overrun_flag(dut):
+    """Found by the third mutation campaign: two words arrive and the first is not read; SUS bit 4 must be set."""
+    pw = await start(dut)
+    period = 60
+    body = "wait:\n        csrr r0, SUS\n        tbit r0, 4\n        bf   wait\n        csrw r0, MBXO\n        halt"
+    pw.set_ui(0, 1)
+    await pw.load_asm(1, RX_PLAIN.format(tcfg="0 | T_FALL | T_RSRUN", rxcfg=1, body=body), step_defs(period))
+    await pw.run(0b0010)
+    await settle(pw, 300)
+    for b in [0, 1] * 20:
+        pw.set_ui(0, b)
+        await settle(pw, period)
+    pw.set_ui(0, 1)
+    flags = await pw.mbx_recv(1)
+    assert flags & 0x10, f"overrun flag missing: {flags:#x}"
+    assert flags & 0x04, "the first word must still be marked full"
+
+
+@cocotb.test(**skip_gl)
+async def test_receiver_idle_level_is_bit_12_of_rxcfg(dut):
+    """Found by the third mutation campaign: the level assumed before the first NRZI bit comes from RXCFG bit 12, not bit 13.
+    A line held high decodes as all ones when the idle level is high and as a zero followed by ones when it is low."""
+    pw = await start(dut)
+    period = 60
+    body = "wait:\n        csrr r0, SUS\n        tbit r0, 2\n        bf   wait\n        csrr r1, RXD\n        csrw r1, MBXO\n        halt"
+    for rxcfg, want in [(1 | 2 | (1 << 12), 0xFFFF), (1 | 2 | (1 << 13), 0xFFFE)]:
+        await pw.frame(0x03, 0, 0)
+        await pw.frame(0x04, 0, 0xF)
+        pw.set_ui(0, 1)
+        await pw.load_asm(1, RX_PLAIN.format(tcfg="T_RUN", rxcfg=rxcfg, body=body), step_defs(period))
+        await pw.run(0b0010)
+        await settle(pw, 300)
+        for _ in range(20):
+            await settle(pw, period)
+        got = await pw.mbx_recv(1)
+        assert got == want, f"RXCFG {rxcfg:#x}: {got:#06x} != {want:#06x}"
+
+
 @cocotb.test(**skip_gl)
 async def test_transmitter_output_enable_survives_a_timed_pin_write(dut):
     """Found by mutation testing (tools/mutate.py): the transmitter switches its pin's output enable on in both POE and TOE.

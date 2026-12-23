@@ -128,8 +128,11 @@ my reading of the RTL, not a proof.
 | 47 | `pw_mem.v:97` the SRAM macro's `A_BIST_MEN` is tied to 1 | `NOT-PROVEN` (the macro is a black box, its pin differs) | not provable in this tool: BIST is off (`A_BIST_EN` is 0), so the pin should have no effect; that is a property of the macro, not of this RTL |
 
 Four real test gaps (8, 16, 35, 42), all in the serial unit and host-command reset paths; the first two campaigns' six gaps were in the same
-area (flags and resets of the serial unit). I did not add tests: each idea above is for the maintainer to decide. After adding them,
-`tools/mutate.py --retest docs/mutation_data/campaign3.json` runs the survivors again (the score is then no longer unadapted).
+area (flags and resets of the serial unit). After the campaign was archived (commit `c84dc0e`) three tests were added to `test/test_serial.py`; gaps 8 and 42 share the first (`test_reset_values_and_host_reset_of_flag_and_link_register`, `test_receiver_overrun_flag`,
+`test_receiver_idle_level_is_bit_12_of_rxcfg`). They pass on the unmodified RTL and each fails on the mutants it was written for:
+I built mutants 8, 16, 35 and 42 with `docs/mutation_data/mutant_src.py` and ran the new tests on each (8 and 42 fail the first,
+16 the third, 35 the second). The score of 50 of 60 above is the score before these tests and is the one to quote; the tests were
+not run against the other five unproved survivors, which no test idea reaches.
 
 ### How much to trust the equivalence check
 

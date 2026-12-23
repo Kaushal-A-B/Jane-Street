@@ -207,7 +207,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
 
 ## Verification
 
-- 138 cocotb tests run on the RTL (28 minutes in CI): the protocol tests, the sigrok checks, the
+- 141 cocotb tests run on the RTL (28 minutes in CI): the protocol tests, the sigrok checks, the
   cycle-model matching of every program, memory, CRC and serial-unit tests.
 - A lockstep test runs 24 random programs, six on each of the four threads
   at once, and compares every register, the flag and the PC with a Python model
@@ -233,6 +233,10 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   the error flag, host reset of the serial unit, rewriting TCFG while the clock runs), now covered, and three equivalent or dead changes.
   A second campaign (30 mutants, another seed) caught 26 and exposed two more gaps (a host command clearing every thread's late flag;
   the serial transmitter's pin enable lost after a timed pin write), now covered; the other two survivors are equivalent.
+  Both of those scores were measured after tests had been added for the survivors of the first. A third campaign on the current RTL, with
+  nothing adapted beforehand (60 mutants, 27 operators, seed 3), killed 50 (83%); one of the 10 survivors is proved equivalent with Yosys, four were
+  test gaps (the reset value of the branch flags, the NRZI idle level, the receiver overrun flag, the link register after a host reset;
+  now covered by three tests), and five could not be proved or tested (documented one by one in `docs/mutation.md`).
 - Negative tests: a program that is too slow must set the late flag; bad CRC,
   bad PID, bad parity and framing errors must be rejected.
 - Cycle model: `tools/pwsim.py` is a second, independently written description of the
