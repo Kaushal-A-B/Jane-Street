@@ -36,11 +36,16 @@ FIRST_DRAW = {"iec", "nunchuk", "ds2408", "parallel", "ds243x", "st7735", "dcf77
               "stepper_motor", "microwire"}
 
 
+# the seed string of each draw, committed before that draw was run
+SEEDS = {"first": "jane-street-protocol-emulator-asic-2027-01-18", "blind": "jane-street-protocol-emulator-blind-test-2027-01-18",
+         "blind2": "jane-street-protocol-emulator-blind-batch2-2027-01-18", "blind3": "jane-street-protocol-emulator-blind-batch3-2027-01-18"}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sigrok-dir")
     ap.add_argument("--pool-file")
-    ap.add_argument("--seed", default="jane-street-protocol-emulator-asic-2027-01-18")
+    ap.add_argument("--seed", default=None, help="default: the seed that was committed for the chosen pool (see SEEDS)")
     ap.add_argument("-n", type=int, default=12)
     ap.add_argument("--blind3", action="store_true", help="the pool of the third blind batch: also without the twenty of the second")
     ap.add_argument("--blind2", action="store_true", help="the pool of the second blind batch: also without the six of the first blind test")
@@ -53,8 +58,9 @@ def main():
     later = a.blind2 or a.blind3
     pool = sorted(set(ids) - NOT_PROTOCOLS - COVERED - (FIRST_DRAW if (a.blind or later) else set()) - (BLIND_ONE if later else set())
                   - (BLIND_TWO if a.blind3 else set()))
-    print(f"{len(ids)} decoders, {len(pool)} in the pool, seed {a.seed!r}")
-    for i, d in enumerate(random.Random(a.seed).sample(pool, a.n), 1):
+    seed = a.seed or SEEDS["blind3" if a.blind3 else "blind2" if a.blind2 else "blind" if a.blind else "first"]
+    print(f"{len(ids)} decoders, {len(pool)} in the pool, seed {seed!r}")
+    for i, d in enumerate(random.Random(seed).sample(pool, a.n), 1):
         print(f"{i:2}  {d}")
 
 

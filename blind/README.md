@@ -57,3 +57,5 @@ This batch is **not a random draw**: all nineteen were run, none chosen or dropp
 The eight decoders still not run (`common`, `counter`, `guess_bitrate`, `jitter`, `timing`, `signature`, `i2cdemux`, `i2cfilter`) measure or filter and read no wire.
 `docs/sigrok_accounting.md` lists every one of sigrok's 112 decoders with how it is covered, and `tools/sigrok_accounting.py --check` fails if one has no entry.
 
+To check any draw: `tools/draw_protocols.py --sigrok-dir <libsigrokdecode decoders> [--blind -n 6 | --blind2 -n 20 | --blind3 -n 12]` prints the list again. Each mode
+uses the seed string that was committed before its draw (`SEEDS` in the script); the five protocols of the third pool that were not in its twelve are the fourth batch.
