@@ -138,7 +138,7 @@ sensor firmware against behavioural models of the other end. The pin waveforms a
 short subset. The formal properties are in `formal/`:
 
 ```
-cd formal && SBY=sby ./run.sh prove       # needs SymbiYosys and Z3
+formal/run.sh prove cover cover_prog      # needs SymbiYosys, Yosys and Z3; what is and is not proved: docs/formal.md
 ```
 
 To use the chip, a host microcontroller:

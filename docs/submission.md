@@ -89,7 +89,7 @@ In the last batch the blind agents needed between about a dozen and thirty tool 
 | Independent decoders | sigrok decodes forty-one protocols and devices from the pins ([decoders.md](decoders.md)), and with the blind test every protocol decoder it has ([sigrok_accounting.md](sigrok_accounting.md)) |
 | RTL tests | cocotb on Icarus: every protocol against a model of the other end; a lockstep test against a Python model of the ISA on random programs |
 | Cycle model | `tools/pwsim.py` matches the RTL's pins at every clock on all programs and on random chips |
-| Formal | SymbiYosys proofs of thread isolation and pin timing |
+| Formal | SymbiYosys proofs of thread isolation, pin timing and reset values, by k-induction on a copy of the core with 16-word memories (not protocol correctness; [formal.md](formal.md)) |
 | Timing proof for firmware | `tools/pwcheck.py` |
 | Gate level | simulation of the placed netlist in CI (`gl_test`), and a SAT proof that the routed netlist is the same circuit as the RTL, registers matched one to one, with a planted-fault control ([equivalence.md](equivalence.md)) |
 | Mutation testing | `tools/mutate.py` breaks the RTL one token at a time: 33 of 40 random mutants were caught, the 7 survivors exposed four real test gaps (fixed) and three equivalent or dead changes ([mutation.md](mutation.md)) |

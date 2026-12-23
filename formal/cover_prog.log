@@ -1,0 +1,134 @@
+# formal log: cover_prog   (cover_prog: depth 26)
+# date:       2026-12-23T16:24:59Z
+# git HEAD:   28091ef4fd18fb53d6ecd4dcde45aa1ea01ba22e
+# working tree: files under src/ and the formal inputs DIFFER from HEAD (uncommitted):
+#    M formal/core.sby
+#    M formal/props.vh
+#    M formal/run.sh
+# sha256 of the files the result depends on:
+#   4d408f45b3ea0b80d4b836d14f244b4ce42f4cfe03ec099269c850e3eaec3933  src/project.v
+#   91ff8e6a2d9c236338dbcc38f690686635f066f584e1de7cc6a7285c4feb5f23  src/pw_core.v
+#   e69c80394cc31e57395460612f7c78b17fd74bc06e06670e675a45e2a2ba052d  src/pw_host.v
+#   910b6db1c3d723844f99f97ff58f5d657d281e77203e31c71c735614d3c48c8f  src/pw_mem.v
+#   1e12cae287db8f40f5ca60db2daf01b6d351dc78a16b659873ae8b826deec435  src/sram_bb.v
+#   e36411bbcfb093a040ac3846171454d9cfe5515735ea29d63695c0c3674578f1  formal/props.vh
+#   c2c03131f7ac39f8955db173a225c3e68a4b76d6a883c5eb7852bb1d204424d4  formal/core.sby
+#   7b65da95ccb53df40ac941bb372b5e1a671a09a46a4577cf5152822b9d34b03b  formal/run.sh
+# tools: sby=unknown SBY version  yosys=Yosys 0.33 (git sha1 2584903a060)  z3=Z3 version 5.5.0 - 64 bit
+# command:    sby -f core.sby cover_prog   (in /srv/asic-comp/formal/build)
+# changes to src/pw_core.v before checking (diff -u src/pw_core.v built copy):
+#   @@ -69,8 +69,8 @@
+#      end
+#    
+#      // ------------------------------------------------------------------ state
+#   -  localparam IMEM_WORDS = 160;         // program memory: latch array, 160 x 16
+#   -  localparam RAM_WORDS = 256;          // data memory: one SRAM macro, 256 x 16
+#   +  localparam IMEM_WORDS = 16;         // program memory: latch array, 160 x 16
+#   +  localparam RAM_WORDS = 16;          // data memory: one SRAM macro, 256 x 16
+#      localparam RAM_AW = 8;
+#      reg [RAM_AW-1:0] daddr [0:3];        // data pointer of each thread
+#      wire        d_repl1;                 // a host access takes the data port from a thread's data access
+#   @@ -765,4 +765,7 @@
+#        end
+#      endgenerate
+#    
+#   +`ifdef FORMAL
+#   +`include "props.vh"
+#   +`endif
+#    endmodule
+
+SBY 21:55:00 [core_cover_prog] Removing directory '/srv/asic-comp/formal/build/core_cover_prog'.
+SBY 21:55:00 [core_cover_prog] Copy '/srv/asic-comp/formal/build/pw_core.v' to '/srv/asic-comp/formal/build/core_cover_prog/src/pw_core.v'.
+SBY 21:55:00 [core_cover_prog] Copy '/srv/asic-comp/formal/build/pw_mem.v' to '/srv/asic-comp/formal/build/core_cover_prog/src/pw_mem.v'.
+SBY 21:55:00 [core_cover_prog] Copy '/srv/asic-comp/formal/build/props.vh' to '/srv/asic-comp/formal/build/core_cover_prog/src/props.vh'.
+SBY 21:55:00 [core_cover_prog] engine_0: smtbmc z3
+SBY 21:55:00 [core_cover_prog] base: starting process "cd core_cover_prog/src; yosys -ql ../model/design.log ../model/design.ys"
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \daddr with list of registers. See pw_core.v:583
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \scfg with list of registers. See pw_core.v:583
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \crcn with list of registers. See pw_core.v:582
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \crcp with list of registers. See pw_core.v:582
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \crcs with list of registers. See pw_core.v:582
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \rxones with list of registers. See pw_core.v:580
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \rxcfg with list of registers. See pw_core.v:580
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \rxc with list of registers. See pw_core.v:580
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \rxd with list of registers. See pw_core.v:580
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \txones with list of registers. See pw_core.v:578
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \txcfg with list of registers. See pw_core.v:578
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \txcn with list of registers. See pw_core.v:577
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \txc with list of registers. See pw_core.v:577
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \txdn with list of registers. See pw_core.v:577
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \txd with list of registers. See pw_core.v:577
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \mbo with list of registers. See pw_core.v:574
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \mbi with list of registers. See pw_core.v:573
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \soe with list of registers. See pw_core.v:572
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \sout with list of registers. See pw_core.v:571
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \poe with list of registers. See pw_core.v:570
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \pout with list of registers. See pw_core.v:569
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \smp with list of registers. See pw_core.v:568
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \tcfg with list of registers. See pw_core.v:564
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \init_r with list of registers. See pw_core.v:563
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \step with list of registers. See pw_core.v:562
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \phase with list of registers. See pw_core.v:561
+SBY 21:55:00 [core_cover_prog] base: Warning: Replacing memory \regs with list of registers. See pw_core.v:128
+SBY 21:55:06 [core_cover_prog] base: finished (returncode=0)
+SBY 21:55:06 [core_cover_prog] prep: starting process "cd core_cover_prog/model; yosys -ql design_prep.log design_prep.ys"
+SBY 21:55:09 [core_cover_prog] prep: finished (returncode=0)
+SBY 21:55:09 [core_cover_prog] smt2: starting process "cd core_cover_prog/model; yosys -ql design_smt2.log design_smt2.ys"
+SBY 21:55:09 [core_cover_prog] smt2: finished (returncode=0)
+SBY 21:55:09 [core_cover_prog] engine_0: starting process "cd core_cover_prog; yosys-smtbmc -s z3 --presat -c --noprogress -t 26  --append 0 --dump-vcd engine_0/trace%.vcd --dump-yw engine_0/trace%.yw --dump-vlogtb engine_0/trace%_tb.v --dump-smtc engine_0/trace%.smtc model/design_smt2.smt2"
+SBY 21:55:09 [core_cover_prog] engine_0: ##   0:00:00  Solver: z3
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:00  Checking cover reachability in step 0..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:00  Checking cover reachability in step 1..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:00  Checking cover reachability in step 2..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:00  Checking cover reachability in step 3..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:00  Checking cover reachability in step 4..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:00  Checking cover reachability in step 5..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:00  Checking cover reachability in step 6..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:00  Checking cover reachability in step 7..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:00  Checking cover reachability in step 8..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:01  Checking cover reachability in step 9..
+SBY 21:55:10 [core_cover_prog] engine_0: ##   0:00:01  Checking cover reachability in step 10..
+SBY 21:55:11 [core_cover_prog] engine_0: ##   0:00:01  Checking cover reachability in step 11..
+SBY 21:55:11 [core_cover_prog] engine_0: ##   0:00:01  Checking cover reachability in step 12..
+SBY 21:55:11 [core_cover_prog] engine_0: ##   0:00:01  Checking cover reachability in step 13..
+SBY 21:55:11 [core_cover_prog] engine_0: ##   0:00:01  Checking cover reachability in step 14..
+SBY 21:55:11 [core_cover_prog] engine_0: ##   0:00:02  Checking cover reachability in step 15..
+SBY 21:55:12 [core_cover_prog] engine_0: ##   0:00:02  Checking cover reachability in step 16..
+SBY 21:55:14 [core_cover_prog] engine_0: ##   0:00:04  Checking cover reachability in step 17..
+SBY 21:55:15 [core_cover_prog] engine_0: ##   0:00:05  Checking cover reachability in step 18..
+SBY 21:55:15 [core_cover_prog] engine_0: ##   0:00:05  Checking cover reachability in step 19..
+SBY 21:55:18 [core_cover_prog] engine_0: ##   0:00:09  Checking cover reachability in step 20..
+SBY 21:56:13 [core_cover_prog] engine_0: ##   0:01:03  Reached cover statement at props.vh:271.36-272.42 ($cover$props.vh:271$10166) in step 20.
+SBY 21:56:13 [core_cover_prog] engine_0: ##   0:01:03  Writing trace to VCD file: engine_0/trace0.vcd
+SBY 21:56:16 [core_cover_prog] engine_0: ##   0:01:06  Writing trace to Verilog testbench: engine_0/trace0_tb.v
+SBY 21:56:16 [core_cover_prog] engine_0: ##   0:01:06  Writing trace to constraints file: engine_0/trace0.smtc
+SBY 21:56:16 [core_cover_prog] engine_0: ##   0:01:06  Writing trace to Yosys witness file: engine_0/trace0.yw
+SBY 21:56:18 [core_cover_prog] engine_0: ##   0:01:08  Checking cover reachability in step 20..
+SBY 21:56:27 [core_cover_prog] engine_0: ##   0:01:17  Checking cover reachability in step 21..
+SBY 21:56:52 [core_cover_prog] engine_0: ##   0:01:42  Reached cover statement at props.vh:268.36-269.40 ($cover$props.vh:268$10165) in step 21.
+SBY 21:56:52 [core_cover_prog] engine_0: ##   0:01:42  Writing trace to VCD file: engine_0/trace1.vcd
+SBY 21:56:54 [core_cover_prog] engine_0: ##   0:01:44  Writing trace to Verilog testbench: engine_0/trace1_tb.v
+SBY 21:56:54 [core_cover_prog] engine_0: ##   0:01:44  Writing trace to constraints file: engine_0/trace1.smtc
+SBY 21:56:54 [core_cover_prog] engine_0: ##   0:01:44  Writing trace to Yosys witness file: engine_0/trace1.yw
+SBY 21:56:55 [core_cover_prog] engine_0: ##   0:01:46  Checking cover reachability in step 21..
+SBY 21:56:59 [core_cover_prog] engine_0: ##   0:01:49  Checking cover reachability in step 22..
+SBY 21:57:03 [core_cover_prog] engine_0: ##   0:01:53  Checking cover reachability in step 23..
+SBY 21:57:13 [core_cover_prog] engine_0: ##   0:02:03  Checking cover reachability in step 24..
+SBY 21:58:13 [core_cover_prog] engine_0: ##   0:03:03  waiting for solver (1 minute)
+SBY 21:58:57 [core_cover_prog] engine_0: ##   0:03:47  Reached cover statement at props.vh:263.36-266.76 ($cover$props.vh:263$10164) in step 24.
+SBY 21:58:57 [core_cover_prog] engine_0: ##   0:03:47  Reached cover statement at props.vh:258.36-261.39 ($cover$props.vh:258$10163) in step 24.
+SBY 21:58:57 [core_cover_prog] engine_0: ##   0:03:47  Writing trace to VCD file: engine_0/trace2.vcd
+SBY 21:58:59 [core_cover_prog] engine_0: ##   0:03:49  Writing trace to Verilog testbench: engine_0/trace2_tb.v
+SBY 21:58:59 [core_cover_prog] engine_0: ##   0:03:49  Writing trace to constraints file: engine_0/trace2.smtc
+SBY 21:58:59 [core_cover_prog] engine_0: ##   0:03:49  Writing trace to Yosys witness file: engine_0/trace2.yw
+SBY 21:59:01 [core_cover_prog] engine_0: ##   0:03:52  Status: passed
+SBY 21:59:01 [core_cover_prog] engine_0: finished (returncode=0)
+SBY 21:59:01 [core_cover_prog] engine_0: Status returned by engine: pass
+SBY 21:59:01 [core_cover_prog] summary: Elapsed clock time [H:MM:SS (secs)]: 0:04:01 (241)
+SBY 21:59:01 [core_cover_prog] summary: Elapsed process time [H:MM:SS (secs)]: 0:04:01 (241)
+SBY 21:59:01 [core_cover_prog] summary: engine_0 (smtbmc z3) returned pass
+SBY 21:59:01 [core_cover_prog] summary: trace: core_cover_prog/engine_0/trace0.vcd
+SBY 21:59:01 [core_cover_prog] summary: trace: core_cover_prog/engine_0/trace1.vcd
+SBY 21:59:01 [core_cover_prog] summary: trace: core_cover_prog/engine_0/trace2.vcd
+SBY 21:59:01 [core_cover_prog] DONE (PASS, rc=0)
+run.sh: task cover_prog exit status 0

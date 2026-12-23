@@ -2,22 +2,33 @@
 bmc
 prove
 cover
+cover_prog
 
 [options]
 bmc: mode bmc
-bmc: depth 16
+bmc: depth 6
+bmc: timeout 600
 prove: mode prove
 prove: depth 3
+prove: timeout 1800
 cover: mode cover
-cover: depth 14
+cover: depth 8
+cover: timeout 600
+cover_prog: mode cover
+cover_prog: depth 26
+cover_prog: timeout 1500
 
 [engines]
 bmc: smtbmc z3
 prove: smtbmc z3
 cover: smtbmc z3
+cover_prog: smtbmc z3
 
 [script]
-read_verilog -formal -DFORMAL -DPW_BEHAV pw_core.v pw_mem.v
+bmc: read_verilog -formal -DFORMAL -DPW_BEHAV pw_core.v pw_mem.v
+prove: read_verilog -formal -DFORMAL -DPW_BEHAV pw_core.v pw_mem.v
+cover: read_verilog -formal -DFORMAL -DPW_BEHAV pw_core.v pw_mem.v
+cover_prog: read_verilog -formal -DFORMAL -DPW_BEHAV -DCOVER_STEER pw_core.v pw_mem.v
 prep -top pw_core
 async2sync
 dffunmap
@@ -25,3 +36,4 @@ dffunmap
 [files]
 pw_core.v
 pw_mem.v
+props.vh

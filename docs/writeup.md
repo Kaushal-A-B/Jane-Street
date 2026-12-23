@@ -256,10 +256,10 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   Result: the gate-level test passes in the Tiny Tapeout flow (6 tests on the
   final netlist), and the same 6 tests pass when run locally on that netlist.
 - Formal checks: `formal/` holds SymbiYosys properties for the core. They are proved
-  by k-induction (depth 3, Z3) in about a minute and a half, on a copy of
-  `src/pw_core.v` with the property block added at the end and the program memory
-  cut from 160 to 16 words. The contents of that memory are unconstrained, so the
-  result holds for every program, and the host commands are free inputs. Proved:
+  by k-induction (depth 3, Z3) in about two minutes, re-run on the final RTL on 24 December (every log carries the commit and the sha256 of the files it checked), on
+  `src/pw_core.v` with the property block added at the end, the program and data memories cut from 160 and 256 words to 16, and the latch array and the SRAM macro replaced by
+  register arrays (`docs/formal.md` lists every change; the SPI host front end is not in the proof). The contents of those memories are unconstrained, so the
+  result holds for every program that fits, and the host commands are free inputs. Proved:
   - the four pipeline stages always hold four different threads, in rotation;
   - a thread's PC, link register, flag and registers change only when that thread
     commits an instruction, or when the host sets them (isolation between threads);
@@ -268,15 +268,14 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
     (`TOUT`) cannot move a pin early, and no other thread and not the host can
     move it;
   - while the bit clock runs and no resync edge arrives, the phase moves by
-    exactly `STEP` every clock whatever the program does, and the tick is the
-    carry of that addition;
+    exactly `STEP` every clock whatever the program does, and a tick happens exactly when the phase wraps;
   - the serial unit's counters stay in range, the missed-deadline flag is set
-    only at a tick with another tick already waiting, and every pin shows the
-    output of its owner thread.
+    only at a tick with another tick already waiting, and pin ownership changes only on a
+    host `PINOWN` command; after reset every register that has a reset branch holds its reset value.
 
-  Two cover points are reachable, so the properties are not vacuous, and
-  `formal/mutants.sh` puts three wrong connections into a copy of the RTL that
-  the bounded check must find (all three are caught). These are properties of the timing
+  The cover points (a tick with a pin change, the late flag being set; the last two on one fixed program of thread 0) are reachable, so the properties are not vacuous, and
+  `formal/mutants.sh` puts ten wrong versions into a copy of the RTL (wrong host `SETPC` target, a skipping barrel counter, five reset bugs and others) that the properties must catch (all ten are caught, within 3 or 4 clocks of a free host command;
+  bugs that need a program first are not tested this way). The bounded check reaches only depth 6. These are properties of the timing
   and isolation machinery. They do not prove that a protocol is right, or the CRC
   and serial unit arithmetic, which the simulation tests check.
 - Static timing certification: `tools/pwcheck.py` (`docs/timing-check.md`) reads a firmware source

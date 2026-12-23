@@ -1,0 +1,64 @@
+name: formal
+on: [push, workflow_dispatch]
+jobs:
+  formal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      # SymbiYosys, Yosys and Z3 from the YosysHQ OSS CAD Suite release builds
+      - name: Install the OSS CAD Suite
+        uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tool versions
+        run: |
+          sby --help | head -n 1
+          yosys -V
+          z3 --version
+
+      # k-induction (prove) and the reachability of the properties' premises (cover).
+      # Each task writes formal/<task>.log with the commit and file hashes at the top.
+      - name: Prove and cover
+        run: formal/run.sh prove cover
+
+      # The properties must catch deliberately wrong RTL (bounded check on copies).
+      - name: Mutant check
+        run: formal/mutants.sh
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-logs
+          path: |
+            formal/prove.log
+            formal/cover.log
+            formal/mutants.log
+
+  # The directed-program cover run is the slow one (about 7 minutes on the machine it was
+  # written on), so it has its own runner and its own time limit.
+  cover-prog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install the OSS CAD Suite
+        uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cover points that need a running bit clock
+        run: formal/run.sh cover_prog
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-cover-prog-log
+          path: formal/cover_prog.log
