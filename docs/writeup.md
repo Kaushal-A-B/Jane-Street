@@ -297,7 +297,9 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   below, and `uart_tx`, `spi_master` and `uart_rx` run at the smallest certified tick without `late`
   while slower ticks are rejected and raise it. The check is sufficient, not exact: firmware that
   leans on the hardware's silence of `late` while the serial transmitter is busy is rejected
-  or needs a longer tick than it really does (`docs/timing-check.md` lists what is not covered).
+  or needs a longer tick than it really does. It also assumes the host does not use the data-memory port under a running thread
+  (a host RAMW, RAMR or WRI takes one four-clock slot; `--host-traffic` leaves room for that, `test/test_pwcheck_host.py` shows
+  both cases on the RTL). `docs/timing-check.md` lists what is not covered.
 - FPGA prototype: not done yet.
 
 ## Area and timing

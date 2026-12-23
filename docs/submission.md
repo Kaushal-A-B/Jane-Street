@@ -32,7 +32,7 @@ found are in [blind/RESULTS.md](../blind/RESULTS.md).
 
 **What was checked, on what.** sigrok decodes the pins of the cycle-accurate model. Each run is then replayed on the RTL, and every RTL output pin
 except the host link's MISO equals the model's at every clock (45 runs, 34.8 million clocks for the last batch alone; `blind/replay_all.sh`, not part of CI).
-Of the 37 protocols of batches 2 to 4, 32 are proven on time by the certifier, 5 only by running. Of the last 19, 12 are certified, two vacuously (no deadlines to prove), and 5 are shown only by running.
+Of the 37 protocols of batches 2 to 4, 32 are proven on time by the certifier, 5 only by running. Of the last 19, 12 are certified, two vacuously (no deadlines to prove), and 5 are shown only by running. "Certified" assumes the host does not read or write the data memory while the thread's clock runs; for programs that use data memory themselves a zero-margin certificate is not enough if the host does (`pwasm --check --host-traffic` asks for the margin, [timing-check.md](timing-check.md)).
 The limits they hit (BCLK about 1.2 MHz, S/PDIF at 19.5 kHz frames, SWIM filling program memory, no carrier for infrared or radio, AC'97's receiver
 above 2.5 MHz, Maple Bus at half speed, an SD card at 385 kHz on one data line, a Z80 bus that needs two external latches) are listed with the results.
 
