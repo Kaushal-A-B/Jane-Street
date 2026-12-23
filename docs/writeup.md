@@ -298,6 +298,12 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
 
 ## Area and timing
 
+**The current result (third version, the one in this repository):** 15 ns clock (66.7 MHz); 34,528 standard cells (5,081 sequential) and one SRAM macro, 45% of the core;
+worst setup slack **+0.11 ns** in the slowest corner (1.08 V, 125 C), +5.4 ns typical, +8.5 ns fastest; worst hold slack +0.06 ns; 0 routing DRC, LVS and antenna violations in the flow's
+reports; about 15 mW estimated at the typical corner; the Tiny Tapeout precheck and the gate-level test pass. The slow-corner margin is thin, and several flow checks are switched off (listed at the end of this section).
+The rest of this section is the history of how the design got there, in order, with the numbers of each earlier version (28 ns, 20 ns, 32 ns builds with different memories): those numbers
+describe earlier versions and are kept to show what each change cost.
+
 Program memory is 160 words of 16 bits, 2560 bits, held in latches and not
 flip-flops. A word is written by the host with one registered row strobe and one
 registered column strobe, so a latch enable is the AND of two flip-flop outputs
