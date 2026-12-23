@@ -50,6 +50,24 @@ grid to the clock while the other threads run. Both stretch goals are covered: *
 FCS; transmit only). Thirty-five programs in all, with an assembler and a browser playground
 (https://kaushal-a-b.github.io/Rotor/).
 
+### A new protocol, start to finish, and what it can and cannot do
+
+1. Write the protocol as a `.pws` program (35 examples in `programs/`), in the [playground](https://kaushal-a-b.github.io/Rotor/playground.html) (the cycle-accurate model runs in the browser and draws the waveform) or with `tools/pwasm.py`.
+2. `pwasm.py prog.pws --check --tick N` proves the program meets its tick deadlines or refuses to write the output.
+3. Send it over the SPI host link ([info.md](info.md#host-link)): one `WRI` frame per instruction word, `PINOWN`, `RUN`, and the data as mailbox words. The program memory is latches and
+   **the chip needs a host to load it at every power-up**. The Tiny Tapeout demo board's RP2040 can send these frames; we have not tried the board and ship no loader for it (the cocotb tests send exactly these frames to the RTL).
+4. Read the pins with a logic analyser. In simulation, sigrok does this.
+
+In the last batch the blind agents needed between about a dozen and thirty tool calls per protocol (they were capped at 60). Pins: 5 inputs (`ui[4:0]`), 7 outputs, 8 bidirectional with a per-pin output enable (open drain works), plus the host link.
+
+| Limit | Value (66.7 MHz clock; the blind tests assume the 60 MHz demonstration clock) |
+|---|---|
+| Bit-banged protocol | a tick every 24 clocks or more, about 2.8 Mticks/s; the six-instruction UART loop reports a missed deadline at 20 clocks |
+| Bit-stream player and serial unit | one bit per 6 clocks, 11.1 Mbit/s at 66.7 MHz (the FlexRay test: 10 Mbit/s at 60 MHz) |
+| Protocols driven byte by byte by the host | one mailbox word costs about 400 clocks, so bytes are 400 to 1000 clocks apart (legal on I2C and on SPI with the select held, wrong for anything with a strict inter-byte timing) |
+| Memory | 160 program words, 256 data words shared by the four threads |
+| Cannot do | carriers (13.56 MHz, infrared at 38 kHz) without an external modulator, analogue levels, more than 15 pins, a protocol that needs a program larger than 160 words (SWIM, LPC and the Z80 bus filled it or needed two external latches) |
+
 ## 3. What is unique
 
 - **A barrel pipeline with hardware-timed pins.** Four threads share one pipeline, one instruction each in turn,
