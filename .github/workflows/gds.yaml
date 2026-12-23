@@ -42,6 +42,7 @@ jobs:
     # of the logic between them, and a planted fault that the proof must catch.)
     needs: gds
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     steps:
       - name: checkout repo
         uses: actions/checkout@v7
@@ -57,7 +58,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install Yosys and the PDK manager
-        run: pip install yowasp-yosys ciel
+        run: pip install yowasp-yosys==0.55.0.0.post944 ciel   # pinned: the script was checked on 0.55 and 0.72, and an unpinned install changes under it
 
       - name: Fetch the standard cell library of the PDK version the flow used
         run: |
@@ -72,8 +73,22 @@ jobs:
           EQUIV_WORK=$PWD/equiv_work formal/netlist_equiv.sh "$NL" "$LIB" | tee equiv.txt
           { echo '### Netlist against RTL'; echo '```'; cat equiv.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: The proof must catch a planted fault
-        run: EQUIV_WORK=$PWD/equiv_work_plant formal/netlist_equiv.sh "$(ls tt_submission/tt_um_*.v | head -1)" "$LIB" plant
+      - name: The proof must catch every planted fault
+        # six faults (a gate, a D input, a reset value, a reset kind, a latch enable, two SRAM pins); the step fails if one is not caught
+        run: EQUIV_WORK=$PWD/equiv_work_plant formal/netlist_equiv.sh "$(ls tt_submission/tt_um_*.v | head -1)" "$LIB" plant:all
+
+      - name: Upload the equivalence logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: equiv-logs
+          path: |
+            equiv.txt
+            equiv_work/prove.log
+            equiv_work/cut.txt
+            equiv_work_plant/**/prove.log
+            equiv_work_plant/**/cut.txt
+          if-no-files-found: ignore
 
   viewer:
     needs: gds
