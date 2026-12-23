@@ -94,7 +94,9 @@
 | 30 | `DATAN` | rw | the same word, the pointer stays |
 
 The bit clock is a 24-bit phase accumulator. Each system clock it adds `STEP`.
-The carry out is the tick. A tick period of N clocks is `STEP = round(2^24 / N)`.
+The carry out is the tick. A tick period of N clocks is `STEP = round(2^24 / N)`; the spacing is exactly N clocks only when N divides
+2^24, otherwise the ticks are N-1, N or N+1 clocks apart (the least spacing for a given `STEP` is `floor(2^24 / STEP)`, which is what the timing certifier checks against, see
+[timing-check.md](timing-check.md)).
 Writing `TCFG` clears tick pending. When the write turns `T_RUN` on, the
 phase is loaded from `INIT`, so the first tick comes after `(2^24 - INIT*256) / STEP`
 clocks. Pending ticks are consumed by `sync`. A tick that arrives while the previous
