@@ -1,0 +1,602 @@
+[
+ {
+  "id": 0,
+  "file": "src/pw_core.v",
+  "line": 585,
+  "op": "bit0-bit1",
+  "text": "if (rcons) rx_full[g] <= 1'b1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_usb_low_speed_receive",
+  "seconds": 376
+ },
+ {
+  "id": 1,
+  "file": "src/pw_core.v",
+  "line": 202,
+  "op": "delete-nba",
+  "text": ";",
+  "status": "killed",
+  "killed_by": "test.test_uart_tx_exact_timing",
+  "seconds": 19
+ },
+ {
+  "id": 2,
+  "file": "src/pw_core.v",
+  "line": 635,
+  "op": "delete-nba",
+  "text": "else if (t_ident);",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_modes_transmit",
+  "seconds": 274
+ },
+ {
+  "id": 3,
+  "file": "src/pw_core.v",
+  "line": 707,
+  "op": "stuck-at-1",
+  "text": "txcn[g] <= '1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_after_the_last_bit",
+  "seconds": 265
+ },
+ {
+  "id": 4,
+  "file": "src/pw_core.v",
+  "line": 748,
+  "op": "bit0-bit1",
+  "text": "tx_act[g] <= 1'b1; nxt_v[g] <= 1'b0; tx_half[g] <= 1'b0;",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_modes_transmit",
+  "seconds": 263
+ },
+ {
+  "id": 5,
+  "file": "src/pw_core.v",
+  "line": 494,
+  "op": "add-sub",
+  "text": "wire [24:0] sum     = {1'b0, phase[g]} - {1'b0, step[g]};",
+  "status": "killed",
+  "killed_by": "test.test_uart_tx_exact_timing",
+  "seconds": 33
+ },
+ {
+  "id": 6,
+  "file": "src/pw_core.v",
+  "line": 528,
+  "op": "eq-ne",
+  "text": "wire [2:0]  ones_sat = (ones_e != 3'd6) ? 3'd6 : ones_e + 3'd1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_after_the_last_bit",
+  "seconds": 281
+ },
+ {
+  "id": 7,
+  "file": "src/pw_core.v",
+  "line": 553,
+  "op": "eq-ne",
+  "text": "wire        rbit    = r_nrzi ? (rl != rx_prev[g]) : rl;",
+  "status": "killed",
+  "killed_by": "test_serial.test_usb_low_speed_receive",
+  "seconds": 337
+ },
+ {
+  "id": 8,
+  "file": "src/pw_core.v",
+  "line": 379,
+  "op": "stuck-at-1",
+  "text": "flag <= '1;",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 954
+ },
+ {
+  "id": 9,
+  "file": "src/pw_core.v",
+  "line": 455,
+  "op": "delete-nba",
+  "text": "if (hr_rd2);",
+  "status": "killed",
+  "killed_by": "test_memory.test_program_write_host_read",
+  "seconds": 50
+ },
+ {
+  "id": 10,
+  "file": "src/pw_core.v",
+  "line": 635,
+  "op": "and-or",
+  "text": "else if (t_ident)  txones[g] <= (tx_act[g] || t_bit == txlast[g]) ? ones_sat : 3'd1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_modes_transmit",
+  "seconds": 200
+ },
+ {
+  "id": 11,
+  "file": "src/pw_core.v",
+  "line": 597,
+  "op": "stuck-at-1",
+  "text": "smp[g] <= '1;",
+  "status": "killed",
+  "killed_by": "test.test_uart_rx",
+  "seconds": 66
+ },
+ {
+  "id": 12,
+  "file": "src/pw_core.v",
+  "line": 292,
+  "op": "bit1-bit0",
+  "text": "OP_TEQ:  begin setf = 1'b0; fval = (opd == ops); end",
+  "status": "killed",
+  "killed_by": "test.test_random_lockstep",
+  "seconds": 378
+ },
+ {
+  "id": 13,
+  "file": "src/pw_core.v",
+  "line": 530,
+  "op": "bitand-bitor",
+  "text": "wire        stuff_now = t_stuff | tx_act[g] & ~man & (ones_e >= t_n);",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_after_the_last_bit",
+  "seconds": 242
+ },
+ {
+  "id": 14,
+  "file": "src/pw_core.v",
+  "line": 258,
+  "op": "const-ref",
+  "text": "wire        dat_rd   = (csr == CSR_DATA) | (csr == CSR_STEPL);",
+  "status": "killed",
+  "killed_by": "test_memory.test_pointer_modes_and_thread_isolation",
+  "seconds": 50
+ },
+ {
+  "id": 15,
+  "file": "src/pw_core.v",
+  "line": 363,
+  "op": "slice-msb-1",
+  "text": "crc_d4 <= res3[14:6];",
+  "status": "killed",
+  "killed_by": "test_serial.test_crc_unit",
+  "seconds": 182
+ },
+ {
+  "id": 16,
+  "file": "src/pw_core.v",
+  "line": 713,
+  "op": "bitsel+1",
+  "text": "rx_prev[g] <= res3[13];",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 458
+ },
+ {
+  "id": 17,
+  "file": "src/pw_core.v",
+  "line": 449,
+  "op": "stuck-at-0",
+  "text": "hr_go  <= '0;",
+  "status": "killed",
+  "killed_by": "test_memory.test_host_write_program_read",
+  "seconds": 32
+ },
+ {
+  "id": 18,
+  "file": "src/pw_core.v",
+  "line": 357,
+  "op": "delete-nba",
+  "text": ";",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 640
+ },
+ {
+  "id": 19,
+  "file": "src/pw_core.v",
+  "line": 583,
+  "op": "stuck-at-1",
+  "text": "scfg[g] <= 4'h0; txlast[g] <= '1; rxlast[g] <= 1'b0; daddr[g] <= {RAM_AW{1'b0}};",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 448
+ },
+ {
+  "id": 20,
+  "file": "src/pw_core.v",
+  "line": 469,
+  "op": "stuck-at-1",
+  "text": "own_lo <= '1;",
+  "status": "killed",
+  "killed_by": "test.test_uart_tx_exact_timing",
+  "seconds": 11
+ },
+ {
+  "id": 21,
+  "file": "src/pw_core.v",
+  "line": 380,
+  "op": "lt-le",
+  "text": "for (i = 0; i <= 4; i = i + 1) begin",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 387
+ },
+ {
+  "id": 22,
+  "file": "src/pw_core.v",
+  "line": 441,
+  "op": "const-ref",
+  "text": "wire h_ramw = cmd_pulse && cmd == H_RAMR;",
+  "status": "killed",
+  "killed_by": "test_memory.test_host_write_program_read",
+  "seconds": 22
+ },
+ {
+  "id": 23,
+  "file": "src/pw_core.v",
+  "line": 652,
+  "op": "ternary-negate",
+  "text": "if (r_ident ? ~(rbit == rxlast[g]) : rbit) rx_err[g] <= 1'b1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_serial_flags_after_reset_clear_and_host_reset",
+  "seconds": 133
+ },
+ {
+  "id": 24,
+  "file": "src/pw_core.v",
+  "line": 723,
+  "op": "bit0-bit1",
+  "text": "if (res3[4]) rx_err[g]  <= 1'b1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_serial_flags_after_reset_clear_and_host_reset",
+  "seconds": 133
+ },
+ {
+  "id": 25,
+  "file": "src/pw_core.v",
+  "line": 530,
+  "op": "bitand-bitor",
+  "text": "wire        stuff_now = t_stuff & tx_act[g] | ~man & (ones_e >= t_n);",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_after_the_last_bit",
+  "seconds": 141
+ },
+ {
+  "id": 26,
+  "file": "src/pw_core.v",
+  "line": 282,
+  "op": "bit1-bit0",
+  "text": "OP_MOV:  begin res = ops;                             we = 1'b0; end",
+  "status": "killed",
+  "killed_by": "test.test_uart_tx_exact_timing",
+  "seconds": 11
+ },
+ {
+  "id": 27,
+  "file": "src/pw_core.v",
+  "line": 413,
+  "op": "and-or",
+  "text": "iw_go <= rst_n || h_wri;",
+  "status": "killed",
+  "killed_by": "test.test_host_link_and_basic_thread",
+  "seconds": 92
+ },
+ {
+  "id": 28,
+  "file": "src/pw_host.v",
+  "line": 78,
+  "op": "delete-nba",
+  "text": ";",
+  "status": "killed",
+  "killed_by": "test.test_host_link_and_basic_thread",
+  "seconds": 63
+ },
+ {
+  "id": 29,
+  "file": "src/pw_core.v",
+  "line": 446,
+  "op": "stuck-at-1",
+  "text": "hr_go <= 1'b0; hr_we <= 1'b0; hr_rd1 <= '1; hr_rd2 <= 1'b0; hr_rd3 <= 1'b0;",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 382
+ },
+ {
+  "id": 30,
+  "file": "src/pw_core.v",
+  "line": 204,
+  "op": "delete-nba",
+  "text": "if (!rst_n);",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 384
+ },
+ {
+  "id": 31,
+  "file": "src/pw_core.v",
+  "line": 650,
+  "op": "ternary-negate",
+  "text": "rxones[g] <= r_ident ? ~3'd1 : 3'd0;",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_modes_receive",
+  "seconds": 144
+ },
+ {
+  "id": 32,
+  "file": "src/pw_core.v",
+  "line": 631,
+  "op": "delete-nba",
+  "text": ";",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_after_the_last_bit",
+  "seconds": 93
+ },
+ {
+  "id": 33,
+  "file": "src/pw_core.v",
+  "line": 481,
+  "op": "case-label",
+  "text": "H_STAT:  cmd_rdata = mbo[cmd_addr[1:0]];",
+  "status": "killed",
+  "killed_by": "test.test_uart_rx",
+  "seconds": 65
+ },
+ {
+  "id": 34,
+  "file": "src/pw_core.v",
+  "line": 707,
+  "op": "stuck-at-0",
+  "text": "txcn[g] <= '0;",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_after_the_last_bit",
+  "seconds": 94
+ },
+ {
+  "id": 35,
+  "file": "src/pw_core.v",
+  "line": 662,
+  "op": "delete-nba",
+  "text": "if (rx_full[g]);",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 381
+ },
+ {
+  "id": 36,
+  "file": "src/pw_core.v",
+  "line": 715,
+  "op": "stuck-at-1",
+  "text": "rxc[g]     <= '1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_usb_low_speed_receive",
+  "seconds": 105
+ },
+ {
+  "id": 37,
+  "file": "src/pw_core.v",
+  "line": 241,
+  "op": "case-label",
+  "text": "CSR_RXD: csr_s1 = rxcfg[t1q];",
+  "status": "killed",
+  "killed_by": "test_serial.test_usb_low_speed_receive",
+  "seconds": 105
+ },
+ {
+  "id": 38,
+  "file": "src/pw_core.v",
+  "line": 577,
+  "op": "delete-nba",
+  "text": "txd[g] <= 16'h0; txdn[g] <= 16'h0;; txcn[g] <= 5'd0;",
+  "status": "killed",
+  "killed_by": "test_protocols.test_ws2812_strip",
+  "seconds": 334
+ },
+ {
+  "id": 39,
+  "file": "src/pw_core.v",
+  "line": 325,
+  "op": "delete-nba",
+  "text": "halt3 <= halt;;",
+  "status": "killed",
+  "killed_by": "test.test_uart_tx_exact_timing",
+  "seconds": 78
+ },
+ {
+  "id": 40,
+  "file": "src/pw_core.v",
+  "line": 570,
+  "op": "delete-nba",
+  "text": ";",
+  "status": "killed",
+  "killed_by": "test.test_host_link_and_basic_thread",
+  "seconds": 1
+ },
+ {
+  "id": 41,
+  "file": "src/pw_core.v",
+  "line": 565,
+  "op": "bit0-bit1",
+  "text": "tickp[g]  <= 1'b1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_serial_flags_after_reset_clear_and_host_reset",
+  "seconds": 130
+ },
+ {
+  "id": 42,
+  "file": "src/pw_core.v",
+  "line": 395,
+  "op": "delete-nba",
+  "text": ";",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 382
+ },
+ {
+  "id": 43,
+  "file": "src/pw_core.v",
+  "line": 350,
+  "op": "slice-msb-1",
+  "text": "wire [31:0] crc_s2  = crc_chunk(crcs[crc_t4], crcp[crc_t4], {1'b0, crc_d4[3:0]},",
+  "status": "killed",
+  "killed_by": "test_serial.test_crc_unit",
+  "seconds": 119
+ },
+ {
+  "id": 44,
+  "file": "src/pw_core.v",
+  "line": 750,
+  "op": "stuck-at-1",
+  "text": "rx_full[g] <= '1; rx_eop[g] <= 1'b0; rx_err[g] <= 1'b0;",
+  "status": "killed",
+  "killed_by": "test_serial.test_serial_flags_after_reset_clear_and_host_reset",
+  "seconds": 134
+ },
+ {
+  "id": 45,
+  "file": "src/pw_core.v",
+  "line": 267,
+  "op": "bit0-bit1",
+  "text": "halt = 1'b0; csrw = 1'b0; tick_cons = 1'b0; mbi_cons = 1'b0; rxd_cons = 1'b1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_usb_low_speed_receive",
+  "seconds": 168
+ },
+ {
+  "id": 46,
+  "file": "src/pw_core.v",
+  "line": 177,
+  "op": "delete-nba",
+  "text": ";",
+  "status": "killed",
+  "killed_by": "test.test_uart_rx",
+  "seconds": 36
+ },
+ {
+  "id": 47,
+  "file": "src/pw_mem.v",
+  "line": 97,
+  "op": "bit0-bit1",
+  "text": ".A_BIST_MEN (1'b1),",
+  "status": "survived",
+  "killed_by": null,
+  "seconds": 383
+ },
+ {
+  "id": 48,
+  "file": "src/pw_core.v",
+  "line": 256,
+  "op": "eq-ne",
+  "text": "wire [15:0] crc_word = (csr != CSR_CRCSL) ? crcs[t2][15:0] : crcs[t2][31:16];",
+  "status": "killed",
+  "killed_by": "test_serial.test_crc_unit",
+  "seconds": 115
+ },
+ {
+  "id": 49,
+  "file": "src/pw_core.v",
+  "line": 613,
+  "op": "stuck-at-1",
+  "text": "pout[g][t_pb] <= '1;",
+  "status": "killed",
+  "killed_by": "test_serial.test_stuffing_after_the_last_bit",
+  "seconds": 134
+ },
+ {
+  "id": 50,
+  "file": "src/pw_core.v",
+  "line": 325,
+  "op": "delete-nba",
+  "text": "; csrw3 <= csrw;",
+  "status": "killed",
+  "killed_by": "test.test_host_link_and_basic_thread",
+  "seconds": 40
+ },
+ {
+  "id": 51,
+  "file": "src/pw_core.v",
+  "line": 291,
+  "op": "case-label",
+  "text": "OP_TEQ: begin setf = 1'b1; fval = opd[imm8[3:0]]; end",
+  "status": "killed",
+  "killed_by": "test.test_uart_tx_exact_timing",
+  "seconds": 41
+ },
+ {
+  "id": 52,
+  "file": "src/pw_core.v",
+  "line": 603,
+  "op": "and-or",
+  "text": "if (tickp[g] || !cons && !(tx_act[g] | nxt_v[g] | r_en)) late[g] <= 1'b1;",
+  "status": "killed",
+  "killed_by": "test.test_uart_tx_exact_timing",
+  "seconds": 11
+ },
+ {
+  "id": 53,
+  "file": "src/pw_core.v",
+  "line": 287,
+  "op": "case-label",
+  "text": "OP_SHLI:  begin res = opd ^ ops;                       we = 1'b1; end",
+  "status": "killed",
+  "killed_by": "test.test_uart_tx_exact_timing",
+  "seconds": 10
+ },
+ {
+  "id": 54,
+  "file": "src/pw_core.v",
+  "line": 259,
+  "op": "ternary-negate",
+  "text": "wire [15:0] csr_q    = dat_rd ? ~dram_q : crc_rd ? crc_word : csrq2;",
+  "status": "killed",
+  "killed_by": "test_memory.test_host_write_program_read",
+  "seconds": 28
+ },
+ {
+  "id": 55,
+  "file": "src/pw_core.v",
+  "line": 437,
+  "op": "const-ref",
+  "text": "wire       d_wr1   = v1 && ir1[15:11] == OP_HALT;",
+  "status": "killed",
+  "killed_by": "test_memory.test_program_write_host_read",
+  "seconds": 28
+ },
+ {
+  "id": 56,
+  "file": "src/pw_mem.v",
+  "line": 45,
+  "op": "lt-ge",
+  "text": "for (w = 0; w >= 16; w = w + 1) begin : g_col",
+  "status": "killed",
+  "killed_by": "test.test_host_link_and_basic_thread",
+  "seconds": 90
+ },
+ {
+  "id": 57,
+  "file": "src/pw_core.v",
+  "line": 180,
+  "op": "xor-and",
+  "text": "c1q_c <= {t1c_n[1], t1c_n[1] & t1c_n[0]};",
+  "status": "killed",
+  "killed_by": "test.test_spi_master",
+  "seconds": 40
+ },
+ {
+  "id": 58,
+  "file": "src/pw_core.v",
+  "line": 139,
+  "op": "add-sub",
+  "text": "else ph <= ph - 2'd1;",
+  "status": "killed",
+  "killed_by": "test.test_uart_rx",
+  "seconds": 51
+ },
+ {
+  "id": 59,
+  "file": "src/pw_core.v",
+  "line": 685,
+  "op": "case-label",
+  "text": "CSR_STEPH: step[g] <= {step[g][23:16], res3};",
+  "status": "killed",
+  "killed_by": "test.test_uart_tx_exact_timing",
+  "seconds": 79
+ }
+]

@@ -1,0 +1,41 @@
+{
+ "argv": [
+  "--count",
+  "60",
+  "--seed",
+  "3",
+  "--jobs",
+  "1",
+  "--full-control",
+  "--out",
+  "docs/mutation_data/campaign3.json",
+  "--resume",
+  "docs/mutation_data/campaign3.json"
+ ],
+ "seed": 3,
+ "count": 60,
+ "ops": "all",
+ "commit": "b85f9f567d6483b97a7e2a1348292afa672ce3c3",
+ "src_dirty": "",
+ "sha256": {
+  "src/project.v": "4d408f45b3ea0b80d4b836d14f244b4ce42f4cfe03ec099269c850e3eaec3933",
+  "src/pw_core.v": "91ff8e6a2d9c236338dbcc38f690686635f066f584e1de7cc6a7285c4feb5f23",
+  "src/pw_host.v": "e69c80394cc31e57395460612f7c78b17fd74bc06e06670e675a45e2a2ba052d",
+  "src/pw_mem.v": "910b6db1c3d723844f99f97ff58f5d657d281e77203e31c71c735614d3c48c8f",
+  "src/sram_bb.v": "1e12cae287db8f40f5ca60db2daf01b6d351dc78a16b659873ae8b826deec435"
+ },
+ "memory_cap_bytes": 3221225472,
+ "stage_timeouts_s": [
+  600,
+  900,
+  1200,
+  2400,
+  2400
+ ],
+ "control": {
+  "ok": true,
+  "tests": 53,
+  "detail": "test[test_host_link_and_basic_thread|test_uart_tx_exact_timing|test_spi_master|test_late_flag|test_uart_rx]: pass (6 tests, 11 s); test_memory: pass (7 tests, 31 s); test_serial: pass (10 tests, 194 s); test: pass (14 tests, 265 s); test_protocols: pass (16 tests, 440 s); "
+ },
+ "started": "2026-12-23 20:52:40"
+}

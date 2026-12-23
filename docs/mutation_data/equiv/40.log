@@ -1,0 +1,5 @@
+mutant 40: src/pw_core.v:570 [delete-nba]  ;
+result: NOT-PROVEN (see /tmp/mutation_equiv/w40/prove.log)
+1 cut outputs differ:
+  d0:core.poe[2][0]: original 0, mutant 1
+registers that are nonzero in the counterexample (107): cmd[2], cmd[3], cmd_addr[1], cmd_addr[3], core.c1[0], core.c1[1], core.c1q_b[0], core.c1q_c[1], core.c1q_n[0], core.c1q_n[1], core.c3[1], core.crc_r4[0], core.crc_r4[1], core.crc_r5[0], core.crc_r5[2], core.crc_t4[1], core.crcn[2][0], core.crcn[2][1], core.csr3[1], core.csr3[4], core.csr[3], core.csrw3, core.ir1[12], core.ir1[13], core.ir1[14], core.ir1[4], core.ir1[6], core.ir1[7], core.ir1[8], core.ir1[9], core.ir2[11], core.ir2[12], core.iw_d, core.opd2[0], core.ops2[12], core.ops2[1], core.ops2[8], core.pc[0][0], core.pc[0][1], core.pc[0][2], core.pc[0][3], core.pc[0][4], core.pc[0][5], core.pc[0][6], core.pc[0][7], core.pins_d[2], 

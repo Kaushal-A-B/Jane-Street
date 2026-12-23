@@ -1,0 +1,92 @@
+1310 possible mutations in 3 files
+control run of the unmodified design: pass (53 tests; test[test_host_link_and_basic_thread|test_uart_tx_exact_timing|test_spi_master|test_late_flag|test_uart_rx]: pass (6 tests, 11 s); test_memory: pass (7 tests, 31 s); test_serial: pass (10 tests, 194 s); test: pass (14 tests, 265 s); test_protocols: pass (16 tests, 440 s); )
+[1/60] killed         src/pw_core.v:585 [bit0-bit1] if (rcons) rx_full[g] <= 1'b1;  test_serial.test_usb_low_speed_receive
+[2/60] killed         src/pw_core.v:202 [delete-nba] ;  test.test_uart_tx_exact_timing
+[3/60] killed         src/pw_core.v:635 [delete-nba] else if (t_ident);  test_serial.test_stuffing_modes_transmit
+[4/60] killed         src/pw_core.v:707 [stuck-at-1] txcn[g] <= '1;  test_serial.test_stuffing_after_the_last_bit
+[5/60] killed         src/pw_core.v:748 [bit0-bit1] tx_act[g] <= 1'b1; nxt_v[g] <= 1'b0; tx_half[g] <= 1'b0;  test_serial.test_stuffing_modes_transmit
+[6/60] killed         src/pw_core.v:494 [add-sub] wire [24:0] sum     = {1'b0, phase[g]} - {1'b0, step[g]};  test.test_uart_tx_exact_timing
+[7/60] killed         src/pw_core.v:528 [eq-ne] wire [2:0]  ones_sat = (ones_e != 3'd6) ? 3'd6 : ones_e + 3'd1;  test_serial.test_stuffing_after_the_last_bit
+[8/60] killed         src/pw_core.v:553 [eq-ne] wire        rbit    = r_nrzi ? (rl != rx_prev[g]) : rl;  test_serial.test_usb_low_speed_receive
+[9/60] survived       src/pw_core.v:379 [stuck-at-1] flag <= '1;  
+[10/60] killed         src/pw_core.v:455 [delete-nba] if (hr_rd2);  test_memory.test_program_write_host_read
+[11/60] killed         src/pw_core.v:635 [and-or] else if (t_ident)  txones[g] <= (tx_act[g] || t_bit == txlast[g]) ? ones_sat : 3  test_serial.test_stuffing_modes_transmit
+[12/60] killed         src/pw_core.v:597 [stuck-at-1] smp[g] <= '1;  test.test_uart_rx
+[13/60] killed         src/pw_core.v:292 [bit1-bit0] OP_TEQ:  begin setf = 1'b0; fval = (opd == ops); end  test.test_random_lockstep
+[14/60] killed         src/pw_core.v:530 [bitand-bitor] wire        stuff_now = t_stuff | tx_act[g] & ~man & (ones_e >= t_n);  test_serial.test_stuffing_after_the_last_bit
+[15/60] killed         src/pw_core.v:258 [const-ref] wire        dat_rd   = (csr == CSR_DATA) | (csr == CSR_STEPL);  test_memory.test_pointer_modes_and_thread_isolation
+[16/60] killed         src/pw_core.v:363 [slice-msb-1] crc_d4 <= res3[14:6];  test_serial.test_crc_unit
+[17/60] survived       src/pw_core.v:713 [bitsel+1] rx_prev[g] <= res3[13];  
+[18/60] killed         src/pw_core.v:449 [stuck-at-0] hr_go  <= '0;  test_memory.test_host_write_program_read
+[19/60] survived       src/pw_core.v:357 [delete-nba] ;  
+[20/60] survived       src/pw_core.v:583 [stuck-at-1] scfg[g] <= 4'h0; txlast[g] <= '1; rxlast[g] <= 1'b0; daddr[g] <= {RAM_AW{1'b0}};  
+[21/60] killed         src/pw_core.v:469 [stuck-at-1] own_lo <= '1;  test.test_uart_tx_exact_timing
+[22/60] survived       src/pw_core.v:380 [lt-le] for (i = 0; i <= 4; i = i + 1) begin  
+[23/60] killed         src/pw_core.v:441 [const-ref] wire h_ramw = cmd_pulse && cmd == H_RAMR;  test_memory.test_host_write_program_read
+[24/60] killed         src/pw_core.v:652 [ternary-negate] if (r_ident ? ~(rbit == rxlast[g]) : rbit) rx_err[g] <= 1'b1;  test_serial.test_serial_flags_after_reset_clear_and_host_reset
+[25/60] killed         src/pw_core.v:723 [bit0-bit1] if (res3[4]) rx_err[g]  <= 1'b1;  test_serial.test_serial_flags_after_reset_clear_and_host_reset
+[26/60] killed         src/pw_core.v:530 [bitand-bitor] wire        stuff_now = t_stuff & tx_act[g] | ~man & (ones_e >= t_n);  test_serial.test_stuffing_after_the_last_bit
+[27/60] killed         src/pw_core.v:282 [bit1-bit0] OP_MOV:  begin res = ops;                             we = 1'b0; end  test.test_uart_tx_exact_timing
+[28/60] killed         src/pw_core.v:413 [and-or] iw_go <= rst_n || h_wri;  test.test_host_link_and_basic_thread
+[29/60] killed         src/pw_host.v:78 [delete-nba] ;  test.test_host_link_and_basic_thread
+[30/60] survived       src/pw_core.v:446 [stuck-at-1] hr_go <= 1'b0; hr_we <= 1'b0; hr_rd1 <= '1; hr_rd2 <= 1'b0; hr_rd3 <= 1'b0;  
+[31/60] survived       src/pw_core.v:204 [delete-nba] if (!rst_n);  
+[32/60] killed         src/pw_core.v:650 [ternary-negate] rxones[g] <= r_ident ? ~3'd1 : 3'd0;  test_serial.test_stuffing_modes_receive
+[33/60] killed         src/pw_core.v:631 [delete-nba] ;  test_serial.test_stuffing_after_the_last_bit
+[34/60] killed         src/pw_core.v:481 [case-label] H_STAT:  cmd_rdata = mbo[cmd_addr[1:0]];  test.test_uart_rx
+[35/60] killed         src/pw_core.v:707 [stuck-at-0] txcn[g] <= '0;  test_serial.test_stuffing_after_the_last_bit
+[36/60] survived       src/pw_core.v:662 [delete-nba] if (rx_full[g]);  
+[37/60] killed         src/pw_core.v:715 [stuck-at-1] rxc[g]     <= '1;  test_serial.test_usb_low_speed_receive
+[38/60] killed         src/pw_core.v:241 [case-label] CSR_RXD: csr_s1 = rxcfg[t1q];  test_serial.test_usb_low_speed_receive
+[39/60] killed         src/pw_core.v:577 [delete-nba] txd[g] <= 16'h0; txdn[g] <= 16'h0;; txcn[g] <= 5'd0;  test_protocols.test_ws2812_strip
+[40/60] killed         src/pw_core.v:325 [delete-nba] halt3 <= halt;;  test.test_uart_tx_exact_timing
+[41/60] killed         src/pw_core.v:570 [delete-nba] ;  test.test_host_link_and_basic_thread
+[42/60] killed         src/pw_core.v:565 [bit0-bit1] tickp[g]  <= 1'b1;  test_serial.test_serial_flags_after_reset_clear_and_host_reset
+[43/60] survived       src/pw_core.v:395 [delete-nba] ;  
+[44/60] killed         src/pw_core.v:350 [slice-msb-1] wire [31:0] crc_s2  = crc_chunk(crcs[crc_t4], crcp[crc_t4], {1'b0, crc_d4[3:0]},  test_serial.test_crc_unit
+[45/60] killed         src/pw_core.v:750 [stuck-at-1] rx_full[g] <= '1; rx_eop[g] <= 1'b0; rx_err[g] <= 1'b0;  test_serial.test_serial_flags_after_reset_clear_and_host_reset
+[46/60] killed         src/pw_core.v:267 [bit0-bit1] halt = 1'b0; csrw = 1'b0; tick_cons = 1'b0; mbi_cons = 1'b0; rxd_cons = 1'b1;  test_serial.test_usb_low_speed_receive
+[47/60] killed         src/pw_core.v:177 [delete-nba] ;  test.test_uart_rx
+[48/60] survived       src/pw_mem.v:97 [bit0-bit1] .A_BIST_MEN (1'b1),  
+[49/60] killed         src/pw_core.v:256 [eq-ne] wire [15:0] crc_word = (csr != CSR_CRCSL) ? crcs[t2][15:0] : crcs[t2][31:16];  test_serial.test_crc_unit
+[50/60] killed         src/pw_core.v:613 [stuck-at-1] pout[g][t_pb] <= '1;  test_serial.test_stuffing_after_the_last_bit
+[51/60] killed         src/pw_core.v:325 [delete-nba] ; csrw3 <= csrw;  test.test_host_link_and_basic_thread
+[52/60] killed         src/pw_core.v:291 [case-label] OP_TEQ: begin setf = 1'b1; fval = opd[imm8[3:0]]; end  test.test_uart_tx_exact_timing
+[53/60] killed         src/pw_core.v:603 [and-or] if (tickp[g] || !cons && !(tx_act[g] | nxt_v[g] | r_en)) late[g] <= 1'b1;  test.test_uart_tx_exact_timing
+[54/60] killed         src/pw_core.v:287 [case-label] OP_SHLI:  begin res = opd ^ ops;                       we = 1'b1; end  test.test_uart_tx_exact_timing
+[55/60] killed         src/pw_core.v:259 [ternary-negate] wire [15:0] csr_q    = dat_rd ? ~dram_q : crc_rd ? crc_word : csrq2;  test_memory.test_host_write_program_read
+[56/60] killed         src/pw_core.v:437 [const-ref] wire       d_wr1   = v1 && ir1[15:11] == OP_HALT;  test_memory.test_program_write_host_read
+[57/60] killed         src/pw_mem.v:45 [lt-ge] for (w = 0; w >= 16; w = w + 1) begin : g_col  test.test_host_link_and_basic_thread
+[58/60] killed         src/pw_core.v:180 [xor-and] c1q_c <= {t1c_n[1], t1c_n[1] & t1c_n[0]};  test.test_spi_master
+[59/60] killed         src/pw_core.v:139 [add-sub] else ph <= ph - 2'd1;  test.test_uart_rx
+[60/60] killed         src/pw_core.v:685 [case-label] CSR_STEPH: step[g] <= {step[g][23:16], res3};  test.test_uart_tx_exact_timing
+
+50 of 60 mutants killed (83.3%), 10 survived, 0 did not finish (not counted as killed)
+  by operator (killed/total):
+    add-sub          2/2
+    and-or           3/3
+    bit0-bit1        5/6
+    bit1-bit0        2/2
+    bitand-bitor     2/2
+    bitsel+1         0/1
+    case-label       5/5
+    const-ref        3/3
+    delete-nba       10/14
+    eq-ne            3/3
+    lt-ge            1/1
+    lt-le            0/1
+    slice-msb-1      2/2
+    stuck-at-0       2/2
+    stuck-at-1       6/9
+    ternary-negate   3/3
+    xor-and          1/1
+  survived: src/pw_core.v:379 [stuck-at-1] flag <= '1;  
+  survived: src/pw_core.v:713 [bitsel+1] rx_prev[g] <= res3[13];  
+  survived: src/pw_core.v:357 [delete-nba] ;  
+  survived: src/pw_core.v:583 [stuck-at-1] scfg[g] <= 4'h0; txlast[g] <= '1; rxlast[g] <= 1'b0; daddr[g] <= {RAM_AW{1'b0}};  
+  survived: src/pw_core.v:380 [lt-le] for (i = 0; i <= 4; i = i + 1) begin  
+  survived: src/pw_core.v:446 [stuck-at-1] hr_go <= 1'b0; hr_we <= 1'b0; hr_rd1 <= '1; hr_rd2 <= 1'b0; hr_rd3 <= 1'b0;  
+  survived: src/pw_core.v:204 [delete-nba] if (!rst_n);  
+  survived: src/pw_core.v:662 [delete-nba] if (rx_full[g]);  
+  survived: src/pw_core.v:395 [delete-nba] ;  
+  survived: src/pw_mem.v:97 [bit0-bit1] .A_BIST_MEN (1'b1),  

@@ -1,0 +1,7 @@
+mutant 3: src/pw_core.v:707 [stuck-at-1]  txcn[g] <= '1;
+result: NOT-PROVEN (see /tmp/mutation_equiv/w3/prove.log)
+3 cut outputs differ:
+  d4:core.txcn[0][0]: original 1, mutant 0
+  d4:core.txcn[1][0]: original 1, mutant 0
+  d4:core.txcn[2][0]: original 1, mutant 0
+registers that are nonzero in the counterexample (124): cmd[0], cmd[2], cmd[3], cmd_addr[0], cmd_addr[1], cmd_addr[2], cmd_addr[3], cmd_addr[4], core.c1[0], core.c1[1], core.c1q_b[0], core.c1q_n[0], core.c2[1], core.c3[0], core.c3[1], core.crc_r4[0], core.crc_r4[1], core.crc_r5[0], core.crc_r5[2], core.crc_t4[1], core.crc_v4, core.crcn[2][0], core.crcn[2][1], core.crcn[3][0], core.crcn[3][1], core.csr3[1], core.csr3[4], core.csr[3], core.ir1[0], core.ir1[12], core.ir1[13], core.ir1[14], core.ir1[15], core.ir1[6], core.ir1[7], core.ir2[11], core.ir2[12], core.opd2[0], core.ops2[12], core.ops2[1], core.ops2[5], core.ops2[8], core.pc[0][0], core.pc[0][1], core.pc[0][2], core.pc[0][3], core.pc[0

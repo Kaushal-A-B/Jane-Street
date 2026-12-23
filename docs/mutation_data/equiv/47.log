@@ -1,0 +1,5 @@
+mutant 47: src/pw_mem.v:97 [bit0-bit1]  .A_BIST_MEN (1'b1),
+result: NOT-PROVEN (see /tmp/mutation_equiv/w47/prove.log)
+1 cut outputs differ:
+  m:A_BIST_MEN[0]: original 0, mutant 1
+registers that are nonzero in the counterexample (118): cmd[2], cmd[3], cmd_addr[0], cmd_addr[1], cmd_addr[2], cmd_addr[3], cmd_pulse, core.c1[0], core.c1[1], core.c1q_b[0], core.c1q_c[1], core.c1q_n[0], core.crc_r4[0], core.crc_r4[2], core.crc_r5[0], core.crc_r5[2], core.crc_r5[3], core.crc_t4[0], core.crc_t4[1], core.crc_t5[1], core.crc_v5, core.crcn[0][0], core.crcn[0][1], core.crcn[0][3], core.csr3[1], core.csr3[4], core.csr[3], core.csrw3, core.ir1[12], core.ir1[13], core.ir1[14], core.ir1[1], core.ir1[2], core.ir1[6], core.ir1[7], core.ir2[11], core.ir2[12], core.iw_d, core.opd2[0], core.ops2[12], core.ops2[1], core.ops2[4], core.ops2[8], core.pc[0][0], core.pc[0][1], core.pc[0][2], co

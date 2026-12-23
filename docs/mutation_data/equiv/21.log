@@ -1,0 +1,2 @@
+mutant 21: src/pw_core.v:380 [lt-le]  for (i = 0; i <= 4; i = i + 1) begin
+result: EQUIVALENT

@@ -1,0 +1,5 @@
+mutant 11: src/pw_core.v:597 [stuck-at-1]  smp[g] <= '1;
+result: NOT-PROVEN (see /tmp/mutation_equiv/w11/prove.log)
+1 cut outputs differ:
+  d15:core.smp[3][0]: original 1, mutant 0
+registers that are nonzero in the counterexample (168): cmd[0], cmd[2], cmd_addr[2], cmd_addr[3], cmd_addr[4], cmd_pulse, core.c1[0], core.c1[1], core.c1q_a[1], core.c1q_b[0], core.c1q_n[0], core.c2[0], core.c2[1], core.c3[0], core.c3[1], core.crc_r4[0], core.crc_r5[0], core.crc_r5[2], core.crc_t4[0], core.crc_t4[1], core.crc_t5[0], core.crc_t5[1], core.crc_v4, core.crcn[0][3], core.crcn[1][3], core.crcn[2][3], core.crcn[3][0], core.crcn[3][2], core.crcp[0][11], core.crcp[0][12], core.crcp[2][21], core.crcp[2][26], core.crcp[2][27], core.crcp[2][28], core.csr3[0], core.csr3[1], core.csr3[3], core.csr[0], core.csr[1], core.csr[4], core.csrw3, core.flag[3], core.halt3, core.ir1[0], core.ir1[11
