@@ -1,17 +1,15 @@
 # formal log: prove   (prove: depth 3)
-# date:       2026-12-23T16:22:36Z
-# git HEAD:   28091ef4fd18fb53d6ecd4dcde45aa1ea01ba22e
+# date:       2026-12-23T16:37:20Z
+# git HEAD:   14c5ab432c36ba6cea558e47f562c3b192fd4f89
 # working tree: files under src/ and the formal inputs DIFFER from HEAD (uncommitted):
-#    M formal/core.sby
 #    M formal/props.vh
-#    M formal/run.sh
 # sha256 of the files the result depends on:
 #   4d408f45b3ea0b80d4b836d14f244b4ce42f4cfe03ec099269c850e3eaec3933  src/project.v
 #   91ff8e6a2d9c236338dbcc38f690686635f066f584e1de7cc6a7285c4feb5f23  src/pw_core.v
 #   e69c80394cc31e57395460612f7c78b17fd74bc06e06670e675a45e2a2ba052d  src/pw_host.v
 #   910b6db1c3d723844f99f97ff58f5d657d281e77203e31c71c735614d3c48c8f  src/pw_mem.v
 #   1e12cae287db8f40f5ca60db2daf01b6d351dc78a16b659873ae8b826deec435  src/sram_bb.v
-#   e36411bbcfb093a040ac3846171454d9cfe5515735ea29d63695c0c3674578f1  formal/props.vh
+#   cda86ee3c4219f39a114f9cd870287c8ccb698b91665749a085791ac687255db  formal/props.vh
 #   c2c03131f7ac39f8955db173a225c3e68a4b76d6a883c5eb7852bb1d204424d4  formal/core.sby
 #   7b65da95ccb53df40ac941bb372b5e1a671a09a46a4577cf5152822b9d34b03b  formal/run.sh
 # tools: sby=unknown SBY version  yosys=Yosys 0.33 (git sha1 2584903a060)  z3=Z3 version 5.5.0 - 64 bit
@@ -37,70 +35,70 @@
 #   +`endif
 #    endmodule
 
-SBY 21:52:36 [core_prove] Removing directory '/srv/asic-comp/formal/build/core_prove'.
-SBY 21:52:36 [core_prove] Copy '/srv/asic-comp/formal/build/pw_core.v' to '/srv/asic-comp/formal/build/core_prove/src/pw_core.v'.
-SBY 21:52:36 [core_prove] Copy '/srv/asic-comp/formal/build/pw_mem.v' to '/srv/asic-comp/formal/build/core_prove/src/pw_mem.v'.
-SBY 21:52:36 [core_prove] Copy '/srv/asic-comp/formal/build/props.vh' to '/srv/asic-comp/formal/build/core_prove/src/props.vh'.
-SBY 21:52:36 [core_prove] engine_0: smtbmc z3
-SBY 21:52:36 [core_prove] base: starting process "cd core_prove/src; yosys -ql ../model/design.log ../model/design.ys"
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \daddr with list of registers. See pw_core.v:583
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \scfg with list of registers. See pw_core.v:583
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \crcn with list of registers. See pw_core.v:582
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \crcp with list of registers. See pw_core.v:582
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \crcs with list of registers. See pw_core.v:582
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \rxones with list of registers. See pw_core.v:580
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \rxcfg with list of registers. See pw_core.v:580
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \rxc with list of registers. See pw_core.v:580
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \rxd with list of registers. See pw_core.v:580
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \txones with list of registers. See pw_core.v:578
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \txcfg with list of registers. See pw_core.v:578
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \txcn with list of registers. See pw_core.v:577
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \txc with list of registers. See pw_core.v:577
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \txdn with list of registers. See pw_core.v:577
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \txd with list of registers. See pw_core.v:577
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \mbo with list of registers. See pw_core.v:574
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \mbi with list of registers. See pw_core.v:573
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \soe with list of registers. See pw_core.v:572
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \sout with list of registers. See pw_core.v:571
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \poe with list of registers. See pw_core.v:570
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \pout with list of registers. See pw_core.v:569
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \smp with list of registers. See pw_core.v:568
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \tcfg with list of registers. See pw_core.v:564
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \init_r with list of registers. See pw_core.v:563
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \step with list of registers. See pw_core.v:562
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \phase with list of registers. See pw_core.v:561
-SBY 21:52:37 [core_prove] base: Warning: Replacing memory \regs with list of registers. See pw_core.v:128
-SBY 21:52:46 [core_prove] base: finished (returncode=0)
-SBY 21:52:46 [core_prove] prep: starting process "cd core_prove/model; yosys -ql design_prep.log design_prep.ys"
-SBY 21:52:49 [core_prove] prep: finished (returncode=0)
-SBY 21:52:49 [core_prove] smt2: starting process "cd core_prove/model; yosys -ql design_smt2.log design_smt2.ys"
-SBY 21:52:49 [core_prove] smt2: finished (returncode=0)
-SBY 21:52:49 [core_prove] engine_0.basecase: starting process "cd core_prove; yosys-smtbmc -s z3 --presat --noprogress -t 3  --append 0 --dump-vcd engine_0/trace.vcd --dump-yw engine_0/trace.yw --dump-vlogtb engine_0/trace_tb.v --dump-smtc engine_0/trace.smtc model/design_smt2.smt2"
-SBY 21:52:49 [core_prove] engine_0.induction: starting process "cd core_prove; yosys-smtbmc -s z3 --presat -i --noprogress -t 3  --append 0 --dump-vcd engine_0/trace_induct.vcd --dump-yw engine_0/trace_induct.yw --dump-vlogtb engine_0/trace_induct_tb.v --dump-smtc engine_0/trace_induct.smtc model/design_smt2.smt2"
-SBY 21:52:49 [core_prove] engine_0.induction: ##   0:00:00  Solver: z3
-SBY 21:52:49 [core_prove] engine_0.basecase: ##   0:00:00  Solver: z3
-SBY 21:52:50 [core_prove] engine_0.induction: ##   0:00:00  Trying induction in step 3..
-SBY 21:52:50 [core_prove] engine_0.basecase: ##   0:00:00  Checking assumptions in step 0..
-SBY 21:52:50 [core_prove] engine_0.induction: ##   0:00:00  Trying induction in step 2..
-SBY 21:52:50 [core_prove] engine_0.basecase: ##   0:00:00  Checking assertions in step 0..
-SBY 21:52:50 [core_prove] engine_0.basecase: ##   0:00:00  Checking assumptions in step 1..
-SBY 21:52:50 [core_prove] engine_0.basecase: ##   0:00:01  Checking assertions in step 1..
-SBY 21:52:50 [core_prove] engine_0.basecase: ##   0:00:01  Checking assumptions in step 2..
-SBY 21:52:53 [core_prove] engine_0.basecase: ##   0:00:03  Checking assertions in step 2..
-SBY 21:52:53 [core_prove] engine_0.basecase: ##   0:00:03  Status: passed
-SBY 21:52:53 [core_prove] engine_0.basecase: finished (returncode=0)
-SBY 21:52:53 [core_prove] engine_0.basecase: Status returned by engine for basecase: pass
-SBY 21:53:02 [core_prove] engine_0.induction: ##   0:00:12  Trying induction in step 1..
-SBY 21:54:02 [core_prove] engine_0.induction: ##   0:01:12  waiting for solver (1 minute)
-SBY 21:54:22 [core_prove] engine_0.induction: ##   0:01:32  Temporal induction successful.
-SBY 21:54:22 [core_prove] engine_0.induction: ##   0:01:32  Status: passed
-SBY 21:54:22 [core_prove] engine_0.induction: finished (returncode=0)
-SBY 21:54:22 [core_prove] engine_0.induction: Status returned by engine for induction: pass
-SBY 21:54:22 [core_prove] summary: Elapsed clock time [H:MM:SS (secs)]: 0:01:46 (106)
-SBY 21:54:22 [core_prove] summary: Elapsed process time [H:MM:SS (secs)]: 0:01:48 (108)
-SBY 21:54:22 [core_prove] summary: engine_0 (smtbmc z3) returned pass for basecase
-SBY 21:54:22 [core_prove] summary: engine_0 (smtbmc z3) returned pass for induction
-SBY 21:54:22 [core_prove] summary: engine_0 did not produce any traces
-SBY 21:54:22 [core_prove] summary: successful proof by k-induction.
-SBY 21:54:22 [core_prove] DONE (PASS, rc=0)
+SBY 22:07:21 [core_prove] Removing directory '/srv/asic-comp/formal/build/core_prove'.
+SBY 22:07:21 [core_prove] Copy '/srv/asic-comp/formal/build/pw_core.v' to '/srv/asic-comp/formal/build/core_prove/src/pw_core.v'.
+SBY 22:07:21 [core_prove] Copy '/srv/asic-comp/formal/build/pw_mem.v' to '/srv/asic-comp/formal/build/core_prove/src/pw_mem.v'.
+SBY 22:07:21 [core_prove] Copy '/srv/asic-comp/formal/build/props.vh' to '/srv/asic-comp/formal/build/core_prove/src/props.vh'.
+SBY 22:07:21 [core_prove] engine_0: smtbmc z3
+SBY 22:07:21 [core_prove] base: starting process "cd core_prove/src; yosys -ql ../model/design.log ../model/design.ys"
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \daddr with list of registers. See pw_core.v:583
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \scfg with list of registers. See pw_core.v:583
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \crcn with list of registers. See pw_core.v:582
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \crcp with list of registers. See pw_core.v:582
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \crcs with list of registers. See pw_core.v:582
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \rxones with list of registers. See pw_core.v:580
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \rxcfg with list of registers. See pw_core.v:580
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \rxc with list of registers. See pw_core.v:580
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \rxd with list of registers. See pw_core.v:580
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \txones with list of registers. See pw_core.v:578
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \txcfg with list of registers. See pw_core.v:578
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \txcn with list of registers. See pw_core.v:577
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \txc with list of registers. See pw_core.v:577
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \txdn with list of registers. See pw_core.v:577
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \txd with list of registers. See pw_core.v:577
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \mbo with list of registers. See pw_core.v:574
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \mbi with list of registers. See pw_core.v:573
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \soe with list of registers. See pw_core.v:572
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \sout with list of registers. See pw_core.v:571
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \poe with list of registers. See pw_core.v:570
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \pout with list of registers. See pw_core.v:569
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \smp with list of registers. See pw_core.v:568
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \tcfg with list of registers. See pw_core.v:564
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \init_r with list of registers. See pw_core.v:563
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \step with list of registers. See pw_core.v:562
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \phase with list of registers. See pw_core.v:561
+SBY 22:07:21 [core_prove] base: Warning: Replacing memory \regs with list of registers. See pw_core.v:128
+SBY 22:07:30 [core_prove] base: finished (returncode=0)
+SBY 22:07:30 [core_prove] prep: starting process "cd core_prove/model; yosys -ql design_prep.log design_prep.ys"
+SBY 22:07:33 [core_prove] prep: finished (returncode=0)
+SBY 22:07:33 [core_prove] smt2: starting process "cd core_prove/model; yosys -ql design_smt2.log design_smt2.ys"
+SBY 22:07:33 [core_prove] smt2: finished (returncode=0)
+SBY 22:07:33 [core_prove] engine_0.basecase: starting process "cd core_prove; yosys-smtbmc -s z3 --presat --noprogress -t 3  --append 0 --dump-vcd engine_0/trace.vcd --dump-yw engine_0/trace.yw --dump-vlogtb engine_0/trace_tb.v --dump-smtc engine_0/trace.smtc model/design_smt2.smt2"
+SBY 22:07:33 [core_prove] engine_0.induction: starting process "cd core_prove; yosys-smtbmc -s z3 --presat -i --noprogress -t 3  --append 0 --dump-vcd engine_0/trace_induct.vcd --dump-yw engine_0/trace_induct.yw --dump-vlogtb engine_0/trace_induct_tb.v --dump-smtc engine_0/trace_induct.smtc model/design_smt2.smt2"
+SBY 22:07:33 [core_prove] engine_0.basecase: ##   0:00:00  Solver: z3
+SBY 22:07:33 [core_prove] engine_0.induction: ##   0:00:00  Solver: z3
+SBY 22:07:34 [core_prove] engine_0.basecase: ##   0:00:00  Checking assumptions in step 0..
+SBY 22:07:34 [core_prove] engine_0.induction: ##   0:00:00  Trying induction in step 3..
+SBY 22:07:34 [core_prove] engine_0.basecase: ##   0:00:00  Checking assertions in step 0..
+SBY 22:07:34 [core_prove] engine_0.basecase: ##   0:00:00  Checking assumptions in step 1..
+SBY 22:07:34 [core_prove] engine_0.induction: ##   0:00:00  Trying induction in step 2..
+SBY 22:07:34 [core_prove] engine_0.basecase: ##   0:00:01  Checking assertions in step 1..
+SBY 22:07:34 [core_prove] engine_0.basecase: ##   0:00:01  Checking assumptions in step 2..
+SBY 22:07:35 [core_prove] engine_0.basecase: ##   0:00:02  Checking assertions in step 2..
+SBY 22:07:35 [core_prove] engine_0.basecase: ##   0:00:02  Status: passed
+SBY 22:07:35 [core_prove] engine_0.basecase: finished (returncode=0)
+SBY 22:07:35 [core_prove] engine_0.basecase: Status returned by engine for basecase: pass
+SBY 22:07:40 [core_prove] engine_0.induction: ##   0:00:06  Trying induction in step 1..
+SBY 22:08:40 [core_prove] engine_0.induction: ##   0:01:06  waiting for solver (1 minute)
+SBY 22:09:24 [core_prove] engine_0.induction: ##   0:01:50  Temporal induction successful.
+SBY 22:09:24 [core_prove] engine_0.induction: ##   0:01:50  Status: passed
+SBY 22:09:24 [core_prove] engine_0.induction: finished (returncode=0)
+SBY 22:09:24 [core_prove] engine_0.induction: Status returned by engine for induction: pass
+SBY 22:09:24 [core_prove] summary: Elapsed clock time [H:MM:SS (secs)]: 0:02:03 (123)
+SBY 22:09:24 [core_prove] summary: Elapsed process time [H:MM:SS (secs)]: 0:02:04 (124)
+SBY 22:09:24 [core_prove] summary: engine_0 (smtbmc z3) returned pass for basecase
+SBY 22:09:24 [core_prove] summary: engine_0 (smtbmc z3) returned pass for induction
+SBY 22:09:24 [core_prove] summary: engine_0 did not produce any traces
+SBY 22:09:24 [core_prove] summary: successful proof by k-induction.
+SBY 22:09:24 [core_prove] DONE (PASS, rc=0)
 run.sh: task prove exit status 0

@@ -34,6 +34,12 @@ always @* if (f_past_valid) begin
   assert(t1c == t1);
 end
 
+// Per-thread signals of the generate block `tu` of the RTL, taken with constant indices (a reference such as tu[u].x with a
+// genvar of this file is rejected by newer Yosys releases, and accepted by 0.33 and 0.55).
+wire [3:0] f_edge_ev = {tu[3].edge_ev, tu[2].edge_ev, tu[1].edge_ev, tu[0].edge_ev};
+wire [3:0] f_tick_ev = {tu[3].tick_ev, tu[2].tick_ev, tu[1].tick_ev, tu[0].tick_ev};
+wire [3:0] f_wr      = {tu[3].wr,      tu[2].wr,      tu[1].wr,      tu[0].wr};
+
 genvar u, r, b;
 generate
   for (u = 0; u < 4; u = u + 1) begin : f_thr
@@ -68,18 +74,18 @@ generate
     for (b = 0; b < 16; b = b + 1) begin : f_pin
       always @(posedge clk) if (f_ok) begin
         if (pout[u][b] != $past(pout[u][b]))
-          assert(($past(tu[u].tick_ev) && !$past(tu[u].edge_ev)) ||
-                 ($past(tu[u].wr) && $past(csr3) == CSR_POUT));
+          assert(($past(f_tick_ev[u]) && !$past(f_edge_ev[u])) ||
+                 ($past(f_wr[u]) && $past(csr3) == CSR_POUT));
         if (poe[u][b] != $past(poe[u][b]))
-          assert(($past(tu[u].tick_ev) && !$past(tu[u].edge_ev)) ||
-                 ($past(tu[u].wr) && $past(csr3) == CSR_POE));
+          assert(($past(f_tick_ev[u]) && !$past(f_edge_ev[u])) ||
+                 ($past(f_wr[u]) && $past(csr3) == CSR_POE));
       end
     end
 
     // The bit clock is a free-running accumulator: while it runs and no resync edge
     // arrives, the phase moves by exactly STEP every clock, whatever the program does.
     always @(posedge clk) if (f_ok)
-      if ($past(tu[u].trun) && !$past(tu[u].edge_ev))
+      if ($past(tcfg[u][6]) && !$past(f_edge_ev[u]))
         assert(phase[u] == $past(phase[u]) + $past(step[u]));
 
     // A tick is the carry out of that addition. This is stated on the registered phase,
@@ -88,15 +94,15 @@ generate
     // one clock later, wrapped below its earlier value. With STEP = 0 the phase does
     // not move and there is no tick.
     always @(posedge clk) if (f_ok)
-      if ($past(tu[u].trun) && !$past(tu[u].edge_ev))
-        assert($past(tu[u].tick_ev) == (phase[u] < $past(phase[u])));
+      if ($past(tcfg[u][6]) && !$past(f_edge_ev[u]))
+        assert($past(f_tick_ev[u]) == (phase[u] < $past(phase[u])));
 
     // A tick is pending only after a tick: the pending flag rises only in a clock with a
     // tick and no resync edge (a write to TCFG or TSTAT, a resync edge, a consumed tick
     // or a host reset can only clear it).
     always @(posedge clk) if (f_ok)
       if (tickp[u] && !$past(tickp[u]))
-        assert($past(tu[u].tick_ev) && !$past(tu[u].edge_ev));
+        assert($past(f_tick_ev[u]) && !$past(f_edge_ev[u]));
 
     // The serial unit counters stay inside their ranges.
     always @* if (f_past_valid) begin
@@ -108,7 +114,7 @@ generate
     // The late flag is set only at a tick, when a tick was already waiting.
     always @(posedge clk) if (f_ok)
       if (late[u] && !$past(late[u]))
-        assert($past(tu[u].tick_ev) && $past(tickp[u]) && !$past(tu[u].edge_ev));
+        assert($past(f_tick_ev[u]) && $past(tickp[u]) && !$past(f_edge_ev[u]));
   end
 endgenerate
 
@@ -131,11 +137,11 @@ generate
       always @(posedge clk) if (f_ok)
         if (own[b*2 +: 2] == u && $past(own[b*2 +: 2]) == u) begin
           if (pin_out[b] != $past(pin_out[b]))
-            assert(($past(tu[u].tick_ev) && !$past(tu[u].edge_ev)) ||
-                   ($past(tu[u].wr) && $past(csr3) == CSR_POUT));
+            assert(($past(f_tick_ev[u]) && !$past(f_edge_ev[u])) ||
+                   ($past(f_wr[u]) && $past(csr3) == CSR_POUT));
           if (pin_oe[b] != $past(pin_oe[b]))
-            assert(($past(tu[u].tick_ev) && !$past(tu[u].edge_ev)) ||
-                   ($past(tu[u].wr) && $past(csr3) == CSR_POE));
+            assert(($past(f_tick_ev[u]) && !$past(f_edge_ev[u])) ||
+                   ($past(f_wr[u]) && $past(csr3) == CSR_POE));
         end
     end
   end
@@ -256,13 +262,13 @@ generate
     // A thread's pins move at a tick of its bit clock, and not because it wrote POUT
     // (premise of the pin-timing assertion, first alternative).
     always @(posedge clk) if (f_ok)
-      cover($past(tu[u].tick_ev) && !$past(tu[u].edge_ev) &&
-            !($past(tu[u].wr) && $past(csr3) == CSR_POUT) &&
+      cover($past(f_tick_ev[u]) && !$past(f_edge_ev[u]) &&
+            !($past(f_wr[u]) && $past(csr3) == CSR_POUT) &&
             pout[u] != $past(pout[u]));
     // The same, seen on a chip pin that the thread owns (premise of the pin assertion).
     always @(posedge clk) if (f_ok)
-      cover($past(tu[u].tick_ev) && !$past(tu[u].edge_ev) &&
-            !($past(tu[u].wr) && $past(csr3) == CSR_POUT) &&
+      cover($past(f_tick_ev[u]) && !$past(f_edge_ev[u]) &&
+            !($past(f_wr[u]) && $past(csr3) == CSR_POUT) &&
             ((pin_out ^ $past(pin_out)) & f_mine & $past(f_mine)) != 16'h0);
     // The missed-deadline flag becomes set (premise of the `late` assertion).
     always @(posedge clk) if (f_ok)

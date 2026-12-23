@@ -1,29 +1,27 @@
 # formal log: header
-# date:       2026-12-23T16:19:35Z
-# git HEAD:   28091ef4fd18fb53d6ecd4dcde45aa1ea01ba22e
+# date:       2026-12-23T16:44:29Z
+# git HEAD:   14c5ab432c36ba6cea558e47f562c3b192fd4f89
 # working tree: files under src/ and the formal inputs DIFFER from HEAD (uncommitted):
-#    M formal/core.sby
 #    M formal/props.vh
-#    M formal/run.sh
 # sha256 of the files the result depends on:
 #   4d408f45b3ea0b80d4b836d14f244b4ce42f4cfe03ec099269c850e3eaec3933  src/project.v
 #   91ff8e6a2d9c236338dbcc38f690686635f066f584e1de7cc6a7285c4feb5f23  src/pw_core.v
 #   e69c80394cc31e57395460612f7c78b17fd74bc06e06670e675a45e2a2ba052d  src/pw_host.v
 #   910b6db1c3d723844f99f97ff58f5d657d281e77203e31c71c735614d3c48c8f  src/pw_mem.v
 #   1e12cae287db8f40f5ca60db2daf01b6d351dc78a16b659873ae8b826deec435  src/sram_bb.v
-#   e36411bbcfb093a040ac3846171454d9cfe5515735ea29d63695c0c3674578f1  formal/props.vh
+#   cda86ee3c4219f39a114f9cd870287c8ccb698b91665749a085791ac687255db  formal/props.vh
 #   c2c03131f7ac39f8955db173a225c3e68a4b76d6a883c5eb7852bb1d204424d4  formal/core.sby
 #   7b65da95ccb53df40ac941bb372b5e1a671a09a46a4577cf5152822b9d34b03b  formal/run.sh
 # tools: sby=unknown SBY version  yosys=Yosys 0.33 (git sha1 2584903a060)  z3=Z3 version 5.5.0 - 64 bit
 
-caught   host_setpc_hits_thread0 (bmc depth 4, 19 s) props.vh:44 step 3
-caught   host_setpc_wrong_thread (bmc depth 4, 22 s) props.vh:44 step 3
-caught   barrel_counter_skips (bmc depth 4, 17 s) props.vh:25 step 2
-caught   stage1_copy_counts_back (bmc depth 4, 12 s) props.vh:27 step 2
-caught   pinown_by_other_command (bmc depth 4, 15 s) props.vh:118 step 3
-caught   reset_forgets_late (bmc depth 3, 15 s) props.vh:165 step 2
-caught   reset_forgets_own_hi (bmc depth 3, 19 s) props.vh:164 step 2
-caught   reset_crcn_wrong (bmc depth 3, 17 s) props.vh:185 step 2
-caught   reset_leaves_iw_go (bmc depth 3, 16 s) props.vh:161 step 2
-caught   reset_leaves_pout (bmc depth 3, 15 s) props.vh:169 step 2
+caught   host_setpc_hits_thread0 (bmc depth 4, 21 s) props.vh:50 step 3
+caught   host_setpc_wrong_thread (bmc depth 4, 17 s) props.vh:50 step 3
+caught   barrel_counter_skips (bmc depth 4, 19 s) props.vh:25 step 2
+caught   stage1_copy_counts_back (bmc depth 4, 18 s) props.vh:27 step 2
+caught   pinown_by_other_command (bmc depth 4, 14 s) props.vh:125 step 3
+caught   reset_forgets_late (bmc depth 3, 16 s) props.vh:171 step 2
+caught   reset_forgets_own_hi (bmc depth 3, 14 s) props.vh:170 step 2
+caught   reset_crcn_wrong (bmc depth 3, 14 s) props.vh:191 step 2
+caught   reset_leaves_iw_go (bmc depth 3, 14 s) props.vh:167 step 2
+caught   reset_leaves_pout (bmc depth 3, 16 s) props.vh:185 step 2
 mutants: 10 caught, 0 survived
