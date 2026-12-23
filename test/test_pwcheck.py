@@ -382,6 +382,84 @@ class Cli(unittest.TestCase):
             self.assertFalse(os.path.exists(bad))
 
 
+class HostTraffic(unittest.TestCase):
+    """--host-traffic: a host RAMW, RAMR or WRI takes one slot (4 clocks) from a thread, so the
+    checker can budget K slots per sync interval. The RTL and cycle-model evidence that the loss is
+    real is in test_pwcheck_host.py."""
+
+    @staticmethod
+    def dloop(m):
+        body = "        csrr r3, DATAN\n" * (m - 2)
+        return HEAD + START + "loop:\n        sync\n" + body + "        jmp loop\n"
+
+    def test_budget_is_k_slots_per_interval(self):
+        for m in (3, 5, 8):
+            src = self.dloop(m)
+            for k in (0, 1, 2):
+                for p in (4 * m + 4 * k - 1, 4 * m + 4 * k):
+                    res = check(src, p, host_traffic=k)
+                    self.assertEqual(res["certified"], p == 4 * m + 4 * k, (m, k, p, res["late_free"]))
+                    self.assertEqual(res["host_traffic_slots"], k)
+
+    def test_never_more_permissive_and_timed_writes_pay_too(self):
+        src = open(os.path.join(PROG, "uart_tx.pws")).read()
+        lo = {}
+        for k in (0, 1):
+            lo[k] = next(p for p in range(8, 200) if check(src, p, host_traffic=k)["certified"])
+        self.assertGreater(lo[1], lo[0])
+        self.assertTrue(check(src, 200, host_traffic=1)["certified"])
+        # the timed-write window shrinks by the budget too
+        w0 = [t for t in check(src, 200)["timed_writes"] if t["status"] != "n/a"]
+        w1 = [t for t in check(src, 200, host_traffic=1)["timed_writes"] if t["status"] != "n/a"]
+        self.assertTrue(w0)
+        for a, b in zip(w0, w1):
+            self.assertEqual(b["required"], a["required"] + 4)
+
+    def test_assumptions_and_report(self):
+        base = check(self.dloop(3), 12)
+        cert = pwcheck.certificate([base])
+        self.assertTrue(any("no data-memory access (RAMW, RAMR)" in a for a in cert["assumptions"]))
+        self.assertIn("data memory with its bit clock running", " ".join(f["msg"] for f in base["findings"]))
+        self.assertTrue(base["data_access_pcs"])
+        ht = check(self.dloop(3), 16, host_traffic=1)
+        cert = pwcheck.certificate([ht])
+        self.assertFalse(any("no data-memory access" in a for a in cert["assumptions"]))
+        self.assertTrue(any("at most 1 slot(s)" in a for a in cert["assumptions"]))
+        self.assertIn("host traffic: 1 lost slot", pwcheck.render(ht))
+        self.assertEqual(check(HEAD + START + "loop:\n        sync\n        jmp loop\n", 8)["data_access_pcs"], [])
+
+    def test_long_interval_warns(self):
+        body = "        addi r0, 1\n" * 40                         # an interval of 42 slots = 168 clocks
+        res = check(HEAD + START + "loop:\n        sync\n" + body + "        jmp loop\n", 200, host_traffic=1)
+        self.assertTrue(res["certified"])
+        self.assertTrue(any(f["level"] == "warning" and "host command" in f["msg"] for f in res["findings"]))
+
+    def test_cli_flag(self):
+        import subprocess
+        import tempfile
+        asm = os.path.join(HERE, "..", "tools", "pwasm.py")
+        tool = os.path.join(HERE, "..", "tools", "pwcheck.py")
+        src = os.path.join(PROG, "uart_tx.pws")
+        s24 = (1 << 24) // 24
+        a = [f"-DSTEP_LO={s24 & 0xFFFF}", f"-DSTEP_HI={s24 >> 16}"]
+        with tempfile.TemporaryDirectory() as td:
+            hexf = os.path.join(td, "o.hex")
+            p = subprocess.run([sys.executable, asm, src, *a, "--check", "-o", hexf], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            p = subprocess.run([sys.executable, asm, src, *a, "--check", "--host-traffic", "-o", os.path.join(td, "n.hex")],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 1)
+            self.assertIn("host", p.stderr)
+            self.assertFalse(os.path.exists(os.path.join(td, "n.hex")))
+            p = subprocess.run([sys.executable, tool, src, *a, "--host-traffic", "2"], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 1)
+            self.assertIn("2 lost slot(s)", p.stdout)
+            s64 = ["-DSTEP_LO=0", "-DSTEP_HI=4"]
+            p = subprocess.run([sys.executable, asm, src, *s64, "--check", "--host-traffic", "-o", os.path.join(td, "m.hex")],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stderr)
+
+
 class RealFirmware(unittest.TestCase):
     """Facts about the bundled programs, and mutations that must change the verdict."""
 

@@ -2,7 +2,7 @@
 """Assembler for the Pinwheel protocol processor.
 
 Usage:  pwasm.py prog.pws [-D NAME=VALUE ...] [-o prog.hex]
-        pwasm.py prog.pws [-D ...] --check [--tick N] [--thread T] [--entry X] [--cert cert.json] [-o prog.hex]
+        pwasm.py prog.pws [-D ...] --check [--tick N] [--thread T] [--entry X] [--host-traffic [K]] [--cert cert.json] [-o prog.hex]
 
 --check runs the static timing certifier (pwcheck.py) on the assembled program and refuses to
 write the output unless every deadline is proven; see docs/timing-check.md.
@@ -199,6 +199,9 @@ def main(argv):
     ap.add_argument("--thread", type=int, help="with --check: thread the program runs on")
     ap.add_argument("--entry", help="with --check: entry label or address")
     ap.add_argument("--cert", help="with --check: write the JSON certificate here")
+    ap.add_argument("--host-traffic", nargs="?", const=1, default=0, type=int, metavar="K",
+                    help="with --check: budget K (default 1) slots of 4 clocks per sync interval for host "
+                         "RAMW/RAMR/WRI commands, which take a slot from a thread (docs/timing-check.md)")
     a = ap.parse_args(argv)
     defs = {}
     for d in a.D:
@@ -211,7 +214,8 @@ def main(argv):
         return 1
     if a.check:
         import pwcheck
-        res = pwcheck.check_source(open(a.source).read(), defs, a.thread, a.tick, a.entry, 0, a.source)
+        res = pwcheck.check_source(open(a.source).read(), defs, a.thread, a.tick, a.entry, 0, a.source,
+                                  a.host_traffic)
         print(pwcheck.render(res), file=sys.stderr)
         if a.cert:
             import json

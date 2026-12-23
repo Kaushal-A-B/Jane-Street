@@ -109,7 +109,7 @@ The DRC that is evidence for the final GDS is therefore the precheck's. The LEF 
 
 - No silicon and no FPGA run. SWD acknowledge timing follows sigrok's decoder, not a real
   debug port.
-- Hardware timing guarantees hold while a thread's work fits in its tick. The certifier proves that for a program or says no.
+- Hardware timing guarantees hold while a thread's work fits in its tick and while the host does not read or write the data memory or write program memory under a running thread (the one memory port: such an access costs the thread that collides with it one 4-clock slot, and a loop certified with zero margin then goes late; shown in the RTL by `test/test_pwcheck_host.py`). The certifier proves the first for a program or says no; `--host-traffic` certifies a margin of one stolen slot. The "proven on time" counts above are under this assumption.
 - Ethernet is transmit only; USB has packets but no device state machine; I2C is standard mode.
 - The static certifier is conservative for programs that depend on the serial unit swallowing ticks.
 

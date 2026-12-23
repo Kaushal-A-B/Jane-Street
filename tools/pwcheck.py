@@ -457,18 +457,45 @@ class Segment:
 
 # -------------------------------------------------------------- the checker
 TIMED = ("TOUT", "TOE")
+HOST_MIN_GAP = 124      # clocks between two host commands: 32 SCK periods of more than 4 clocks (pw_host.v)
+
+_A_START = ("The thread starts from chip reset or PCRST (bit clock stopped, INIT = 0, link register 0, "
+            "transmit slot empty) and is never halted and resumed by the host while its clock runs.")
+_A_SLOT = ("Each instruction takes one 4-clock slot of the thread; only sync and wpin retry (RTL: pw_core.v). "
+           "A host data-memory access (RAMW, RAMR) takes the single data port for one clock, and the thread "
+           "whose own data access (csrr/csrw of DATA or DATAN) falls in that clock repeats it in its next "
+           "slot, 4 clocks late; a host program write (WRI) likewise costs whichever thread fetches in that "
+           "clock one slot. No other host command takes a slot.")
+_A_TICK = ("Two consecutive ticks of the thread with no hard resync edge and no TCFG write between them are "
+           "at least S clocks apart (S declared with tick=, or derived from the constant STEP written by "
+           "the program as floor(2^24/STEP)). A resync edge clears the pending tick, which the proof accounts for.")
+_A_IMAGE = ("The program image is exactly the supplied words; nothing else (host writes, other threads) "
+            "changes the thread's registers, program words or timer registers while it runs.")
+_A_SUPP = ("The suppression of `late` while the serial transmitter is busy or the receiver is enabled "
+           "is not used: the bound has to hold without it.")
 ASSUMPTIONS = [
-    "The thread starts from chip reset or PCRST (bit clock stopped, INIT = 0, link register 0, "
-    "transmit slot empty) and is never halted and resumed by the host while its clock runs.",
-    "Each instruction takes one 4-clock slot of the thread; only sync and wpin retry (RTL: pw_core.v).",
-    "Two consecutive ticks of the thread with no hard resync edge and no TCFG write between them are "
-    "at least S clocks apart (S declared with tick=, or derived from the constant STEP written by "
-    "the program as floor(2^24/STEP)). A resync edge clears the pending tick, which the proof accounts for.",
-    "The program image is exactly the supplied words; nothing else (host writes, other threads) "
-    "changes the thread's registers, program words or timer registers while it runs.",
-    "The suppression of `late` while the serial transmitter is busy or the receiver is enabled "
-    "is not used: the bound has to hold without it.",
+    _A_START, _A_SLOT, _A_TICK, _A_IMAGE,
+    "The host performs no data-memory access (RAMW, RAMR) and no program-memory write (WRI) while the "
+    "thread's bit clock runs. Each such command costs one thread one 4-clock slot, and a loop with zero "
+    "margin has no slack to win it back: every lost slot adds 4 clocks of lag for good, so enough of "
+    "them set `late`. (Option --host-traffic replaces this assumption by a bounded one.)",
+    _A_SUPP,
 ]
+
+
+def host_assumptions(k):
+    """The assumptions of a run with --host-traffic=k: k lost slots per sync interval are budgeted."""
+    return [
+        _A_START, _A_SLOT, _A_TICK, _A_IMAGE,
+        f"Between two consecutive syncs of the thread (and before a timed write, and from the clock start to "
+        f"the first sync) the host takes at most {k} slot(s) from it with RAMW, RAMR or WRI commands "
+        f"(each costs 4 clocks; the bound is given {k * 4} extra clocks per interval). Host commands are at "
+        f"least {HOST_MIN_GAP} clocks apart when SCK is slower than clk/4 (pw_host.v), which gives this "
+        f"for any interval shorter than {HOST_MIN_GAP * k + 1} clocks including the lost slots; a warning is "
+        f"printed for longer ones. The host never halts, resumes or SETPCs the thread, and does not change "
+        f"program words that the thread executes, while its clock runs.",
+        _A_SUPP,
+    ]
 
 
 def ceil_div(a, b):
@@ -488,8 +515,10 @@ def first_tick_lb(init, step, S):
     return max(1, k)
 
 
-def analyse(prog, tid=0, tick=None):
-    """Analyse one thread. Returns a dict (the certificate body)."""
+def analyse(prog, tid=0, tick=None, host_slots=0):
+    """Analyse one thread. Returns a dict (the certificate body). host_slots: slots that a host RAMW,
+    RAMR or WRI may take from the thread between two syncs (0: none, see ASSUMPTIONS)."""
+    HD = SLOT * int(host_slots)
     fl = Flow(prog, tid)
     findings = []
 
@@ -578,8 +607,9 @@ def analyse(prog, tid=0, tick=None):
     if active and S is not None and S < SLOT:
         reasons.append(("violated", f"tick spacing {S} is below one instruction slot ({SLOT} clocks)"))
 
-    Lmax = SLOT
+    Lmax = SLOT + HD
     Nmax = 0
+    Wmax = 0
     for o in active:
         seg = o["seg"]
         origin = {"kind": o["kind"], "pc": o["pc"], "loc": prog.loc(o["pc"])}
@@ -608,11 +638,13 @@ def analyse(prog, tid=0, tick=None):
                 best[k] = (n, i)
         for (tk, tpc), (n, i) in sorted(best.items(), key=lambda kv_: kv_[0][1]):
             term = {"kind": tk, "pc": tpc, "loc": prog.loc(tpc)}
-            row = {"origin": origin, "terminal": term, "slots": n, "clocks": SLOT * n, "coarse": seg.coarse,
+            row = {"origin": origin, "terminal": term, "slots": n, "clocks": SLOT * n, "host_clocks": HD,
+                   "coarse": seg.coarse,
                    "path": seg.path(i) if tk in ("sync", "tcfg", "tickclr") else seg.path(i)}
             if tk in ("sync", "tcfg", "tickclr"):
                 extra = 0 if tk == "sync" else 2
-                row["required"] = SLOT * n + extra
+                row["required"] = SLOT * n + extra + HD
+                Wmax = max(Wmax, SLOT * n + extra + HD)
                 row["budget"] = None if S is None else o["d"] + S
                 if S is None:
                     row["margin"], row["status"] = None, "unknown"
@@ -622,7 +654,7 @@ def analyse(prog, tid=0, tick=None):
                 if tk == "sync":
                     Nmax = max(Nmax, n)
                 if tk == "sync" and o["kind"] in ("tcfg", "tickclr") and S is not None:
-                    Lmax = max(Lmax, SLOT * n - o["d"])
+                    Lmax = max(Lmax, SLOT * n + HD - o["d"])
             elif tk == "halt":
                 row.update(required=None, budget=None, margin=None, status="violated",
                            why="thread halts while the bit clock runs: ticks stop being consumed")
@@ -637,12 +669,28 @@ def analyse(prog, tid=0, tick=None):
                 reasons.append(("unknown", f"control leaves the program at {term['loc']}"))
             if row["status"] == "violated" and tk in ("sync", "tcfg", "tickclr"):
                 reasons.append(("violated", f"{origin['loc']} -> {term['loc']}: {SLOT * n} clocks"
-                                            f"{' + 2' if tk != 'sync' else ''} needed, {row['budget']} available"))
+                                            f"{' + 2' if tk != 'sync' else ''}{f' + {HD} host' if HD else ''} needed, {row['budget']} available"))
             addrow(row)
 
     if any(o["seg"] is not None and o["seg"].coarse for o in active):
         note("info", "some segments exceeded the state limit with exact registers and were re-analysed with "
                      "registers forgotten (every branch possible); bounds there are valid but may be pessimistic")
+
+    # data-memory accesses with the clock running: a host RAMW/RAMR can cost the thread a slot there
+    dpcs = set()
+    for key, st in fl.IN.items():
+        ins = prog.fetch(key[0])
+        if ins is not None and ins.mn in ("csrr", "csrw") and CSRN.get(ins.csr) in ("DATA", "DATAN") and clk_run(st):
+            dpcs.add(key[0])
+    if dpcs and not HD:
+        note("info", "the thread accesses the data memory with its bit clock running (" +
+                     ", ".join(prog.loc(pc) for pc in sorted(dpcs)[:4]) + (", ..." if len(dpcs) > 4 else "") +
+                     "): a host RAMW or RAMR at the wrong clock costs it a slot of 4 clocks, which the "
+                     "certificate assumes does not happen (or use --host-traffic)")
+    if HD and Wmax > HOST_MIN_GAP * host_slots:
+        note("warning", f"--host-traffic {host_slots}: an interval of {Wmax} clocks (with the lost slots) can see more "
+                        f"than {host_slots} host command(s), since commands are {HOST_MIN_GAP} clocks apart at best; "
+                        f"the certificate then assumes the host sends no more than that per interval")
 
     # --- timed writes
     sites = {}
@@ -664,13 +712,13 @@ def analyse(prog, tid=0, tick=None):
                 why = f"origin sync: S - {Lmax}"
                 if resync_possible(st):
                     dr = first_tick_lb(st.init, step_of(st), S)
-                    lr_ = max(Lmax, SLOT * Nmax - dr)
+                    lr_ = max(Lmax, SLOT * Nmax + HD - dr)
                     av2 = min(S - lr_, dr)
                     if av2 < avail:
                         avail, why = av2, f"hard resync can start a tick {dr} clocks after an edge"
             else:
                 avail, why = o["d"], "first tick after the clock was (re)started"
-            req = SLOT * j + 2
+            req = SLOT * j + 2 + HD
             site = sites.setdefault(pc, {"pc": pc, "loc": prog.loc(pc), "csr": CSRN.get(ins.csr), "slots_after_origin": 0,
                                          "required": 0, "available": None, "status": "ok", "origin": None, "why": ""})
             ok = avail is not None and avail >= req
@@ -746,9 +794,11 @@ def analyse(prog, tid=0, tick=None):
         "entry_loc": prog.loc(prog.entry),
         "tick": {"declared": S_decl, "step_derived": S_step, "used": S, "source": src},
         "clocks_per_slot": SLOT,
+        "host_traffic_slots": int(host_slots),
         "origins": [{"kind": o["kind"], "pc": o["pc"], "loc": prog.loc(o["pc"]), "d": o["d"],
                      "clock_stops": o["stopped"]} for o in origins],
         "segments": [rows[k] for k in sorted(rows, key=lambda k: (k[0], str(k[1]), -1 if k[2] is None else k[2]))],
+        "data_access_pcs": sorted(dpcs),
         "lateness_bound": Lmax if active else None,
         "timed_writes": timed,
         "hazards": hazards,
@@ -782,7 +832,7 @@ def parse_directives(src):
     return d
 
 
-def check_source(src, defs=None, thread=None, tick=None, entry=None, base=0, name="<source>"):
+def check_source(src, defs=None, thread=None, tick=None, entry=None, base=0, name="<source>", host_traffic=0):
     """Assemble src and analyse it. Directives in the source fill what the arguments leave open."""
     dr = parse_directives(src)
     if tick is None and dr.get("tick") not in (None, "auto"):
@@ -802,7 +852,7 @@ def check_source(src, defs=None, thread=None, tick=None, entry=None, base=0, nam
     else:
         epc = int(entry, 0)
     prog = Program(words, base, info["labels"], info["lines"], epc)
-    res = analyse(prog, thread, tick)
+    res = analyse(prog, thread, tick, host_traffic)
     res["program"] = {
         "name": name, "base": base, "words": len(words),
         "sha256": hashlib.sha256(b"".join(w.to_bytes(2, "little") for w in words)).hexdigest(),
@@ -821,7 +871,8 @@ def certificate(results):
         "tool": "pwcheck", "version": VERSION,
         "claim": "For each thread listed as certified, under the stated assumptions the `late` flag cannot be set "
                  "by the program itself, and each timed write listed as ok lands on the tick of the next sync.",
-        "assumptions": ASSUMPTIONS,
+        "assumptions": (host_assumptions(max(r.get("host_traffic_slots", 0) for r in threads))
+                        if any(r.get("host_traffic_slots", 0) for r in threads) else ASSUMPTIONS),
         "certified": all(r["certified"] for r in threads),
         "threads": threads,
     }
@@ -840,6 +891,8 @@ def render(res, strict=False):
         w(f"  tick spacing used: {t['used']} clocks ({t['source']}"
           + (f"; declared {t['declared']}" if t["declared"] is not None else "")
           + (f"; STEP gives {t['step_derived']}" if t["step_derived"] is not None else "") + ")")
+    if res.get("host_traffic_slots"):
+        w(f"  host traffic: {res['host_traffic_slots']} lost slot(s) of 4 clocks budgeted per sync interval")
     w(f"  late flag: {res['late_free'].upper()}   timed writes: {res['timed_writes_verdict'].upper()}   "
       f"=> {'CERTIFIED' if res['certified'] else 'REJECTED'}")
     for r in res["reasons"]:
@@ -852,7 +905,7 @@ def render(res, strict=False):
                 w(f"    after {o['kind']} {o['loc']}: {r['status'].upper()} - {r['why']}")
                 continue
             if r["slots"] is not None and r["required"] is not None:
-                extra = "" if tm["kind"] == "sync" else " + 2"
+                extra = ("" if tm["kind"] == "sync" else " + 2") + (f" + {r['host_clocks']} host" if r.get("host_clocks") else "")
                 w(f"    after {o['kind']} {o['loc']} -> {tm['kind']} {tm['loc']}: {r['slots']} slots = "
                   f"{r['clocks']}{extra} clk, budget {r['budget']}, margin {r['margin']}: {r['status'].upper()}")
             else:
@@ -891,6 +944,9 @@ def main(argv=None):
     ap.add_argument("--config", help="JSON file describing several threads")
     ap.add_argument("--json", help="write the certificate here")
     ap.add_argument("--strict", action="store_true", help="also reject unproven hazards")
+    ap.add_argument("--host-traffic", nargs="?", const=1, default=0, type=int, metavar="K",
+                    help="budget K (default 1) slots of 4 clocks per sync interval for host RAMW/RAMR/WRI commands "
+                         "(see docs/timing-check.md)")
     a = ap.parse_args(argv)
     jobs = []
     try:
@@ -901,14 +957,16 @@ def main(argv=None):
                 path = os.path.join(root, t["source"])
                 jobs.append(dict(src=open(path).read(), defs={k: int(v) for k, v in t.get("defs", {}).items()},
                                  thread=t.get("thread"), tick=t.get("tick"), entry=t.get("entry"),
-                                 base=int(t.get("base", 0)), name=t["source"]))
+                                 base=int(t.get("base", 0)), name=t["source"],
+                                 host_traffic=int(t.get("host_traffic", a.host_traffic))))
         elif a.source:
             defs = {}
             for d in a.D:
                 k, v = d.split("=", 1)
                 defs[k] = int(v, 0)
             jobs.append(dict(src=open(a.source).read(), defs=defs, thread=a.thread, tick=a.tick,
-                             entry=a.entry, base=a.base, name=a.source))
+                             entry=a.entry, base=a.base, name=a.source,
+                             host_traffic=a.host_traffic))
         else:
             ap.error("give a source file or --config")
         results = [check_source(**j) for j in jobs]

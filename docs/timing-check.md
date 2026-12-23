@@ -10,6 +10,7 @@ python tools/pwcheck.py programs/uart_tx.pws -DSTEP_LO=0 -DSTEP_HI=4            
 python tools/pwcheck.py prog.pws -D... --tick 100 --thread 1 --json cert.json   # declare the tick, keep a certificate
 python tools/pwcheck.py --config threads.json                                   # several threads
 python tools/pwasm.py prog.pws -D... --check -o prog.hex                        # refuse to emit a hex file unless certified
+python tools/pwasm.py prog.pws -D... --check --host-traffic -o prog.hex         # also with one host slot stolen per interval
 ```
 
 Exit status is 0 when every thread is certified, 1 when one is rejected, 2 for a usage or assembly
@@ -36,6 +37,11 @@ Inputs, per thread:
   are `sync` (when no tick is pending) and `wpin` (when the pin does not have the level). A taken
   branch, `call`, `ret`, `djnz` and everything else take exactly one slot. So the time between two
   instructions of a thread is always 4 clocks, and a thread can never be delayed by another.
+  The one exception is the host: a `RAMW` or `RAMR` takes the data memory's single port for a clock,
+  and a thread whose `csrr`/`csrw` of `DATA` or `DATAN` is in that clock repeats it in its next slot;
+  a `WRI` takes the program memory's port and the fetch of that clock is repeated. In both cases the
+  thread loses exactly one slot (4 clocks), nothing is lost, and no other thread is affected (see
+  *Host memory traffic* below; the default check assumes the host does neither while the clock runs).
 - The tick is the carry of a 24-bit accumulator that adds `STEP` every clock. Between two ticks
   there are `floor(2^24/STEP)` or `ceil(2^24/STEP)` clocks. `sync` in the execute stage consumes a
   pending tick, otherwise it retries four clocks later.
@@ -163,6 +169,47 @@ values it lists, and the assumptions below.
    outside it makes the result `unknown`.
 4. The RTL is the one in `src/pw_core.v` of this repository. A change to the pipeline, the sync
    or the late rule invalidates the model.
+5. **The host performs no data-memory access (`RAMW`, `RAMR`) and no program-memory write (`WRI`)
+   while the thread's bit clock runs.** The other host commands (`STAT`, `RDREG`, `RDPC`, `MBXW`,
+   `MBXR`, `PINOWN`, `CLRLATE`, `RAMP`) take no slot. Without this assumption the 4-clock slot is not
+   guaranteed (next section). It is the one that the certificates of firmware reading or writing
+   the data memory in its tick loop (such as `stream_tx`) depend on, and `--host-traffic` replaces
+   it by a bounded one.
+
+## Host memory traffic
+
+Both memories have one port. A host `RAMW`/`RAMR` takes the data port for one clock; the thread
+whose own data access (`csrr`/`csrw` of `DATA` or `DATAN`) is in stage 1 in that clock is dropped
+and issues it again in its next slot, 4 clocks late (`d_repl1` in `pw_core.v`; `docs/isa.md`, Data
+memory). No access is lost, so the host's write does not lose against the thread's: the thread
+is the one that repeats. A `WRI` takes the program port, the fetch of that clock is dropped, and the
+thread that was fetching (any instruction, running or not a memory access) fetches the same word
+again in its next slot. A thread that has no data access (or, for `WRI`, no fetch) in that clock is not
+affected, and no other thread is. Edges that the hardware has already queued do not move, but every
+later instruction of the thread, and so its next writes, is 4 clocks later.
+
+The checker's zero-margin certificate is not worth anything under this traffic, because a loop with
+no slack never gets the 4 clocks back: every lost slot makes the thread 4 clocks later behind its
+ticks for good, and `late` is set once the lag reaches the tick spacing. A loop with margin of at
+least one slot (`sync` waits, so the lag is gone at the next `sync`) is not hurt by one lost slot per
+interval. `test/test_pwcheck_host.py` shows both, in the cycle model and in the RTL, on a loop
+`sync; csrr r3, DATAN; csrr r3, DATAN; jmp` (3 slots) certified at a tick of 12 clocks with margin 0:
+10 to 14 host `RAMW`, `RAMR` or `WRI` frames during the run set `late` in the cycle model, and 30 of each do in the RTL
+(the test sends 30); 30 `STAT` frames do not; and the same loop certified at 16 clocks under `--host-traffic` stays clear
+under 30 frames of each kind (and at the fastest rate the link allows, in the model).
+
+`--host-traffic [K]` (also `pwasm --check --host-traffic [K]`, `"host_traffic": K` in a `--config`
+thread, `check_source(..., host_traffic=K)`) gives every interval between two syncs, every timed
+write and the lateness bound K extra slots (default 1, 4 clocks each). What a certificate made with it
+proves: **if the host takes at most K slots from the thread between any two consecutive syncs** (and
+before the first sync after the clock is started), `late` cannot be set and the timed writes still
+land. It does not prove that the host takes so few. The link gives that for short intervals: a
+command frame is 32 SCK periods and SCK must be slower than clk/4 (`pw_host.v`), so two commands are
+at least 124 clocks apart, and an interval of at most `124*K` clocks (including the K lost slots) holds
+at most K commands. The checker prints a warning for longer intervals, where the guarantee depends on
+how often the host sends memory commands. Programs certified at zero margin (e.g. `uart_tx` at
+24) are rejected under `--host-traffic` and need a larger tick (`uart_tx` is still rejected at 28 on its timed
+writes, which also lose the slot).
 
 ## What is not covered
 
@@ -176,8 +223,10 @@ values it lists, and the assumptions below.
   nature. The firmware here stops the clock before waiting; the checker accepts exactly that.
 - Anything about other threads, and shared resources across threads. Threads cannot delay one
   another, but the data memory is shared (a write by one thread and a read by another is a data
-  race the checker does not look at), the host's `RAMW` can lose against a thread write, and pins
-  have one owner each; none of that is checked.
+  race the checker does not look at), a host `RAMW` and a thread's write to the same word in the
+  same clock are ordered by the port (the host takes it and the thread repeats, so the thread's write
+  comes after), and pins have one owner each; none of that is checked. The slot a host memory command
+  takes from a thread is covered by assumption 5 and `--host-traffic`.
 - Pin levels, protocol correctness, CRC and serial unit arithmetic, the content of the data memory,
   mailbox protocols with the host, the clock frequency or the physical timing. Only the
   instruction schedule against the tick is analysed.
@@ -189,7 +238,7 @@ values it lists, and the assumptions below.
 
 ## How it was validated
 
-- `test/test_pwcheck.py` (`cd test && make unit`): 44 pure Python tests (about 5 s): bounds and verdicts on small programs
+- `test/test_pwcheck.py` (`cd test && make unit`): 49 pure Python tests (about 5 s): bounds and verdicts on small programs
   (loops, counted loops, branches, call/ret, `wpin`, `halt`, stop/start of the clock, `INIT`,
   declarations and the STEP rounding), hazards, the command line and `pwasm --check`, mutations of
   the bundled firmware that must change the verdict (an added instruction, a removed `sync`, a clock
@@ -210,6 +259,9 @@ values it lists, and the assumptions below.
     clocks counted, bytes received); four clocks below, the checker rejects all three, and run
     too slow (20 and 28 clocks) `uart_tx` and `spi_master` are rejected and raise `late` in the RTL;
   - the timed write deadline above.
+- `test/test_pwcheck_host.py` (RTL and cycle model): host memory traffic against a zero-margin loop that
+  reads the data memory in every slot; see *Host memory traffic*. In the RTL `RAMW`, `RAMR` and `WRI`
+  set `late`, `STAT` does not, and the loop certified with `--host-traffic` stays clear.
 
 ## Bundled firmware
 
