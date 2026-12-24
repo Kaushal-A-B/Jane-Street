@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Kaushal Aditya Bhooshan, Divyaansh Dhingra
+ * Copyright (c) 2026 Kaushal Aditya Bhooshan
  * SPDX-License-Identifier: Apache-2.0
  */
 

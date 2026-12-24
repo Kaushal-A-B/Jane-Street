@@ -1,7 +1,7 @@
 # Rotor in five minutes
 
-Entry for the Jane Street protocol emulator ASIC competition, by Kaushal Aditya Bhooshan and Divyaansh
-Dhingra (IIT Dharwad). This page follows the order in which the competition says entries are judged:
+Entry for the Jane Street protocol emulator ASIC competition, by Kaushal Aditya Bhooshan
+(IIT Dharwad). This page follows the order in which the competition says entries are judged:
 flexibility, protocols shown, what is unique, how it was built and verified, and the write-up.
 The long version is [writeup.md](writeup.md).
 

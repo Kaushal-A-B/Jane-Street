@@ -1,7 +1,7 @@
 # Rotor: a protocol processor where software chooses what and hardware chooses when
 
 Entry for the Jane Street protocol emulator ASIC competition.
-Kaushal Aditya Bhooshan and Divyaansh Dhingra, IIT Dharwad.
+Kaushal Aditya Bhooshan, IIT Dharwad.
 
 ## Summary
 
