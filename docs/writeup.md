@@ -31,6 +31,19 @@ and emulate a device that a host talks to: an SPI flash that answers its JEDEC
 ID and reads, an I2C temperature sensor (sigrok recognises it as an LM75) with a pointer register, a writable
 config register and a temperature that moves, and a PS/2 keyboard that sends scan codes.
 
+### The evidence at a glance
+
+| Layer | What was checked | Where |
+|---|---|---|
+| Protocols | every sigrok decoder that can be driven (104 of 112) decodes the chip's pins; 62 of them were run blind by separate agents and replayed on the RTL at every clock | `docs/sigrok_accounting.md`, `blind/RESULTS.md`, CI jobs `test` and `blind` |
+| RTL tests | 141 cocotb tests, including random programs run in lockstep against a Python model | `test/`, CI job `test` |
+| Instruction set | all 32 instructions proved equal to a specification written from the manual, for every instruction word and state; 38 wrong cores each make the proof fail | `docs/isa-proof.md`, CI job `isa` |
+| Isolation and pin timing | threads cannot affect each other, a pin changes only on its owner's tick, reset values; 10 wrong cores caught | `docs/formal.md`, CI job `formal` |
+| Firmware timing | a static certifier proves a program meets its tick, with the host-memory assumption stated | `docs/timing-check.md` |
+| Gate level | netlist proved equal to the RTL (register by register, six planted faults are caught); gate-level tests pass | `docs/equivalence.md`, CI job `gds` |
+| Strength of the tests | mutation testing: 50 of 60 random RTL mutants caught before any test was adapted; the gaps found are closed | `docs/mutation.md` |
+| Not done | no FPGA run, no real devices, no tapeout result | limits below |
+
 ## What is new and what is not
 
 None of the individual ideas is new, and we want to say so plainly.
