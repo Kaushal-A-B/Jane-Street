@@ -59,10 +59,16 @@ async def test_blind_run_matches_on_the_rtl(dut):
     rtl = levels([(c, uo & 0x7F, uio, oe) for c, uo, uio, oe in pw.log], n)
     bad = [i + 1 for i in range(n) if model[i] != rtl[i]]
     if pw.xseen and any(pw.xseen.values()):
-        dut._log.info("undefined (X or Z) output bits seen, as bit masks: %s", {k: hex(v) for k, v in pw.xseen.items() if v}); dut._log.info("first clocks with newly undefined bits: %s", {k: v[:6] for k, v in getattr(pw, "xfirst", {}).items()})
+        dut._log.info("undefined (X or Z) output bits seen, as bit masks: %s", {k: hex(v) for k, v in pw.xseen.items() if v}); dut._log.info("undefined spans [first, last, bit mask]: %s", {k: v[:12] for k, v in getattr(pw, "xspans", {}).items()}); dut._log.info("first clocks with newly undefined bits: %s", {k: v[:6] for k, v in getattr(pw, "xfirst", {}).items()})
     # an output bit that reads X or Z at any clock (MISO excepted: it is undefined while the host is not reading) is a failure; the comparison
     # above reads it as 0, which must not be able to hide a difference
-    undefined = {k: v for k, v in pw.xseen.items() if v and not (k == "uo_out" and v == 0x80)}
+    # BLIND_X_ALLOW="uo_out=0x8" names output bits that may read X in this run (a bit that depends on a data-memory word the host never wrote:
+    # the model reads such a word as 0, the gate-level memory model as X). It must be named, it is reported, and every other clock still has to agree.
+    allow = {k: int(v, 0) for k, v in (kv.split("=") for kv in os.environ.get("BLIND_X_ALLOW", "").split(",") if kv)}
+    undefined = {k: v & ~allow.get(k, 0) for k, v in pw.xseen.items() if v and not (k == "uo_out" and v == 0x80)}
+    undefined = {k: v for k, v in undefined.items() if v}
+    if undefined:
+        dut._log.info("with the undefined bits read as 0, %d of %d clocks differ from the model%s", len(bad), n, f", first at {bad[0]}" if bad else "")
     assert not undefined, f"output bits read X or Z in the simulation: { {k: hex(v) for k, v in undefined.items()} }"
     assert not bad, f"{len(bad)} of {n} clocks differ, first at clock {bad[0]}: model {model[bad[0] - 1]} rtl {rtl[bad[0] - 1]}"
     dut._log.info("RTL and model agree at all %d clocks, %d output changes", n, len(d["outputs"]))

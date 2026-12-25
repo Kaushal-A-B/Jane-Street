@@ -92,7 +92,18 @@ class Pw:
             await RisingEdge(dut.clk)
             self.cycle += 1
             before = dict(self.xseen)
+            xnow = {}
             cur = (ival(dut.uo_out, self.xseen), ival(dut.uio_out, self.xseen), ival(dut.uio_oe, self.xseen))
+            for name in ("uo_out", "uio_out", "uio_oe"):
+                v = getattr(dut, name).value
+                if not v.is_resolvable:
+                    bad = sum(1 << i for i, ch in enumerate(reversed(str(v))) if ch not in "01")
+                    spans = self.__dict__.setdefault("xspans", {})
+                    lst = spans.setdefault(name, [])
+                    if lst and lst[-1][1] == self.cycle - 1 and lst[-1][2] == bad:
+                        lst[-1][1] = self.cycle
+                    else:
+                        lst.append([self.cycle, self.cycle, bad])
             if self.xseen != before:
                 self.xfirst = getattr(self, "xfirst", {})
                 for k, v in self.xseen.items():

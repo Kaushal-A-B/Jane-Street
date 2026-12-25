@@ -42,7 +42,7 @@ config register and a temperature that moves, and a PS/2 keyboard that sends sca
 | Instruction set | all 32 instructions proved equal to a specification written from the manual, for every instruction word and state; 38 wrong cores each make the proof fail | `docs/isa-proof.md`, CI job `isa` |
 | Isolation and pin timing | threads cannot affect each other, a pin changes only on its owner's tick, reset values; 10 wrong cores caught | `docs/formal.md`, CI job `formal` |
 | Firmware timing | a static certifier proves a program meets its tick, with the host-memory assumption stated | `docs/timing-check.md` |
-| Gate level | netlist proved equal to the RTL (register by register, six planted faults are caught); gate-level tests pass | `docs/equivalence.md`, CI job `gds` |
+| Gate level | netlist proved equal to the RTL (register by register, six planted faults are caught); gate-level tests pass; firmware of 34 blind protocols replayed on the netlist agrees with the model at every one of 6.4 million clocks (no cell delays) | `docs/equivalence.md`, `docs/gatelevel-replay.md`, CI job `gds` |
 | Strength of the tests | mutation testing: 50 of 60 random RTL mutants caught before any test was adapted; the gaps found are closed | `docs/mutation.md` |
 | Not done | no FPGA run, no real device on the pins (only recordings of real devices), no tapeout result | limits below |
 
