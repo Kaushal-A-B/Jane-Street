@@ -62,6 +62,8 @@ What we think is worth looking at is the combination and the details:
 
 ## Architecture
 
+![Rotor architecture: one four-stage pipeline shared by four threads, per-thread timing and serial units, shared CRC unit and data memory, 16 pins](architecture.svg)
+
 - Four threads share one four-stage pipeline (fetch, register read, execute,
   commit) in strict rotation. Each thread issues one instruction every four
   clocks and has one instruction in flight, so there are no hazards and no
@@ -286,7 +288,7 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   manual and shares no text with the RTL. Yosys proves by k-induction (a quarter of a minute, Yosys 0.33, 0.55 and 0.72) that for every instruction
   word and every state the core's execute stage agrees with it (register result, flag, link register, halt, next PC, consumption of the tick,
   the mailbox word and the received word), that the operands read are the thread's own registers, that the commit changes the thread's state exactly
-  so, and that each plain-storage system register reads back the field the manual names. Thirty-one deliberately wrong copies of the core (a swapped `sub`,
+  so, and that each plain-storage system register reads back the field the manual names. Thirty-eight deliberately wrong copies of the core (a swapped `sub`,
   an inverted branch, a link register of PC+2, a register written into the wrong thread and others) each make it fail. The same author read the manual, so it
   does not show that the manual was understood correctly, and the effect of system-register writes is not in it.
 - Static timing certification: `tools/pwcheck.py` (`docs/timing-check.md`) reads a firmware source
@@ -452,7 +454,9 @@ Write it here before submitting.
 ## Reproduce
 
 ```
-cd test && make                  # all tests
+tools/verify_all.sh            # a few minutes: sigrok accounting, certifier tests, instruction-set proof
+tools/verify_all.sh --full     # about an hour: also the RTL tests, formal proofs and the blind checks
+cd test && make                  # all RTL tests
 python tools/pwasm.py programs/uart_tx.pws -DSTEP_LO=... -DSTEP_HI=... -o uart_tx.hex
 ```
 

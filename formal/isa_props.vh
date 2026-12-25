@@ -140,3 +140,38 @@ always @* if (f_pv) begin
     default: assert(csr_q == csrq2);
   endcase
 end
+
+// ------------------------------------------- part 5: writing the system registers that are storage
+// A csrw that commits to one of these registers leaves the thread's register holding the value, in the width
+// docs/isa.md gives, and the other fields of a register split in two unchanged. Together with part 4 this means that
+// a value written reads back (masked to the register's width). Clocks in which the host issued a command are left out,
+// because host commands also write some of these registers.
+wire        f_csrw_now = v3 && csrw3;
+always @(posedge clk) if (f_ok && !$past(cmd_pulse) && $past(f_csrw_now)) begin
+  case ($past(csr3))
+    5'd0:  begin assert(step[$past(t3)][15:0]  == $past(res3));
+                 assert(step[$past(t3)][23:16] == $past(step[t3][23:16])); end
+    5'd1:  begin assert(step[$past(t3)][23:16] == $past(res3[7:0]));
+                 assert(step[$past(t3)][15:0]  == $past(step[t3][15:0])); end
+    5'd2:  assert(init_r[$past(t3)] == $past(res3));
+    5'd3:  begin assert(tcfg[$past(t3)] == $past(res3[7:0]));
+                 assert(tickp[$past(t3)] == 1'b0); end                        // "Writing TCFG clears tick pending"
+    5'd7:  begin assert(mbo[$past(t3)] == $past(res3));
+                 assert(mbo_v[$past(t3)] == 1'b1); end
+    5'd11: assert(pout[$past(t3)] == $past(res3));
+    5'd12: assert(poe[$past(t3)]  == $past(res3));
+    5'd13: assert(sout[$past(t3)] == $past(res3));
+    5'd14: assert(soe[$past(t3)]  == $past(res3));
+    5'd15: assert(txdn[$past(t3)] == $past(res3));
+    5'd16: assert(txcn[$past(t3)] == $past(res3[4:0]));
+    5'd17: assert(txcfg[$past(t3)] == $past(res3));
+    5'd18: assert(rxcfg[$past(t3)] == $past(res3));
+    5'd21: begin assert(crcp[$past(t3)][15:0]  == $past(res3));
+                 assert(crcp[$past(t3)][31:16] == $past(crcp[t3][31:16])); end
+    5'd22: begin assert(crcp[$past(t3)][31:16] == $past(res3));
+                 assert(crcp[$past(t3)][15:0]  == $past(crcp[t3][15:0])); end
+    5'd25: assert(crcn[$past(t3)] == $past(res3[4:0]));
+    5'd27: assert(scfg[$past(t3)] == $past(res3[3:0]));
+    default: ;
+  endcase
+end

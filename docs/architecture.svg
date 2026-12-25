@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-labelledby="t d" font-family="DejaVu Sans, Verdana, Arial, sans-serif">
+  <title id="t">Rotor architecture</title>
+  <desc id="d">Four threads share one four-stage pipeline in strict rotation. Each thread has its own timing unit and serial unit next to the pins. The CRC unit and the data memory are shared. The host link loads programs, starts threads and moves mailbox words.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3b4252"/>
+    </marker>
+    <style>
+      .bg   { fill:#ffffff; stroke:#c9ced6; stroke-width:1 }
+      .st   { fill:#eaf1fb; stroke:#3a6ea5; stroke-width:1.5 }
+      .un   { fill:#eef7ee; stroke:#3f7d4a; stroke-width:1.5 }
+      .sh   { fill:#fbf1e3; stroke:#b9772a; stroke-width:1.5 }
+      .io   { fill:#f3ecf8; stroke:#7a4b9a; stroke-width:1.5 }
+      .tx   { fill:#1f2933; font-size:13px }
+      .sm   { fill:#4a5563; font-size:11px }
+      .hd   { fill:#1f2933; font-size:14px; font-weight:bold }
+      .ln   { stroke:#3b4252; stroke-width:1.5; fill:none; marker-end:url(#a) }
+      .ln2  { stroke:#3b4252; stroke-width:1.5; fill:none; marker-end:url(#a); marker-start:url(#a) }
+    </style>
+  </defs>
+  <rect class="bg" x="1" y="1" width="958" height="558" rx="8"/>
+
+  <!-- host -->
+  <rect class="io" x="30" y="24" width="250" height="62" rx="6"/>
+  <text class="hd" x="44" y="46">Host (SPI slave)</text>
+  <text class="sm" x="44" y="64">load program, RUN, SETPC, PINOWN,</text>
+  <text class="sm" x="44" y="78">mailboxes, data-memory access</text>
+
+  <!-- pipeline -->
+  <text class="hd" x="170" y="122">One pipeline, four threads in strict rotation (thread = clock mod 4)</text>
+  <rect class="st" x="30"  y="132" width="170" height="86" rx="6"/>
+  <text class="hd" x="42" y="154">S0 fetch</text>
+  <text class="sm" x="42" y="172">program memory</text>
+  <text class="sm" x="42" y="186">160 x 16 latches</text>
+  <text class="sm" x="42" y="200">PC of the thread</text>
+  <rect class="st" x="250" y="132" width="170" height="86" rx="6"/>
+  <text class="hd" x="262" y="154">S1 read</text>
+  <text class="sm" x="262" y="172">8 x 16-bit registers</text>
+  <text class="sm" x="262" y="186">per thread, system-</text>
+  <text class="sm" x="262" y="200">register read mux</text>
+  <rect class="st" x="470" y="132" width="170" height="86" rx="6"/>
+  <text class="hd" x="482" y="154">S2 execute</text>
+  <text class="sm" x="482" y="172">32 opcodes, ALU,</text>
+  <text class="sm" x="482" y="186">tests, branches,</text>
+  <text class="sm" x="482" y="200">next-PC choice</text>
+  <rect class="st" x="690" y="132" width="170" height="86" rx="6"/>
+  <text class="hd" x="702" y="154">S3 commit</text>
+  <text class="sm" x="702" y="172">register, flag, PC,</text>
+  <text class="sm" x="702" y="186">link register,</text>
+  <text class="sm" x="702" y="200">halt, CSR writes</text>
+  <path class="ln" d="M200,175 L250,175"/>
+  <path class="ln" d="M420,175 L470,175"/>
+  <path class="ln" d="M640,175 L690,175"/>
+  <path class="ln" d="M775,218 L775,229 L115,229 L115,218"/>
+  <text class="sm" x="125" y="243">next PC (commit) is the next fetch address of the same thread</text>
+  <path class="ln" d="M100,86 L100,132"/>
+  <text class="sm" x="108" y="112">WRI</text>
+
+  <!-- per-thread units -->
+  <text class="hd" x="30" y="274">Per thread (x4)</text>
+  <rect class="un" x="30"  y="286" width="205" height="108" rx="6"/>
+  <text class="hd" x="42" y="308">Timing unit</text>
+  <text class="sm" x="42" y="326">24-bit phase accumulator, STEP</text>
+  <text class="sm" x="42" y="340">tick flag, sticky late flag</text>
+  <text class="sm" x="42" y="354">edge resync (INIT), TOUT / TOE</text>
+  <text class="sm" x="42" y="368">queued for the next tick</text>
+  <rect class="un" x="255" y="286" width="205" height="108" rx="6"/>
+  <text class="hd" x="267" y="308">Serial unit</text>
+  <text class="sm" x="267" y="326">transmit queue, 16-bit chunks</text>
+  <text class="sm" x="267" y="340">receive shifter, plain / NRZI /</text>
+  <text class="sm" x="267" y="354">Manchester, bit stuffing,</text>
+  <text class="sm" x="267" y="368">complementary pin</text>
+  <rect class="un" x="480" y="286" width="170" height="108" rx="6"/>
+  <text class="hd" x="492" y="308">Mailboxes, flags</text>
+  <text class="sm" x="492" y="326">MBXI / MBXO to the host</text>
+  <text class="sm" x="492" y="340">SMP: pins at the last tick</text>
+  <text class="sm" x="492" y="354">POUT / POE immediate,</text>
+  <text class="sm" x="492" y="368">TOUT / TOE on the tick</text>
+
+  <!-- shared -->
+  <rect x="670" y="256" width="200" height="146" rx="6" fill="none" stroke="#b9772a" stroke-width="1" stroke-dasharray="5 4"/>
+  <text class="hd" x="682" y="274">Shared by the threads</text>
+  <rect class="sh" x="682" y="284" width="176" height="46" rx="6"/>
+  <text class="hd" x="692" y="303">CRC unit</text>
+  <text class="sm" x="692" y="319">up to 32 bits, any polynomial</text>
+  <rect class="sh" x="682" y="342" width="176" height="46" rx="6"/>
+  <text class="hd" x="692" y="361">Data memory</text>
+  <text class="sm" x="692" y="377">256 x 16 SRAM, one port</text>
+
+  <!-- links between the pipeline and the units: one system-register bus -->
+  <path d="M555,218 L555,256 L180,256" fill="none" stroke="#3b4252" stroke-width="1.5"/>
+  <path class="ln" d="M180,256 L180,286"/>
+  <path class="ln" d="M345,256 L345,286"/>
+  <path class="ln" d="M555,256 L555,286"/>
+  <path class="ln" d="M850,218 L850,256"/>
+  <text class="sm" x="480" y="250">csrr / csrw: system registers of the thread</text>
+
+  <!-- pins -->
+  <rect class="io" x="30" y="424" width="830" height="110" rx="6"/>
+  <text class="hd" x="44" y="448">16 pins</text>
+  <text class="sm" x="44" y="466">5 inputs, 7 outputs, 8 bidirectional with a per-pin output enable.</text>
+  <text class="sm" x="44" y="482">A pin table says which thread owns each pin (PINOWN).</text>
+  <text class="sm" x="44" y="498">Inputs pass a two-flop synchroniser; a pin edge can resync the bit clock.</text>
+  <text class="sm" x="44" y="514">Outputs change on a tick of the owner's clock: software picks what, hardware when.</text>
+  <rect x="610" y="440" width="230" height="70" rx="4" fill="#ffffff" stroke="#7a4b9a" stroke-width="1"/>
+  <text class="sm" x="622" y="458">P0..P15, owner: thread 0..3</text>
+  <text class="sm" x="622" y="474">tick of owner: pin changes</text>
+  <text class="sm" x="622" y="490">pin edge: owner's clock resyncs</text>
+  <path class="ln2" d="M132,394 L132,424"/>
+  <path class="ln2" d="M357,394 L357,424"/>
+
+  <!-- host links -->
+  <path class="ln" d="M280,55 L915,55 L915,313 L858,313"/>
+  <text class="sm" x="560" y="48">mailbox words, RUN, PINOWN, RAMW / RAMR</text>
+</svg>

@@ -7,7 +7,7 @@ what the specification says. A mistake on either side (the core, or my reading o
 
 ```
 formal/isa.sh            # proves it, writes formal/isa.log (about 15 seconds, plain Yosys)
-formal/isa_mutants.sh    # 31 deliberately wrong versions of the core; each must make the proof fail
+formal/isa_mutants.sh    # 38 deliberately wrong versions of the core; each must make the proof fail
 ```
 
 ## What is proved
@@ -25,28 +25,32 @@ formal/isa_mutants.sh    # 31 deliberately wrong versions of the core; each must
    changes none of PC, flag, link register. The address fetched next for a thread is the PC the thread now has.
 4. **The system registers that are plain storage.** `csrr` of each of the registers 0 to 22, 25, 27 and 28 returns the field the manual
    names, of the thread that executes it, and the CRC state and data memory answer in stage 2 as the manual says.
+5. **Writing those registers.** A `csrw` that commits to STEPL, STEPH, INIT, TCFG, MBXO, POUT, POE, TOUT, TOE, TXD, TXN, TXCFG, RXCFG, CRCPL,
+   CRCPH, CRCN or SCFG leaves the thread's register holding the value in the width the manual gives, and the other half of a register
+   that is split in two unchanged; writing TCFG clears the tick-pending flag and writing MBXO marks the mailbox full. With part 4, a value
+   written reads back. Clocks with a host command are left out, because host commands also write some of these registers.
 
 The proof is by k-induction (the `sat -tempinduct` pass of Yosys) on a copy of the core with 16-word memories, the same copy as
 [formal.md](formal.md) describes, with the same three textual changes. It closes at induction length 2. It was run with Yosys 0.33, 0.55
 and 0.72 and gave the same result.
 
-## What it checks the proof against: 31 wrong cores
+## What it checks the proof against: 38 wrong cores
 
 `formal/isa_mutants.sh` replaces one exact piece of text of the core's copy (the chip sources are untouched) and requires the proof
-to fail. The 31 variants are listed in the script; they are wrong operand order of `sub`, the wrong half of `ldh`, `andi` keeping the
+to fail. The 38 variants are listed in the script; they are wrong operand order of `sub`, the wrong half of `ldh`, `andi` keeping the
 upper byte, shift amounts, `tltu` as `<=`, `tbit` with a 3-bit index, `bt` inverted, `djnz` comparing the wrong way, `call` not
 jumping, `wpin` inverted, `sync` not waiting, the link register set to PC+2, `ret` not jumping, `addi` not sign-extending, `teqi` on the
 low byte only, reading the wrong register or the wrong source register, `halt` not stopping the thread, `TID` wrong, `POE` reading
 `POUT`, `tz` on the low byte, `xor` as `or`, the fetch address off by one, `csrw` taking the wrong register, `ldi` shifted, `mov` taking the
-wrong operand, the flag, the PC or the register file not written, a register written into the wrong thread, and the CRC state words swapped.
+wrong operand, the flag, the PC or the register file not written, a register written into the wrong thread, the CRC state words swapped, and seven wrong writes of system registers (`STEPH` keeping the wrong bits, `TCFG` losing bit 7, `MBXO` not marked full, `POUT` not updated, `TXN` and `SCFG` too narrow, `CRCPH` overwriting the low half). A variant whose replacement text is not found exactly once is reported `BAD SITE`, not counted as caught.
 The log is `formal/isa_mutants.log`.
 
 ## What it does not show
 
 - **It is not independent of the people.** The specification is independent of the RTL text, but the same author read the same manual.
   A sentence in the manual that I misread the same way twice would not be found. Where the manual is silent the proof says nothing.
-- **System-register writes** are covered only to the extent that the core asks for the write and hands over the right register's value.
-  What each system register then does (the bit clock, the serial unit, the CRC unit, the pins) is checked by the other formal
+- **System-register writes** are covered for the registers listed in part 5 (storage with at most the tick-pending side effect); the effect of the others (`TSTAT`, `SUS`, `CRCIN`, `DATA`, and what the bit clock, serial unit and pins then do)
+  is not. What each system register then does (the bit clock, the serial unit, the CRC unit, the pins) is checked by the other formal
   properties, the cycle-accurate model comparison in `test/test_model_match.py`, and the RTL tests, not here.
 - **The program memory contents** (that the word fetched is the word in memory at that address) are not part of this proof; the fetch
   address is. The host link, reset and hardware timing are in [formal.md](formal.md).

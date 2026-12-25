@@ -51,11 +51,13 @@ awk '/^endmodule/ { print "`ifdef FORMAL"; print "`include \"isa_props.vh\""; pr
 grep -q 'localparam IMEM_WORDS = 16;' "$work/pw_core.v" || { echo "isa.sh: IMEM_WORDS transformation did not apply" >&2; exit 1; }
 grep -q 'localparam RAM_WORDS = 16;'  "$work/pw_core.v" || { echo "isa.sh: RAM_WORDS transformation did not apply" >&2; exit 1; }
 if [ -n "${ISA_MUTANT_FROM:-}" ]; then
-  python3 - "$work/pw_core.v" "$ISA_MUTANT_FROM" "$ISA_MUTANT_TO" <<'PY'
+  python3 - "$work/pw_core.v" "$ISA_MUTANT_FROM" "$ISA_MUTANT_TO" <<'PY' || exit 3
 import sys
 p, a, b = sys.argv[1:4]
 s = open(p).read()
-assert s.count(a) == 1, ("mutation site must occur exactly once", a, s.count(a))
+if s.count(a) != 1:
+    sys.stderr.write("mutation site must occur exactly once: %r found %d times\n" % (a, s.count(a)))
+    sys.exit(3)
 open(p, "w").write(s.replace(a, b))
 PY
 fi
