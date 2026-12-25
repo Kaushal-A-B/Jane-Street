@@ -1,0 +1,43 @@
+# isa proof mutants: each wrong RTL must make formal/isa.sh fail
+# date:       2026-12-25T09:54:37Z
+# git HEAD:   0415010936e75c9cb43e6a71e4bc4514047f2644
+
+caught      sub_swapped
+caught      ldh_wrong_half
+caught      andi_keeps_upper
+caught      shli_amount
+caught      shri_amount
+caught      tltu_or_equal
+caught      tbit_index
+caught      bt_inverted
+caught      djnz_compare
+caught      call_target
+caught      wpin_inverted
+caught      sync_no_wait
+caught      link_value
+caught      ret_target
+caught      addi_zero_extended
+caught      teqi_low_byte
+caught      read_wrong_register
+caught      read_wrong_source
+caught      halt_does_not_stop
+caught      tid_wrong
+caught      poe_reads_pout
+caught      tz_low_byte
+caught      xor_is_or
+caught      fetch_address
+caught      csrw_wrong_source
+caught      ldi_shifted
+caught      mov_wrong_operand
+caught      flag_not_written
+caught      pc_not_written
+caught      register_wrong_thread
+caught      crc_state_low_word
+caught      steph_keeps_wrong_bits
+caught      tcfg_loses_bit7
+caught      mbxo_not_marked_full
+caught      pout_gets_old_value
+caught      txn_width
+caught      scfg_bits
+caught      crcph_overwrites_low
+# 38 of 38 wrong RTL variants made the proof fail

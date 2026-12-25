@@ -90,11 +90,11 @@
       <div class="stat"><div class="n">8x4<small>tiles</small></div><div class="l">Tiny Tapeout IHP</div><div class="d">36,251 standard cells filling 47% of the core</div></div>
       <div class="stat"><div class="n">35</div><div class="l">Firmware programs</div><div class="d">Buses, industrial and hobby protocols, and two device emulations</div></div>
       <div class="stat"><div class="n">141</div><div class="l">RTL tests</div><div class="d">cocotb, including a lockstep run of random programs against a Python model</div></div>
-      <div class="stat"><div class="n">5</div><div class="l">Formal property groups</div><div class="d">Proved for every program by k-induction; 3 of 3 injected faults caught</div></div>
+      <div class="stat"><div class="n">5</div><div class="l">Formal property groups</div><div class="d">Proved for every program by k-induction; every one of 48 wrong versions of the core is caught</div></div>
       <div class="stat"><div class="n">6</div><div class="l">Gate-level tests pass</div><div class="d">On the final netlist, in the Tiny Tapeout flow and locally</div></div>
       <div class="stat"><div class="n">0</div><div class="l">DRC, LVS, antenna violations</div><div class="d">Magic DRC and Netgen LVS report no differences</div></div>
       <div class="stat"><div class="n">104</div><div class="l">sigrok protocol decoders run</div><div class="d">Every protocol decoder sigrok has: 43 drawn at random and run blind by separate agents, 19 more set aside earlier, the rest hand-written</div></div>
-      <div class="stat"><div class="n">4</div><div class="l">Threads, 32 opcodes</div><div class="d">160 program words and 32 data words, 16-bit instructions</div></div>
+      <div class="stat"><div class="n">4</div><div class="l">Threads, 32 opcodes</div><div class="d">160 program words and 256 data words, 16-bit instructions</div></div>
     </div>
   </div>
 </section>
@@ -337,10 +337,11 @@
       <li><div><b>Every protocol against an independent model of the other end</b><span>Bit-level encoders and decoders for USB and Ethernet, device models for UART, SPI, I2C, PS/2, and a JTAG state machine. The CRC unit is checked against published CRC-32 and CRC-16/USB check values.</span></div></li>
       <li><div><b>Negative tests</b><span>A program that is too slow must set the late flag; bad CRC, bad PID, bad parity and framing errors must be rejected.</span></div></li>
       <li><div><b>Gate-level simulation passes</b><span>6 tests on the final netlist in the Tiny Tapeout flow, and the same 6 pass locally. The first run found a real problem that RTL simulation had hidden: a register file with no reset. It is now cleared by the flops' asynchronous reset.</span></div></li>
-      <li><div><b>Formal proofs with SymbiYosys</b><span>Proved by k-induction (depth 3, Z3) in about a minute and a half, with the program memory unconstrained so the result holds for every program: the pipeline always holds four different threads in rotation; threads are isolated from each other; a pin or output enable changes only on its owner's tick or its owner's <code>POUT</code> or <code>POE</code> write; the phase moves by exactly <code>STEP</code> per clock; serial counters stay in range and the late flag is set only when it should be. Two cover points are reachable, and three injected faults are all caught.</span></div></li>
+      <li><div><b>Formal proofs with SymbiYosys</b><span>Proved by k-induction (depth 3, Z3) in about a minute and a half, with the program memory unconstrained so the result holds for every program: the pipeline always holds four different threads in rotation; threads are isolated from each other; a pin or output enable changes only on its owner's tick or its owner's <code>POUT</code> or <code>POE</code> write; the phase moves by exactly <code>STEP</code> per clock; serial counters stay in range and the late flag is set only when it should be. Two cover points are reachable, and ten injected faults are all caught.</span></div></li>
+      <li><div><b>Every instruction proved against the manual</b><span>An executable specification of all 32 instructions, written from the manual and sharing no text with the RTL, is proved equal to the core's execute and commit stages for every instruction word and every state (Yosys, k-induction, about 15 seconds). 38 deliberately wrong cores each make it fail. It does not show that the manual was read correctly, since the same author wrote both.</span></div></li>
       <li><div><b>Physical checks pass</b><span>GDS job, precheck, antenna, Magic DRC and Netgen LVS: 0 violations. Worst hold slack +0.10 ns in the fastest corner. The same design also passes at 16 ns with +2.56 ns of slack.</span></div></li>
     </ul>
-    <p class="small muted" style="margin-top:12px">What is not claimed: the proofs cover the timing and isolation machinery, not that a protocol is right or the CRC and serial unit arithmetic, which the simulation tests check. An FPGA prototype is not done yet.
+    <p class="small muted" style="margin-top:12px">What is not claimed: the proofs cover the timing and isolation machinery, not that a protocol is right or the CRC and serial unit arithmetic, which the simulation tests check. There is no FPGA run and no test against real devices: the chip is checked in simulation, formally and at gate level.
       Limits are listed in the <a href="https://github.com/Kaushal-A-B/Rotor/blob/main/docs/writeup.md#limits">writeup</a>.</p>
   </div>
 </section>
