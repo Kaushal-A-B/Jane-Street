@@ -18,3 +18,5 @@ __pycache__/
 formal/build/
 formal/build_mutant_*/
 formal/build_mutant_*.out
+formal/build_isa/
+formal/build_isa_*/

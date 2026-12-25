@@ -9,7 +9,7 @@ firmware, all at once, one per thread.
 - [Datasheet](docs/info.md)
 - [Instruction set](docs/isa.md)
 - `src/` RTL, `test/` cocotb tests (`cd test && make`)
-- `formal/` SymbiYosys proofs of thread isolation and pin timing (`formal/run.sh prove`)
+- `formal/` SymbiYosys proofs of thread isolation and pin timing (`formal/run.sh prove`), and a proof of the instruction set against a specification written from the manual ([docs/isa-proof.md](docs/isa-proof.md), `formal/isa.sh`)
 - `tools/pwasm.py` assembler, `programs/` thirty-five pieces of firmware
 - [Checked by sigrok's decoders](docs/decoders.md): forty-one protocols and devices read back correctly by an independent implementation; with the blind test, a test for every protocol decoder sigrok has (104 of 112, [accounting](docs/sigrok_accounting.md), with the caveats there)
 - `tools/pwcheck.py` static timing certifier for firmware, `pwasm.py --check` ([how it works](docs/timing-check.md))

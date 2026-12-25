@@ -282,6 +282,13 @@ the dumps the tests write when `WAVES=dir` is set), not from a drawing tool.
   bugs that need a program first are not tested this way). The bounded check reaches only depth 6. These are properties of the timing
   and isolation machinery. They do not prove that a protocol is right, or the CRC
   and serial unit arithmetic, which the simulation tests check.
+- Instruction-set proof (`docs/isa-proof.md`): an executable specification of all 32 instructions, `formal/isa_spec.v`, was written from the
+  manual and shares no text with the RTL. Yosys proves by k-induction (a quarter of a minute, Yosys 0.33, 0.55 and 0.72) that for every instruction
+  word and every state the core's execute stage agrees with it (register result, flag, link register, halt, next PC, consumption of the tick,
+  the mailbox word and the received word), that the operands read are the thread's own registers, that the commit changes the thread's state exactly
+  so, and that each plain-storage system register reads back the field the manual names. Thirty-one deliberately wrong copies of the core (a swapped `sub`,
+  an inverted branch, a link register of PC+2, a register written into the wrong thread and others) each make it fail. The same author read the manual, so it
+  does not show that the manual was understood correctly, and the effect of system-register writes is not in it.
 - Static timing certification: `tools/pwcheck.py` (`docs/timing-check.md`) reads a firmware source
   and proves, from the instructions and the declared or programmed tick spacing alone, that a thread
   cannot set `late` (every path between two `sync`s fits in the tick at four clocks an instruction),

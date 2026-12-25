@@ -62,3 +62,31 @@ jobs:
         with:
           name: formal-cover-prog-log
           path: formal/cover_prog.log
+
+  # The instruction-set proof (docs/isa-proof.md) needs only Yosys. Its wrong-core check takes about a quarter of an hour.
+  isa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install the OSS CAD Suite
+        uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Instruction set against the specification written from the manual
+        run: formal/isa.sh
+
+      - name: The proof must fail on wrong cores
+        run: formal/isa_mutants.sh
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-isa-logs
+          path: |
+            formal/isa.log
+            formal/isa_mutants.log

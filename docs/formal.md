@@ -17,6 +17,8 @@ of `src/*.v`, `props.vh`, `core.sby` and `run.sh`, the tool versions, the comman
 diff between `src/pw_core.v` and the text that was checked. A log is evidence for a commit only
 if the hashes in its header match the files.
 
+The instruction set has its own proof, against a specification written from the manual: [isa-proof.md](isa-proof.md) (`formal/isa.sh`, `formal/isa_mutants.sh`).
+
 CI (`.github/workflows/formal.yaml`) runs `prove`, `cover` and `mutants.sh` in one job and `cover_prog` in another, on every push.
 
 ## What is checked: the exact transformations
