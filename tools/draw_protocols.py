@@ -38,7 +38,8 @@ FIRST_DRAW = {"iec", "nunchuk", "ds2408", "parallel", "ds243x", "st7735", "dcf77
 
 # the seed string of each draw, committed before that draw was run
 SEEDS = {"first": "jane-street-protocol-emulator-asic-2027-01-18", "blind": "jane-street-protocol-emulator-blind-test-2027-01-18",
-         "blind2": "jane-street-protocol-emulator-blind-batch2-2027-01-18", "blind3": "jane-street-protocol-emulator-blind-batch3-2027-01-18"}
+         "blind2": "jane-street-protocol-emulator-blind-batch2-2027-01-18", "blind3": "jane-street-protocol-emulator-blind-batch3-2027-01-18",
+         "heldout": "jane-street-protocol-emulator-heldout-2027-01-18"}
 
 
 def main():
@@ -47,6 +48,8 @@ def main():
     ap.add_argument("--pool-file")
     ap.add_argument("--seed", default=None, help="default: the seed that was committed for the chosen pool (see SEEDS)")
     ap.add_argument("-n", type=int, default=12)
+    ap.add_argument("--heldout", action="store_true", help="the held-out round: every protocol decoder (nothing removed because it was done before), "
+                    "given to agents that see no repository (blind/HELDOUT.md)")
     ap.add_argument("--blind3", action="store_true", help="the pool of the third blind batch: also without the twenty of the second")
     ap.add_argument("--blind2", action="store_true", help="the pool of the second blind batch: also without the six of the first blind test")
     ap.add_argument("--blind", action="store_true", help="the pool of the blind test: also without the first draw's twelve")
@@ -55,6 +58,13 @@ def main():
         ids = [l.strip() for l in open(a.pool_file) if l.strip()]
     else:
         ids = sorted(d for d in os.listdir(a.sigrok_dir) if os.path.isdir(os.path.join(a.sigrok_dir, d)))
+    if a.heldout:
+        pool = sorted(set(ids) - NOT_PROTOCOLS)
+        seed = a.seed or SEEDS["heldout"]
+        print(f"{len(ids)} decoders, {len(pool)} in the pool, seed {seed!r}")
+        for i, d in enumerate(random.Random(seed).sample(pool, a.n), 1):
+            print(f"{i:2}  {d}")
+        return
     later = a.blind2 or a.blind3
     pool = sorted(set(ids) - NOT_PROTOCOLS - COVERED - (FIRST_DRAW if (a.blind or later) else set()) - (BLIND_ONE if later else set())
                   - (BLIND_TWO if a.blind3 else set()))

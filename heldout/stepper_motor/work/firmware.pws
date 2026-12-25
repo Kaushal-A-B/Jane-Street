@@ -1,0 +1,57 @@
+; Stepper motor step/dir driver. STEP = P0, DIR = P1 (both idle low). The decoder counts a step at every rising edge of STEP and
+; reads DIR at that edge (1 = +1, 0 = -1).
+; Mailbox, 4 words per move:  w0 = number of steps (1..65535)
+;                             w1 = direction (0 or 1)
+;                             w2 = step period in ticks (>= 2): the time from one rising edge to the next
+;                             w3 = period change per step in ticks (signed, 0 = constant speed; negative = accelerate)
+; One tick is the time base (the STEP pulse is one tick high). DIR is set one tick before the first rising edge.
+; The clock runs only during a move, so a move starts on a fresh tick grid.
+; Defs: STEP_LO, STEP_HI
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT
+main:
+        call rdw
+        mov  r3, r0             ; steps
+        call rdw
+        mov  r6, r0             ; direction
+        shli r6, 1              ; DIR is bit 1 of the output word
+        mov  r4, r6
+        ori  r4, 1              ; STEP high
+        call rdw
+        mov  r2, r0             ; period
+        call rdw
+        mov  r7, r0             ; period delta
+        csrw r6, TOUT           ; DIR now, STEP low
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        sync                    ; DIR is on the pin, one tick of set-up before the first step
+step:
+        csrw r4, TOUT
+        sync                    ; STEP rises at this tick
+        csrw r6, TOUT
+        mov  r5, r2
+        addi r5, -2
+        add  r2, r7             ; next period
+        sync                    ; STEP falls
+        tz   r5
+        bt   skip
+wt:
+        sync
+        djnz r5, wt
+skip:
+        djnz r3, step
+        ldi  r0, 0
+        csrw r0, TCFG
+        csrw r6, POUT           ; keep DIR, STEP low
+        jmp  main
+rdw:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   rdw
+        csrr r0, MBXI
+        ret

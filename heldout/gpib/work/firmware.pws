@@ -1,0 +1,64 @@
+; GPIB (IEEE-488) source: sends a block of bytes with the full three-wire handshake, as controller (ATN) or talker.
+; Pins (chip side):  P8..P15 = DIO1..DIO8 (negative logic: a line is low for a 1 bit), P0 = EOI, P1 = DAV, P2 = ATN (outputs, active low)
+;                    P0 = NRFD, P1 = NDAC (inputs from the listener, active low = busy / not accepted; input pins are separate from outputs)
+; Host: write the block into data memory from word 0, one word per byte: bits 7:0 byte, bit 8 = ATN (command byte), bit 9 = EOI.
+;       then send the byte count through the mailbox. The firmware answers 0x4B00 | count in the mailbox output when the block is done.
+; One tick = settle time / DAV low time / DAV high hold time. Defs: STEP_LO, STEP_HI
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        li   r0, 0xFF00
+        csrw r0, POE            ; data pins drive
+        li   r0, 0xFFFF
+        csrw r0, POUT           ; bus idle: every line high (released)
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r2, MBXI           ; byte count
+        mov  r6, r2
+        ldi  r0, 0
+        csrw r0, DADDR
+byte:
+        csrr r1, DATA
+        mov  r3, r1
+        andi r3, 255
+        xori r3, 255            ; negative logic
+        shli r3, 8              ; DIO on P8..P15
+        ldi  r4, 0xFF
+        tbit r1, 8
+        bf   noatn
+        andi r4, 0xFB           ; ATN (P2) low
+noatn:
+        tbit r1, 9
+        bf   noeoi
+        andi r4, 0xFE           ; EOI (P0) low
+noeoi:
+        or   r3, r4             ; r3 = pins with DAV high
+        mov  r5, r3
+        xori r5, 2              ; r5 = pins with DAV low
+        wpin 0, 1               ; NRFD high: listeners ready
+        csrw r3, POUT           ; data, ATN, EOI valid
+        mov  r7, r3
+        call tickw              ; settle time
+        mov  r7, r5
+        call tickw              ; DAV falls on the tick
+        wpin 1, 1               ; NDAC high: every listener accepted
+        mov  r7, r3
+        call tickw              ; DAV rises on the tick (data still held)
+        djnz r2, byte
+        li   r0, 0xFFFF
+        csrw r0, POUT           ; release the bus
+        li   r0, 0x4B00
+        or   r0, r6
+        csrw r0, MBXO
+        jmp  main
+tickw:
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        csrw r7, TOUT
+        sync
+        ldi  r0, 0
+        csrw r0, TCFG
+        ret

@@ -1,0 +1,65 @@
+; T55xx RFID reader-to-tag write stream (what a reader sends to a T55xx tag), pin P0.
+; The pin carries the 125 kHz field itself: one tick = half a field cycle (4 us), the line toggles on every
+; tick while the field is on and stays low in a gap. (sigrok's t55xx decoder times the edges of the carrier.)
+;   start gap (low, 48 ticks = 24 field clocks), then for each bit: field on for ZK ticks (0) or OK ticks (1),
+;   then a write gap (low, GAP+1 ticks), and after the last bit the field stays on for TAIL ticks (write mode exit).
+; Mailbox word: number of bits to send (2, 38 or 70). Data memory words 0..: the bit stream, 16 bits per word,
+; the first bit sent in bit 15 of word 0 (the host fills them with RAMW). The program answers 1 on the mailbox when done.
+; Defs: STEP_LO, STEP_HI = bit-clock step for a 4 us tick.
+.equ ZK, 48            ; a 0: 48 toggles -> first to last edge 47 ticks = 23.5 field clocks (decoder: 16..31)
+.equ OK, 112           ; a 1: 112 toggles -> 55.5 field clocks (decoder: 48..63)
+.equ GAP, 47           ; write gap / start gap: 48 ticks = 24 field clocks (decoder: > 20)
+.equ TAIL, 150         ; field on after the last gap: 75 field clocks (decoder: > 64)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 0
+        csrw r0, POUT
+        csrw r0, TOUT
+        ldi  r2, 0
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI           ; bits to send
+        ldi  r0, 0
+        csrw r0, DADDR
+        ldi  r4, 0              ; bits left in the current word
+        ldi  r0, T_RUN
+        csrw r0, TCFG
+        ldi  r5, GAP            ; start gap
+sg:     sync
+        djnz r5, sg
+bitl:
+        tz   r4
+        bf   have
+        csrr r1, DATA
+        ldi  r4, 16
+have:
+        tbit r1, 15
+        shli r1, 1
+        addi r4, -1
+        bt   one
+        ldi  r5, ZK
+        jmp  burst
+one:    ldi  r5, OK
+burst:  xori r2, 1
+        csrw r2, TOUT
+        sync
+        djnz r5, burst
+        ldi  r5, GAP
+gp:     sync
+        djnz r5, gp
+        djnz r3, bitl
+        ldi  r5, TAIL
+tail:   xori r2, 1
+        csrw r2, TOUT
+        sync
+        djnz r5, tail
+        ldi  r0, 0
+        csrw r0, TCFG
+        ldi  r0, 1
+        csrw r0, MBXO
+        jmp  main

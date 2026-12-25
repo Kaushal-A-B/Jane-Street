@@ -38,9 +38,30 @@ def load_source(name):
         return f.read()
 
 
+def ival(sig, seen=None):
+    """Integer value of a signal. In RTL simulation this is int(); in a gate-level run a pin may read X or Z, which become 0
+    and are recorded in seen (a dict signal-name -> bit mask) so that a test can say which bits were undefined."""
+    v = sig.value
+    try:
+        return int(v)
+    except ValueError:
+        text = str(v)
+        bad = 0
+        out = 0
+        for i, ch in enumerate(reversed(text)):
+            if ch == "1":
+                out |= 1 << i
+            elif ch != "0":
+                bad |= 1 << i
+        if seen is not None:
+            seen[sig._name] = seen.get(sig._name, 0) | bad
+        return out
+
+
 class Pw:
     def __init__(self, dut):
         self.dut = dut
+        self.xseen = {}
         self.ui = 1 << CSN
         self.uio = 0
         self.cycle = 0
@@ -70,7 +91,13 @@ class Pw:
         while True:
             await RisingEdge(dut.clk)
             self.cycle += 1
-            cur = (int(dut.uo_out.value), int(dut.uio_out.value), int(dut.uio_oe.value))
+            before = dict(self.xseen)
+            cur = (ival(dut.uo_out, self.xseen), ival(dut.uio_out, self.xseen), ival(dut.uio_oe, self.xseen))
+            if self.xseen != before:
+                self.xfirst = getattr(self, "xfirst", {})
+                for k, v in self.xseen.items():
+                    if v and before.get(k, 0) != v:
+                        self.xfirst.setdefault(k, []).append((self.cycle, hex(v ^ before.get(k, 0))))
             if cur != last:
                 self.log.append((self.cycle,) + cur)
                 last = cur
@@ -124,7 +151,7 @@ class Pw:
         self.dut.uio_in.value = self.uio
 
     def miso(self):
-        return (int(self.dut.uo_out.value) >> 7) & 1
+        return (ival(self.dut.uo_out, self.xseen) >> 7) & 1
 
     # ----------------------------------------------------------- host link
     async def frame(self, cmd, addr=0, wdata=0):

@@ -1,0 +1,58 @@
+; SPI master for a register-style device (MRF24J40), mode 0, MSB first, 8-bit words.
+; SCK = output P1, MOSI = output P2, CS = output P3 (active low), MISO = input pin MISOPIN.
+; Unlike programs/spi_master.pws, CS stays low across bytes: a command (2 or 3 bytes) is
+; several mailbox words. Host sends  word = data | (last << 8);  CS falls before the first
+; byte of a transaction and rises after the byte whose bit 8 is set. The reply word
+; (the byte shifted in from MISO) is posted to the mailbox output after every byte.
+; One tick is half an SCK period.
+; Defs: STEP_LO, STEP_HI, MISOPIN
+
+        li   r1, STEP_LO
+        csrw r1, STEPL
+        ldi  r1, STEP_HI
+        csrw r1, STEPH
+        ldi  r1, 8
+        csrw r1, POUT           ; idle: CS high, SCK low
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r3, MBXI
+        mov  r2, r3
+        shri r2, 8
+        andi r2, 1
+        shli r2, 3              ; r2 = CS level for the end of the byte: high after the last byte
+        andi r3, 0xFF
+        ldi  r4, 0
+        ldi  r5, 8
+        ldi  r6, 0
+        csrw r6, POUT           ; CS low now (a no-op inside a transaction)
+        mov  r6, r3             ; first data bit -> MOSI position, SCK low, CS low
+        shri r6, 7
+        andi r6, 1
+        shli r6, 2
+        ldi  r1, T_RUN
+        csrw r1, TCFG
+bit:
+        csrw r6, TOUT           ; data bit, SCK low
+        sync                    ; tick A: MOSI changes
+        ori  r6, 2
+        csrw r6, TOUT           ; SCK high at the next tick
+        shli r3, 1
+        mov  r6, r3             ; next data bit, computed while SCK is still low
+        shri r6, 7
+        andi r6, 1
+        shli r6, 2
+        sync                    ; tick B: SCK rises
+        csrr r7, SMP            ; MISO as it was when SCK rose
+        shri r7, MISOPIN
+        andi r7, 1
+        shli r4, 1
+        or   r4, r7
+        djnz r5, bit
+        csrw r2, TOUT           ; SCK low, CS high after the last byte, low otherwise
+        sync
+        ldi  r6, 0
+        csrw r6, TCFG
+        csrw r4, MBXO
+        jmp  main

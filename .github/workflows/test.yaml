@@ -87,3 +87,61 @@ jobs:
         if: failure()
         shell: bash
         run: for f in /tmp/blind_*.log; do echo "=== $f"; tail -15 "$f"; done
+
+  # The held-out round (blind/HELDOUT.md): eight protocols programmed by agents that saw no repository; their checks, unchanged, and the certifier.
+  heldout:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Install sigrok
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y sigrok-cli
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Run the held-out checks
+        shell: bash
+        run: |
+          mkdir -p /tmp/sigrok/root/usr/share
+          ln -s /usr/share/libsigrokdecode /tmp/sigrok/root/usr/share/libsigrokdecode
+          export SIGROK_PREFIX=/tmp/sigrok/root
+          heldout/run_all.sh
+
+  # Recordings of real devices (docs/real-recordings.md): public captures from sigrok-dumps are played into the RTL, recorded by the chip,
+  # played back, and sigrok must decode the replay exactly as it decodes the recording.
+  real:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Install iverilog and sigrok
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y iverilog sigrok-cli
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        shell: bash
+        run: pip install -r test/requirements.txt numpy
+
+      - name: Fetch the recordings (checked against tools/real_sha256.txt)
+        run: tools/fetch_real.sh
+
+      - name: Play them into the chip
+        env:
+          REQUIRE_SIGROK: "1"
+        run: |
+          cd test
+          make COCOTB_TEST_MODULES=test_real
+          python -m cocotb_tools.check_results results.xml

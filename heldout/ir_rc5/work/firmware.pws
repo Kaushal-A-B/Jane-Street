@@ -1,0 +1,63 @@
+; Philips RC-5 infrared remote, demodulated baseband (the 36 kHz carrier is added outside).
+; One tick is one half bit (889 us). A frame is 14 bits, MSB first, Manchester coded:
+; S1 (always 1), S2 (field bit 6 inverted, 1 for the 6-bit command of the standard code),
+; toggle, 5 address bits, 6 command bits. Output pin P0, active low (the demodulator output
+; of an IR receiver): the line idles high, a 1 is high then low, a 0 is low then high.
+; Mailbox word: toggle << 12 | address << 7 | command (7 bits, bit 6 is the extended
+; command bit). The frame is built and bit-reversed here, then the serial unit sends it
+; as one 14-bit Manchester chunk (inverted polarity), so the pin timing is all hardware.
+; Defs: STEP_LO, STEP_HI = half-bit tick as a bit-clock step (2^24 / clocks per tick)
+
+        li   r0, STEP_LO
+        csrw r0, STEPL
+        ldi  r0, STEP_HI
+        csrw r0, STEPH
+        ldi  r0, 1
+        csrw r0, POUT           ; idle high
+        li   r0, 0x2002
+        csrw r0, TXCFG          ; Manchester, inverted polarity, on pin P0
+main:
+        csrr r0, MBXS
+        tbit r0, 0
+        bf   main
+        csrr r2, MBXI
+        mov  r3, r2
+        shri r3, 1
+        li   r0, 0x0FC0
+        and  r3, r0             ; toggle (bit 11) and address (bits 10..6)
+        mov  r4, r2
+        andi r4, 0x3F
+        or   r3, r4             ; command bits 5..0
+        mov  r4, r2
+        andi r4, 0x40
+        xori r4, 0x40
+        shli r4, 6
+        or   r3, r4             ; S2 = not command bit 6 (bit 12)
+        li   r0, 0x2000
+        or   r3, r0             ; S1 (bit 13)
+        ldi  r5, 0
+        ldi  r6, 14
+rev:
+        shli r5, 1              ; the unit sends LSB first, the frame goes MSB first
+        mov  r4, r3
+        andi r4, 1
+        or   r5, r4
+        shri r3, 1
+        djnz r6, rev
+        csrw r5, TXD
+        ldi  r0, 14
+        csrw r0, TXN
+        ldi  r0, T_RUN
+        csrw r0, TCFG           ; first half bit comes on the first tick
+drain:
+        sync
+        csrr r0, SUS
+        tbit r0, 0
+        bt   drain
+        ldi  r0, 1
+        csrw r0, TOUT           ; the last half bit ends at the next tick, then idle high
+        sync
+        csrw r0, POUT
+        ldi  r0, 0
+        csrw r0, TCFG
+        jmp  main

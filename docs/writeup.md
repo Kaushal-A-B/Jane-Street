@@ -36,13 +36,15 @@ config register and a temperature that moves, and a PS/2 keyboard that sends sca
 | Layer | What was checked | Where |
 |---|---|---|
 | Protocols | every sigrok decoder that can be driven (104 of 112) decodes the chip's pins; 62 of them were run blind by separate agents and replayed on the RTL at every clock | `docs/sigrok_accounting.md`, `blind/RESULTS.md`, CI jobs `test` and `blind` |
+| Held-out agents | 8 protocols drawn from sigrok's list were programmed by agents given only the manual, assembler, model and sigrok source (their tool calls audited: no repository access); all 8 pass, 6 new firmwares certified, all runs agree with the RTL at every clock | `blind/HELDOUT.md`, CI job `heldout` |
+| Real devices' signals | 16 public captures of real remotes, a lighting controller, 1-Wire parts, an Ethernet PHY bus, I2C and a keyboard are played into the chip, recorded and replayed; sigrok decodes the replay exactly as it decodes the capture | `docs/real-recordings.md`, CI job `real` |
 | RTL tests | 141 cocotb tests, including random programs run in lockstep against a Python model | `test/`, CI job `test` |
 | Instruction set | all 32 instructions proved equal to a specification written from the manual, for every instruction word and state; 38 wrong cores each make the proof fail | `docs/isa-proof.md`, CI job `isa` |
 | Isolation and pin timing | threads cannot affect each other, a pin changes only on its owner's tick, reset values; 10 wrong cores caught | `docs/formal.md`, CI job `formal` |
 | Firmware timing | a static certifier proves a program meets its tick, with the host-memory assumption stated | `docs/timing-check.md` |
 | Gate level | netlist proved equal to the RTL (register by register, six planted faults are caught); gate-level tests pass | `docs/equivalence.md`, CI job `gds` |
 | Strength of the tests | mutation testing: 50 of 60 random RTL mutants caught before any test was adapted; the gaps found are closed | `docs/mutation.md` |
-| Not done | no FPGA run, no real devices, no tapeout result | limits below |
+| Not done | no FPGA run, no real device on the pins (only recordings of real devices), no tapeout result | limits below |
 
 ## What is new and what is not
 

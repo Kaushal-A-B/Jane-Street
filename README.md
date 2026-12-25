@@ -12,6 +12,7 @@ firmware, all at once, one per thread.
 - `formal/` SymbiYosys proofs of thread isolation and pin timing (`formal/run.sh prove`), and a proof of the instruction set against a specification written from the manual ([docs/isa-proof.md](docs/isa-proof.md), `formal/isa.sh`)
 - `tools/pwasm.py` assembler, `programs/` thirty-five pieces of firmware
 - [Checked by sigrok's decoders](docs/decoders.md): forty-one protocols and devices read back correctly by an independent implementation; with the blind test, a test for every protocol decoder sigrok has (104 of 112, [accounting](docs/sigrok_accounting.md), with the caveats there)
+- `heldout/`: eight protocols programmed by agents that saw no repository ([blind/HELDOUT.md](blind/HELDOUT.md)); `test/test_real.py`: public recordings of real devices played into the chip ([docs/real-recordings.md](docs/real-recordings.md))
 - `tools/verify_all.sh` re-runs the checks from a fresh clone and prints a table (`--full` for everything that runs without the gate-level flow)
 - `tools/pwcheck.py` static timing certifier for firmware, `pwasm.py --check` ([how it works](docs/timing-check.md))
 
