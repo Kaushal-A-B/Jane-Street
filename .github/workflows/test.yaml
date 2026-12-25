@@ -115,6 +115,61 @@ jobs:
 
   # Recordings of real devices (docs/real-recordings.md): public captures from sigrok-dumps are played into the RTL, recorded by the chip,
   # played back, and sigrok must decode the replay exactly as it decodes the recording.
+  fastsim:
+    # The recorded firmware runs and the device emulation, on the RTL, in Verilator (tools/gl_fast/README.md). The same runs on the netlist are the
+    # `gl_fast` job of the gds workflow.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Install Verilator and sigrok
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y verilator g++ make sigrok-cli
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install numpy
+
+      - name: Build the RTL replayer
+        run: tools/gl_fast/build.sh rtl $PWD/gl/vl/rtl
+
+      - name: Every recorded firmware run against the Python model, at every clock
+        run: |
+          mkdir -p gl/txt && tar xJf test/traces/run_traces.tar.xz -C gl/txt
+          ls gl/txt/*.txt | xargs -P 3 -n 12 gl/vl/rtl/replay | tee replay.txt
+          grep -c agrees replay.txt
+          ! grep -q DIFFERS replay.txt
+
+      - name: Fetch the recordings (checked against tools/real_sha256.txt)
+        run: tools/fetch_real.sh
+
+      - name: The chip as a device (an I2C EEPROM, an Ethernet PHY) against real hosts
+        env:
+          REQUIRE_SIGROK: "1"
+        run: |
+          HARNESS=emul.cpp tools/gl_fast/build.sh rtl $PWD/gl/vl/emul_rtl
+          for f in realdata/i2c/edid/samsung_syncmaster203b.sr realdata/i2c/edid/samsung_le46b620r3p.sr; do
+            python3 tools/emulate_real.py $f --bin gl/vl/emul_rtl/replay
+          done
+          for f in realdata/mdio/lan8720a/lan8720a_read_all_plugged.sr realdata/mdio/lan8720a/lan8720a_read_write_read.sr; do
+            python3 tools/emulate_real.py $f --kind mdio --bin gl/vl/emul_rtl/replay
+          done
+
+      - name: Random stimulus, RTL against the netlist-free reference runs
+        # the lockstep runs print a hash of every output pin at every clock; here the RTL runs twice with the same seed (a determinism check),
+        # the gds workflow compares the RTL with the netlist
+        run: |
+          HARNESS=lockstep.cpp tools/gl_fast/build.sh rtl $PWD/gl/vl/ls_rtl
+          gl/vl/ls_rtl/replay +seed=5 +clocks=3000000 > a.txt
+          gl/vl/ls_rtl/replay +seed=5 +clocks=3000000 > b.txt
+          cmp a.txt b.txt
+
   real:
     runs-on: ubuntu-26.04
     timeout-minutes: 90

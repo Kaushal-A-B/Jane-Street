@@ -1,0 +1,98 @@
+; MDIO (Ethernet station management, IEEE 802.3 clause 22) device emulation: an Ethernet PHY at address PHYAD.
+; The chip is the PHY and a MAC somewhere else is the master.
+; MDC = P8 (uio[0]), MDIO = P9 (uio[1]). MDIO is driven by the chip only while it answers (bit 1 of TA and the 16 data
+; bits of a read) and is released otherwise.
+;
+; The 32 registers are the first 32 words of the data memory, which the host fills before it starts the thread (RAMW). A read frame for
+; PHYAD returns the register; a write frame for PHYAD stores the 16 bits in it (so a read after a write returns what was written; a real PHY
+; clears the soft-reset bit of register 0 a little later, this one does not). Frames for another address are ignored.
+; The program polls MDC, so MDC can run at up to about 1 MHz at 36 MHz.
+
+        .equ MDC, 8
+        .equ MDIO, 9
+        .equ PHYAD, 1
+        li   r7, 0x200          ; MDIO bit in POE and POUT
+        ldi  r0, 0
+        csrw r0, POUT
+        csrw r0, POE            ; released
+idle:
+w0:
+        call getbit
+        tbit r1, 0
+        bt   w0                 ; ones (the preamble): keep waiting for a 0
+w1:
+        call getbit
+        tbit r1, 0
+        bf   w1                 ; 0 0: still after a 0
+                                ; 0 1: the start of a frame
+        call getbit             ; operation code, two bits
+        mov  r2, r1
+        shli r2, 1
+        call getbit
+        or   r2, r1
+        ldi  r3, 0              ; PHY address, five bits
+        ldi  r4, 5
+pa:
+        call getbit
+        shli r3, 1
+        or   r3, r1
+        djnz r4, pa
+        ldi  r5, 0              ; register address, five bits
+        ldi  r4, 5
+ra:
+        call getbit
+        shli r5, 1
+        or   r5, r1
+        djnz r4, ra
+        teqi r3, PHYAD
+        bf   idle               ; another PHY's frame
+        teqi r2, 2
+        bt   rd                 ; read
+        call getbit             ; write (or anything else): TA is the master's, two bits
+        call getbit
+        ldi  r6, 0
+        ldi  r4, 16
+wd:
+        call getbit
+        shli r6, 1
+        or   r6, r1
+        djnz r4, wd
+        teqi r2, 1
+        bf   idle               ; not a write
+        csrw r5, DADDR
+        csrw r6, DATA           ; the register
+        jmp  idle
+rd:
+        csrw r5, DADDR
+        csrr r6, DATAN          ; the register
+        call getbit             ; first bit of TA: the master lets go
+        csrw r7, POE            ; second bit of TA: the PHY drives 0 (POUT is 0)
+        call getbit             ; the master reads it
+        ldi  r4, 16
+d1:
+        mov  r0, r6
+        shri r0, 15
+        shli r0, 9
+        csrw r0, POUT           ; the next data bit, MSB first
+        shli r6, 1
+        call getbit             ; the master reads it on this rising edge
+        djnz r4, d1
+        ldi  r0, 0
+        csrw r0, POE            ; let go
+        csrw r0, POUT
+        jmp  idle
+
+; r1 = MDIO at the next rising edge of MDC
+getbit:
+g1:
+        tpin MDC, 0
+        bf   g1
+g2:
+        tpin MDC, 1
+        bf   g2
+        tpin MDIO, 1
+        ldi  r1, 0
+        bf   g3
+        ldi  r1, 1
+g3:
+        ret

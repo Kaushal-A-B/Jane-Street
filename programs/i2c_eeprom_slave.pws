@@ -1,0 +1,137 @@
+; I2C device emulation: a serial EEPROM or a monitor's EDID memory, 7-bit address 0x50.
+; The chip is the slave and a host somewhere else is the bus master.
+; SCL = P8 (uio[0]), SDA = P9 (uio[1]), SDA is open drain: POUT stays 0 and the
+; output enable pulls the line low. The chip never stretches the clock.
+;
+; The contents are the low bytes of the first 256 words of the data memory, which the host fills
+; before it starts the thread (the host link's RAMW). A write sets the address pointer (its first
+; byte); more bytes in the same write are acknowledged and ignored (the memory is read only). A read returns the byte at
+; the pointer and adds one, wrapping at 256, for as long as the master acknowledges. The pointer stays where it is after a
+; STOP, as in a real EEPROM's "current address read".
+; START and STOP are recognised in the middle of a byte, and a repeated START works. The program
+; polls the pins, so SCL can run at up to about 100 kHz at 36 MHz.
+
+        .equ SCL, 8
+        .equ SDA, 9
+        li   r7, 0x200          ; SDA bit in POE
+        ldi  r0, 0
+        csrw r0, POUT
+        ldi  r2, 0              ; address pointer
+idle:
+        ldi  r0, 0
+        csrw r0, POE            ; SDA released
+i1:
+        tpin SCL, 1
+        bf   i1
+        tpin SDA, 1
+        bf   i1                 ; the bus is idle: both lines high
+i2:
+        tpin SCL, 0
+        bt   idle
+        tpin SDA, 0
+        bf   i2                 ; SDA fell while SCL stayed high: START
+start:
+        call rxbyte
+        mov  r5, r1
+        shri r5, 1
+        teqi r5, 0x50
+        bf   idle               ; not our address: stay off the bus
+        call ack
+        tbit r1, 0
+        bt   readmode
+        call rxbyte             ; write: the address pointer
+        mov  r2, r1
+        call ack
+wloop:
+        call rxbyte             ; further bytes: acknowledged, ignored
+        call ack
+        jmp  wloop
+
+readmode:
+        csrw r2, DADDR
+        csrr r5, DATAN          ; the word at the pointer, the data pointer stays
+        andi r5, 255
+        call txbyte
+        addi r2, 1
+        andi r2, 255
+        tbit r0, 0
+        bt   readmode           ; acknowledged: the next byte
+        jmp  idle               ; NACK: the master is done
+
+; r1 = next byte, sampled on rising SCL. A START or a STOP inside the byte ends it.
+rxbyte:
+        ldi  r4, 8
+        ldi  r1, 0
+rlow0:
+        tpin SCL, 0
+        bf   rlow0
+rbit:
+rrise:
+        tpin SCL, 1
+        bf   rrise
+        tpin SDA, 1
+        shli r1, 1
+        bf   rzero
+        ori  r1, 1
+rhi1:
+        tpin SCL, 0
+        bt   rnext
+        tpin SDA, 0
+        bf   rhi1
+        jmp  start              ; SDA fell with SCL high: repeated START
+rzero:
+rhi0:
+        tpin SCL, 0
+        bt   rnext
+        tpin SDA, 1
+        bf   rhi0
+        jmp  idle               ; SDA rose with SCL high: STOP
+rnext:
+        djnz r4, rbit
+        ret
+
+; acknowledge the byte just received. SCL is low on entry and on return.
+ack:
+        csrw r7, POE            ; pull SDA low
+a1:
+        tpin SCL, 1
+        bf   a1
+a2:
+        tpin SCL, 0
+        bf   a2
+        ldi  r0, 0
+        csrw r0, POE
+        ret
+
+; r5 = byte to send, MSB first, SDA changes while SCL is low.
+; On return r0 = 1 when the master acknowledged.
+txbyte:
+        ldi  r4, 8
+tb:
+        ldi  r0, 0
+        tbit r5, 7
+        bt   tb1
+        mov  r0, r7             ; a 0: pull SDA low
+tb1:
+        csrw r0, POE
+        shli r5, 1
+t2:
+        tpin SCL, 1
+        bf   t2
+t3:
+        tpin SCL, 0
+        bf   t3
+        djnz r4, tb
+        ldi  r0, 0
+        csrw r0, POE            ; the master answers on SDA
+t4:
+        tpin SCL, 1
+        bf   t4
+        tpin SDA, 0             ; low = ACK
+        ldi  r0, 1
+        bt   t5
+        ldi  r0, 0
+t5:
+        tpin SCL, 0
+        bf   t5
+        ret

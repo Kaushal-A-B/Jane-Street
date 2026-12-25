@@ -90,6 +90,68 @@ jobs:
             equiv_work_plant/**/cut.txt
           if-no-files-found: ignore
 
+  gl_fast:
+    # The submitted netlist in Verilator (tools/gl_fast/README.md): every recorded firmware run against the Python model at every clock, random stimulus
+    # against the RTL at every clock, and the chip as an I2C slave against two real hosts. Zero-delay, like the Icarus gl_test.
+    needs: gds
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v7
+
+      - name: Download GDS artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: tt_submission
+
+      - name: Install Verilator, sigrok and the PDK manager
+        run: |
+          sudo apt-get update && sudo apt-get install -y verilator g++ make sigrok-cli
+          pip install numpy ciel
+
+      - name: Fetch the cell models of the PDK version the flow used
+        run: |
+          VERSION=$(jq -r '.PDK_VERSION' tt_submission/pdk.json)
+          ciel fetch --pdk-root "$PWD/pdk" --pdk-family ihp-sg13 -l sg13cmos5l_stdcell "$VERSION"
+          echo "CELLS=$(find "$PWD/pdk" -name sg13cmos5l_stdcell.v | head -1)" >> "$GITHUB_ENV"
+
+      - name: Build the netlist and the RTL in Verilator
+        run: |
+          NL=$(ls tt_submission/tt_um_*.v | head -1)
+          python3 tools/gl_fast/mkcells.py "$CELLS" "$NL" > cells_vl.v
+          tools/gl_fast/build.sh gl $PWD/gl/vl/gl "$NL" cells_vl.v
+          HARNESS=lockstep.cpp tools/gl_fast/build.sh gl $PWD/gl/vl/ls_gl "$NL" cells_vl.v
+          HARNESS=lockstep.cpp tools/gl_fast/build.sh rtl $PWD/gl/vl/ls_rtl
+          HARNESS=emul.cpp tools/gl_fast/build.sh gl $PWD/gl/vl/emul_gl "$NL" cells_vl.v
+
+      - name: Every recorded firmware run on the netlist against the Python model, at every clock
+        run: |
+          mkdir -p gl/txt && tar xJf test/traces/run_traces.tar.xz -C gl/txt
+          ls gl/txt/*.txt | xargs -P 4 -n 6 gl/vl/gl/replay | tee replay.txt
+          grep -c agrees replay.txt
+          ! grep -q DIFFERS replay.txt
+          { echo '### Recorded runs on the netlist'; grep TOTAL replay.txt | awk '{s+=$2} END {print s " clocks"}'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Random stimulus, netlist against RTL, at every clock
+        run: |
+          tools/gl_fast/soak.sh tools/gl_fast/ci_jobs.txt soak $PWD/gl/vl/ls_rtl/replay $PWD/gl/vl/ls_gl/replay 4
+          cat soak/results.tsv
+          ! grep -q DIFFERENT soak/results.tsv
+          [ "$(wc -l < soak/results.tsv)" = "$(grep -c . tools/gl_fast/ci_jobs.txt)" ]
+
+      - name: The chip as a device (an I2C EEPROM, an Ethernet PHY) against real hosts, on the netlist
+        env:
+          REQUIRE_SIGROK: "1"
+        run: |
+          tools/fetch_real.sh
+          for f in realdata/i2c/edid/samsung_syncmaster203b.sr realdata/i2c/edid/samsung_le46b620r3p.sr; do
+            python3 tools/emulate_real.py $f --bin gl/vl/emul_gl/replay
+          done
+          for f in realdata/mdio/lan8720a/lan8720a_read_all_plugged.sr realdata/mdio/lan8720a/lan8720a_read_write_read.sr; do
+            python3 tools/emulate_real.py $f --kind mdio --bin gl/vl/emul_gl/replay
+          done
+
   viewer:
     needs: gds
     runs-on: ubuntu-26.04

@@ -1,0 +1,8 @@
+rand_a +mode=rand +seed=7001 +clocks=6000000
+rand_b +mode=rand +seed=7002 +clocks=6000000
+rand_c +mode=rand +seed=7003 +clocks=6000000
+fw_qi +mode=fw +trace=gl/txt/qi.1.txt +seed=7011 +clocks=6000000
+fw_usb_request +mode=fw +trace=gl/txt/usb_request.1.txt +seed=7012 +clocks=6000000
+fw_spiflash +mode=fw +trace=gl/txt/ho_spiflash.1.txt +seed=7013 +clocks=6000000
+fw_ds243x +mode=fw +trace=gl/txt/ho_ds243x.1.txt +seed=7014 +clocks=6000000
+fw_edid +mode=fw +trace=gl/txt/edid.1.txt +seed=7015 +clocks=6000000

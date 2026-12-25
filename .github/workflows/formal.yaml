@@ -90,3 +90,30 @@ jobs:
           path: |
             formal/isa.log
             formal/isa_mutants.log
+
+  timing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install the OSS CAD Suite
+        uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Timing contracts of the bit clock, the timed pin writes and the input sampling (all programs, all STEP, unbounded)
+        run: formal/timing.sh
+
+      - name: The proof must fail on wrong cores
+        run: formal/timing_mutants.sh
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-timing-logs
+          path: |
+            formal/timing.log
+            formal/timing_mutants.log

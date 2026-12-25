@@ -22,3 +22,5 @@ formal/build_isa/
 formal/build_isa_*/
 gl/
 realdata/
+formal/build_timing/
+formal/build_timing_*/
