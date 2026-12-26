@@ -330,9 +330,10 @@ def main():
     ap.add_argument("--limit", type=int)
     ap.add_argument("--sample", type=int)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--shuffle", action="store_true", help="run the mutants in a random order (fixed by --seed), so that a campaign stopped early is still a random sample")
     ap.add_argument("--shard", help="I/N: only the mutants whose number is I modulo N (to run N copies of the campaign side by side, each with its own --run file)")
-    ap.add_argument("--stage1", default=os.path.join(ROOT, "gl/stage1.lst"), help="file with the run traces of stage 1, one per line")
-    ap.add_argument("--fwtraces", nargs="*", default=[], help="traces whose firmware is used in the stage-2 runs")
+    ap.add_argument("--stage1", default=os.path.join(HERE, "gl_fast", "stage1.lst"), help="file with the run traces of stage 1, one per line (paths relative to the repository; tar xJf test/traces/run_traces.tar.xz -C gl/txt first)")
+    ap.add_argument("--fwtraces", nargs="*", default=["gl/txt/qi.1.txt", "gl/txt/ho_spiflash.1.txt", "gl/txt/usb_request.1.txt"], help="traces whose firmware is used in the stage-2 runs")
     ap.add_argument("--lockclocks", type=int, default=1500000)
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--work", default=os.path.join(ROOT, "gl/mut"), help="scratch directory (each copy of the campaign needs its own)")
@@ -375,7 +376,11 @@ def main():
         if os.path.exists(args.run):
             done = {json.loads(l)["id"] for l in open(args.run)}
         todo = [i for i in idx if i not in done]
-        stage1 = [l.strip() for l in open(args.stage1) if l.strip()]
+        if args.shuffle:
+            import random
+            random.Random(args.seed).shuffle(todo)
+        stage1 = [l.strip() if os.path.isabs(l.strip()) else os.path.join(ROOT, l.strip()) for l in open(args.stage1) if l.strip()]
+        args.fwtraces = [t if os.path.isabs(t) else os.path.join(ROOT, t) for t in args.fwtraces]
         os.makedirs(args.work, exist_ok=True)
         runtime, ref = build_reference(args.work, args)
         print("%d mutants to run, %d done" % (len(todo), len(done)), flush=True)

@@ -1,0 +1,5 @@
+  first difference at clock 20026: model uo=01 uio=00 oe=00, chip uo=00 uio=00 oe=00
+RESULT 20100 clocks, 1 differences (first at 20026), 1 output changes
+  first difference at clock 20026: model uo=01 uio=00 oe=00, chip uo=00 uio=00 oe=00
+output change 1 at 2.760 ns after the clock edge, during the loop step k=20027
+RESULT 20100 clocks, 1 differences (first at 20026), 1 output changes

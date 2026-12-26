@@ -1,0 +1,1 @@
+RESULT 43644 clocks, 0 differences (first at 0), 207 output changes

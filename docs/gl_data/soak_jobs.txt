@@ -1,0 +1,156 @@
+fw_ac97.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ac97.1.txt +seed=1001 +clocks=12000000
+fw_ac97.2 +mode=fw +trace=/srv/asic-comp/gl/txt/ac97.2.txt +seed=1002 +clocks=12000000
+fw_ac97.3 +mode=fw +trace=/srv/asic-comp/gl/txt/ac97.3.txt +seed=1003 +clocks=12000000
+fw_ac97.4 +mode=fw +trace=/srv/asic-comp/gl/txt/ac97.4.txt +seed=1004 +clocks=12000000
+fw_ade77xx.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ade77xx.1.txt +seed=1005 +clocks=12000000
+fw_adns5020.1 +mode=fw +trace=/srv/asic-comp/gl/txt/adns5020.1.txt +seed=1006 +clocks=12000000
+fw_am230x.1 +mode=fw +trace=/srv/asic-comp/gl/txt/am230x.1.txt +seed=1007 +clocks=12000000
+fw_amulet_ascii.1 +mode=fw +trace=/srv/asic-comp/gl/txt/amulet_ascii.1.txt +seed=1008 +clocks=12000000
+fw_amulet_ascii.2 +mode=fw +trace=/srv/asic-comp/gl/txt/amulet_ascii.2.txt +seed=1009 +clocks=12000000
+fw_amulet_ascii.3 +mode=fw +trace=/srv/asic-comp/gl/txt/amulet_ascii.3.txt +seed=1010 +clocks=12000000
+fw_amulet_ascii.4 +mode=fw +trace=/srv/asic-comp/gl/txt/amulet_ascii.4.txt +seed=1011 +clocks=12000000
+fw_arm_etmv3.1 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_etmv3.1.txt +seed=1012 +clocks=12000000
+fw_arm_etmv3.2 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_etmv3.2.txt +seed=1013 +clocks=12000000
+fw_arm_etmv3.3 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_etmv3.3.txt +seed=1014 +clocks=12000000
+fw_arm_etmv3.4 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_etmv3.4.txt +seed=1015 +clocks=12000000
+fw_arm_etmv3.5 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_etmv3.5.txt +seed=1016 +clocks=12000000
+fw_arm_etmv3.6 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_etmv3.6.txt +seed=1017 +clocks=12000000
+fw_arm_etmv3.7 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_etmv3.7.txt +seed=1018 +clocks=12000000
+fw_arm_etmv3.8 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_etmv3.8.txt +seed=1019 +clocks=12000000
+fw_arm_itm.1 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_itm.1.txt +seed=1020 +clocks=12000000
+fw_arm_itm.2 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_itm.2.txt +seed=1021 +clocks=12000000
+fw_arm_itm.3 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_itm.3.txt +seed=1022 +clocks=12000000
+fw_arm_tpiu.1 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_tpiu.1.txt +seed=1023 +clocks=12000000
+fw_arm_tpiu.2 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_tpiu.2.txt +seed=1024 +clocks=12000000
+fw_arm_tpiu.3 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_tpiu.3.txt +seed=1025 +clocks=12000000
+fw_arm_tpiu.4 +mode=fw +trace=/srv/asic-comp/gl/txt/arm_tpiu.4.txt +seed=1026 +clocks=12000000
+fw_atsha204a.1 +mode=fw +trace=/srv/asic-comp/gl/txt/atsha204a.1.txt +seed=1027 +clocks=12000000
+fw_cc1101.1 +mode=fw +trace=/srv/asic-comp/gl/txt/cc1101.1.txt +seed=1028 +clocks=12000000
+fw_cfp.1 +mode=fw +trace=/srv/asic-comp/gl/txt/cfp.1.txt +seed=1029 +clocks=12000000
+fw_cfp.2 +mode=fw +trace=/srv/asic-comp/gl/txt/cfp.2.txt +seed=1030 +clocks=12000000
+fw_ds28ea00.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ds28ea00.1.txt +seed=1031 +clocks=12000000
+fw_dsi.1 +mode=fw +trace=/srv/asic-comp/gl/txt/dsi.1.txt +seed=1032 +clocks=12000000
+fw_edid.1 +mode=fw +trace=/srv/asic-comp/gl/txt/edid.1.txt +seed=1033 +clocks=12000000
+fw_em4100.1 +mode=fw +trace=/srv/asic-comp/gl/txt/em4100.1.txt +seed=1034 +clocks=12000000
+fw_em4100.2 +mode=fw +trace=/srv/asic-comp/gl/txt/em4100.2.txt +seed=1035 +clocks=12000000
+fw_em4100.3 +mode=fw +trace=/srv/asic-comp/gl/txt/em4100.3.txt +seed=1036 +clocks=12000000
+fw_em4305.1 +mode=fw +trace=/srv/asic-comp/gl/txt/em4305.1.txt +seed=1037 +clocks=12000000
+fw_em4305.2 +mode=fw +trace=/srv/asic-comp/gl/txt/em4305.2.txt +seed=1038 +clocks=12000000
+fw_em4305.3 +mode=fw +trace=/srv/asic-comp/gl/txt/em4305.3.txt +seed=1039 +clocks=12000000
+fw_em4305.4 +mode=fw +trace=/srv/asic-comp/gl/txt/em4305.4.txt +seed=1040 +clocks=12000000
+fw_enc28j60.1 +mode=fw +trace=/srv/asic-comp/gl/txt/enc28j60.1.txt +seed=1041 +clocks=12000000
+fw_gpib.1 +mode=fw +trace=/srv/asic-comp/gl/txt/gpib.1.txt +seed=1042 +clocks=12000000
+fw_gpib.2 +mode=fw +trace=/srv/asic-comp/gl/txt/gpib.2.txt +seed=1043 +clocks=12000000
+fw_graycode.1 +mode=fw +trace=/srv/asic-comp/gl/txt/graycode.1.txt +seed=1044 +clocks=12000000
+fw_hdcp.1 +mode=fw +trace=/srv/asic-comp/gl/txt/hdcp.1.txt +seed=1045 +clocks=12000000
+fw_ho_ds243x.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ho_ds243x.1.txt +seed=1046 +clocks=12000000
+fw_ho_gpib.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ho_gpib.1.txt +seed=1047 +clocks=12000000
+fw_ho_ir_rc5.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ho_ir_rc5.1.txt +seed=1048 +clocks=12000000
+fw_ho_lm75.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ho_lm75.1.txt +seed=1049 +clocks=12000000
+fw_ho_mrf24j40.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ho_mrf24j40.1.txt +seed=1050 +clocks=12000000
+fw_ho_spiflash.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ho_spiflash.1.txt +seed=1051 +clocks=12000000
+fw_ho_stepper_motor.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ho_stepper_motor.1.txt +seed=1052 +clocks=12000000
+fw_ho_t55xx.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ho_t55xx.1.txt +seed=1053 +clocks=12000000
+fw_ieee488.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ieee488.1.txt +seed=1054 +clocks=12000000
+fw_ieee488.2 +mode=fw +trace=/srv/asic-comp/gl/txt/ieee488.2.txt +seed=1055 +clocks=12000000
+fw_ieee488.3 +mode=fw +trace=/srv/asic-comp/gl/txt/ieee488.3.txt +seed=1056 +clocks=12000000
+fw_ieee488.4 +mode=fw +trace=/srv/asic-comp/gl/txt/ieee488.4.txt +seed=1057 +clocks=12000000
+fw_ir_rc6.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ir_rc6.1.txt +seed=1058 +clocks=12000000
+fw_jtag_ejtag.1 +mode=fw +trace=/srv/asic-comp/gl/txt/jtag_ejtag.1.txt +seed=1059 +clocks=12000000
+fw_jtag_stm32.1 +mode=fw +trace=/srv/asic-comp/gl/txt/jtag_stm32.1.txt +seed=1060 +clocks=12000000
+fw_lpc.1 +mode=fw +trace=/srv/asic-comp/gl/txt/lpc.1.txt +seed=1061 +clocks=12000000
+fw_lpc.2 +mode=fw +trace=/srv/asic-comp/gl/txt/lpc.2.txt +seed=1062 +clocks=12000000
+fw_maple_bus.1 +mode=fw +trace=/srv/asic-comp/gl/txt/maple_bus.1.txt +seed=1063 +clocks=12000000
+fw_mcs48.1 +mode=fw +trace=/srv/asic-comp/gl/txt/mcs48.1.txt +seed=1064 +clocks=12000000
+fw_miller.1 +mode=fw +trace=/srv/asic-comp/gl/txt/miller.1.txt +seed=1065 +clocks=12000000
+fw_miller.2 +mode=fw +trace=/srv/asic-comp/gl/txt/miller.2.txt +seed=1066 +clocks=12000000
+fw_miller.3 +mode=fw +trace=/srv/asic-comp/gl/txt/miller.3.txt +seed=1067 +clocks=12000000
+fw_morse.1 +mode=fw +trace=/srv/asic-comp/gl/txt/morse.1.txt +seed=1068 +clocks=12000000
+fw_morse.2 +mode=fw +trace=/srv/asic-comp/gl/txt/morse.2.txt +seed=1069 +clocks=12000000
+fw_morse.3 +mode=fw +trace=/srv/asic-comp/gl/txt/morse.3.txt +seed=1070 +clocks=12000000
+fw_morse.4 +mode=fw +trace=/srv/asic-comp/gl/txt/morse.4.txt +seed=1071 +clocks=12000000
+fw_morse.5 +mode=fw +trace=/srv/asic-comp/gl/txt/morse.5.txt +seed=1072 +clocks=12000000
+fw_morse.6 +mode=fw +trace=/srv/asic-comp/gl/txt/morse.6.txt +seed=1073 +clocks=12000000
+fw_mrf24j40.1 +mode=fw +trace=/srv/asic-comp/gl/txt/mrf24j40.1.txt +seed=1074 +clocks=12000000
+fw_mxc6225xu.1 +mode=fw +trace=/srv/asic-comp/gl/txt/mxc6225xu.1.txt +seed=1075 +clocks=12000000
+fw_nes_gamepad.1 +mode=fw +trace=/srv/asic-comp/gl/txt/nes_gamepad.1.txt +seed=1076 +clocks=12000000
+fw_nrf24l01.1 +mode=fw +trace=/srv/asic-comp/gl/txt/nrf24l01.1.txt +seed=1077 +clocks=12000000
+fw_ook.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ook.1.txt +seed=1078 +clocks=12000000
+fw_ook.2 +mode=fw +trace=/srv/asic-comp/gl/txt/ook.2.txt +seed=1079 +clocks=12000000
+fw_ook.3 +mode=fw +trace=/srv/asic-comp/gl/txt/ook.3.txt +seed=1080 +clocks=12000000
+fw_ook.4 +mode=fw +trace=/srv/asic-comp/gl/txt/ook.4.txt +seed=1081 +clocks=12000000
+fw_ook.5 +mode=fw +trace=/srv/asic-comp/gl/txt/ook.5.txt +seed=1082 +clocks=12000000
+fw_ook.6 +mode=fw +trace=/srv/asic-comp/gl/txt/ook.6.txt +seed=1083 +clocks=12000000
+fw_ook.7 +mode=fw +trace=/srv/asic-comp/gl/txt/ook.7.txt +seed=1084 +clocks=12000000
+fw_ook.8 +mode=fw +trace=/srv/asic-comp/gl/txt/ook.8.txt +seed=1085 +clocks=12000000
+fw_ook_oregon.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ook_oregon.1.txt +seed=1086 +clocks=12000000
+fw_pca9571.1 +mode=fw +trace=/srv/asic-comp/gl/txt/pca9571.1.txt +seed=1087 +clocks=12000000
+fw_qi.1 +mode=fw +trace=/srv/asic-comp/gl/txt/qi.1.txt +seed=1088 +clocks=12000000
+fw_rc_encode.1 +mode=fw +trace=/srv/asic-comp/gl/txt/rc_encode.1.txt +seed=1089 +clocks=12000000
+fw_rc_encode.2 +mode=fw +trace=/srv/asic-comp/gl/txt/rc_encode.2.txt +seed=1090 +clocks=12000000
+fw_rc_encode.3 +mode=fw +trace=/srv/asic-comp/gl/txt/rc_encode.3.txt +seed=1091 +clocks=12000000
+fw_rc_encode.4 +mode=fw +trace=/srv/asic-comp/gl/txt/rc_encode.4.txt +seed=1092 +clocks=12000000
+fw_rtc8564.1 +mode=fw +trace=/srv/asic-comp/gl/txt/rtc8564.1.txt +seed=1093 +clocks=12000000
+fw_sda2506.1 +mode=fw +trace=/srv/asic-comp/gl/txt/sda2506.1.txt +seed=1094 +clocks=12000000
+fw_sda2506.2 +mode=fw +trace=/srv/asic-comp/gl/txt/sda2506.2.txt +seed=1095 +clocks=12000000
+fw_seven_segment.1 +mode=fw +trace=/srv/asic-comp/gl/txt/seven_segment.1.txt +seed=1096 +clocks=12000000
+fw_seven_segment.2 +mode=fw +trace=/srv/asic-comp/gl/txt/seven_segment.2.txt +seed=1097 +clocks=12000000
+fw_seven_segment.3 +mode=fw +trace=/srv/asic-comp/gl/txt/seven_segment.3.txt +seed=1098 +clocks=12000000
+fw_seven_segment.4 +mode=fw +trace=/srv/asic-comp/gl/txt/seven_segment.4.txt +seed=1099 +clocks=12000000
+fw_spdif.1 +mode=fw +trace=/srv/asic-comp/gl/txt/spdif.1.txt +seed=1100 +clocks=12000000
+fw_ssi32.1 +mode=fw +trace=/srv/asic-comp/gl/txt/ssi32.1.txt +seed=1101 +clocks=12000000
+fw_swim.1 +mode=fw +trace=/srv/asic-comp/gl/txt/swim.1.txt +seed=1102 +clocks=12000000
+fw_t55xx.1 +mode=fw +trace=/srv/asic-comp/gl/txt/t55xx.1.txt +seed=1103 +clocks=12000000
+fw_t55xx.2 +mode=fw +trace=/srv/asic-comp/gl/txt/t55xx.2.txt +seed=1104 +clocks=12000000
+fw_t55xx.3 +mode=fw +trace=/srv/asic-comp/gl/txt/t55xx.3.txt +seed=1105 +clocks=12000000
+fw_tca6408a.1 +mode=fw +trace=/srv/asic-comp/gl/txt/tca6408a.1.txt +seed=1106 +clocks=12000000
+fw_tdm_audio.1 +mode=fw +trace=/srv/asic-comp/gl/txt/tdm_audio.1.txt +seed=1107 +clocks=12000000
+fw_tdm_audio.2 +mode=fw +trace=/srv/asic-comp/gl/txt/tdm_audio.2.txt +seed=1108 +clocks=12000000
+fw_tlc5620.1 +mode=fw +trace=/srv/asic-comp/gl/txt/tlc5620.1.txt +seed=1109 +clocks=12000000
+fw_usb_power_delivery.1 +mode=fw +trace=/srv/asic-comp/gl/txt/usb_power_delivery.1.txt +seed=1110 +clocks=12000000
+fw_usb_request.1 +mode=fw +trace=/srv/asic-comp/gl/txt/usb_request.1.txt +seed=1111 +clocks=12000000
+fw_x2444m.1 +mode=fw +trace=/srv/asic-comp/gl/txt/x2444m.1.txt +seed=1112 +clocks=12000000
+fw_xfp.1 +mode=fw +trace=/srv/asic-comp/gl/txt/xfp.1.txt +seed=1113 +clocks=12000000
+fw_xfp.2 +mode=fw +trace=/srv/asic-comp/gl/txt/xfp.2.txt +seed=1114 +clocks=12000000
+fw_xfp.3 +mode=fw +trace=/srv/asic-comp/gl/txt/xfp.3.txt +seed=1115 +clocks=12000000
+fw_z80.1 +mode=fw +trace=/srv/asic-comp/gl/txt/z80.1.txt +seed=1116 +clocks=12000000
+rand_00 +mode=rand +seed=5000 +clocks=12000000
+rand_01 +mode=rand +seed=5001 +clocks=12000000
+rand_02 +mode=rand +seed=5002 +clocks=12000000
+rand_03 +mode=rand +seed=5003 +clocks=12000000
+rand_04 +mode=rand +seed=5004 +clocks=12000000
+rand_05 +mode=rand +seed=5005 +clocks=12000000
+rand_06 +mode=rand +seed=5006 +clocks=12000000
+rand_07 +mode=rand +seed=5007 +clocks=12000000
+rand_08 +mode=rand +seed=5008 +clocks=12000000
+rand_09 +mode=rand +seed=5009 +clocks=12000000
+rand_10 +mode=rand +seed=5010 +clocks=12000000
+rand_11 +mode=rand +seed=5011 +clocks=12000000
+rand_12 +mode=rand +seed=5012 +clocks=12000000
+rand_13 +mode=rand +seed=5013 +clocks=12000000
+rand_14 +mode=rand +seed=5014 +clocks=12000000
+rand_15 +mode=rand +seed=5015 +clocks=12000000
+rand_16 +mode=rand +seed=5016 +clocks=12000000
+rand_17 +mode=rand +seed=5017 +clocks=12000000
+rand_18 +mode=rand +seed=5018 +clocks=12000000
+rand_19 +mode=rand +seed=5019 +clocks=12000000
+rand_20 +mode=rand +seed=5020 +clocks=12000000
+rand_21 +mode=rand +seed=5021 +clocks=12000000
+rand_22 +mode=rand +seed=5022 +clocks=12000000
+rand_23 +mode=rand +seed=5023 +clocks=12000000
+rand_24 +mode=rand +seed=5024 +clocks=12000000
+rand_25 +mode=rand +seed=5025 +clocks=12000000
+rand_26 +mode=rand +seed=5026 +clocks=12000000
+rand_27 +mode=rand +seed=5027 +clocks=12000000
+rand_28 +mode=rand +seed=5028 +clocks=12000000
+rand_29 +mode=rand +seed=5029 +clocks=12000000
+rand_30 +mode=rand +seed=5030 +clocks=12000000
+rand_31 +mode=rand +seed=5031 +clocks=12000000
+rand_32 +mode=rand +seed=5032 +clocks=12000000
+rand_33 +mode=rand +seed=5033 +clocks=12000000
+rand_34 +mode=rand +seed=5034 +clocks=12000000
+rand_35 +mode=rand +seed=5035 +clocks=12000000
+rand_36 +mode=rand +seed=5036 +clocks=12000000
+rand_37 +mode=rand +seed=5037 +clocks=12000000
+rand_38 +mode=rand +seed=5038 +clocks=12000000
+rand_39 +mode=rand +seed=5039 +clocks=12000000
